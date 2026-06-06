@@ -1,0 +1,747 @@
+'use client';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+import toast from 'react-hot-toast';
+import { Heart, ArrowLeft, ArrowRight, User, Camera, Sparkles } from 'lucide-react';
+import ImageCropper from '@/components/ImageCropper';
+import { fetchAppConfig } from '@/lib/config';
+
+const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking', 'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming', 'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'];
+
+const PROMPTS_LIST = [
+  "My love language is...",
+  "A perfect Sunday looks like...",
+  "I get excited about...",
+  "My friends would describe me as...",
+  "The way to my heart is...",
+  "My biggest green flag is...",
+  "I'm looking for someone who...",
+  "Unpopular opinion I hold:",
+  "We'll get along if...",
+  "My most irrational fear is...",
+];
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+function CustomSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select option',
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  options: (string | SelectOption)[];
+  placeholder?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const parsedOptions = options.map(opt => 
+    typeof opt === 'string' ? { value: opt, label: opt } : opt
+  );
+
+  const selectedOpt = parsedOptions.find(o => o.value === value);
+  const displayLabel = selectedOpt ? selectedOpt.label : placeholder;
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between cupid-input text-left h-[52px] px-4"
+      >
+        <span className={value ? 'text-[#1C1917]' : 'text-[#1C1917]/40'}>
+          {displayLabel}
+        </span>
+        <svg
+          className={`w-4 h-4 text-[#1C1917]/40 transition-transform duration-300 ${isOpen ? 'rotate-180 text-[#FF6A39]' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div className="absolute z-50 left-0 right-0 mt-2 bg-white/95 backdrop-blur-md border border-[#1C1917]/10 rounded-2xl shadow-xl max-h-60 overflow-y-auto animate-fadeIn">
+          <div className="py-1.5">
+            {parsedOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full text-left px-4 py-2.5 text-xs font-bold transition-colors ${
+                  value === opt.value
+                    ? 'bg-[#FF6A39]/10 text-[#FF6A39]'
+                    : 'text-[#1C1917]/80 hover:bg-[#1C1917]/5'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const STEPS = [
+  'Account', 'Basic Info', 'Lifestyle', 'Interests', 'Prompts', 'Photos', 'Preview'
+];
+
+export default function SignupPage() {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
+
+  useEffect(() => {
+    fetchAppConfig().then(setPrices);
+  }, []);
+
+  const isFormMale = () => {
+    const g = form.gender || '';
+    const lower = g.toLowerCase();
+    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+  };
+  const getMyPrice = () => {
+    return isFormMale() ? prices.malePrice : prices.femalePrice;
+  };
+
+  const [cropQueue, setCropQueue] = useState<File[]>([]);
+  const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    email: '', password: '', confirmPassword: '', phone: '',
+    full_name: '', age: '', gender: '', interested_in: 'everyone', city: '', bio: '',
+    height: '', occupation: '', education: '',
+    religion: '', drinking: '', smoking: '', diet: '',
+    zodiac: '', pets: '', political_views: '',
+    looking_for: '', mother_tongue: '',
+    interests: [] as string[],
+    prompts: [
+      { question: PROMPTS_LIST[0], answer: '' },
+      { question: PROMPTS_LIST[1], answer: '' },
+      { question: PROMPTS_LIST[2], answer: '' },
+    ],
+    photos: [] as File[],
+    photoUrls: [] as string[],
+  });
+
+  const set = (key: string, val: any) => setForm(p => ({ ...p, [key]: val }));
+
+  const toggleInterest = (i: string) => {
+    const arr = form.interests.includes(i)
+      ? form.interests.filter(x => x !== i)
+      : form.interests.length < 10 ? [...form.interests, i] : form.interests;
+    set('interests', arr);
+  };
+
+  const handlePhotoAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      setCropQueue(prev => [...prev, ...files]);
+    }
+    e.target.value = '';
+  };
+
+  useEffect(() => {
+    if (cropQueue.length > 0 && !currentCropFile) {
+      const nextFile = cropQueue[0];
+      setCurrentCropFile(nextFile);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setCropImageSrc(reader.result as string);
+      };
+      reader.readAsDataURL(nextFile);
+    }
+  }, [cropQueue, currentCropFile]);
+
+  const handleCropComplete = (croppedFile: File) => {
+    setForm(p => {
+      const photos = [...p.photos, croppedFile].slice(0, 6);
+      const photoUrls = photos.map(f => URL.createObjectURL(f));
+      return { ...p, photos, photoUrls };
+    });
+    
+    setCropQueue(prev => prev.slice(1));
+    setCurrentCropFile(null);
+    setCropImageSrc(null);
+  };
+
+  const handleCropCancel = () => {
+    setCropQueue(prev => prev.slice(1));
+    setCurrentCropFile(null);
+    setCropImageSrc(null);
+  };
+
+  const removePhoto = (idx: number) => {
+    const photos = form.photos.filter((_, i) => i !== idx);
+    const photoUrls = form.photoUrls.filter((_, i) => i !== idx);
+    setForm(p => ({ ...p, photos, photoUrls }));
+  };
+
+  const handleSubmit = async () => {
+    setLoading(true);
+    try {
+      // 1. Check if email belongs to an archived/deleted account
+      const checkRes = await fetch('/api/check-archived-signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email, password: form.password })
+      });
+      const checkData = await checkRes.json();
+      if (checkRes.status >= 400) {
+        throw new Error(checkData.error || 'Server validation failed');
+      }
+
+      let uid: string | undefined = undefined;
+
+      if (checkData.exists) {
+        if (checkData.isArchived) {
+          // Log in with the (potentially updated) password
+          const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
+            email: form.email,
+            password: form.password,
+          });
+          if (logError) {
+            throw new Error('Failed to re-authenticate account. Please make sure the password matches or is valid.');
+          }
+          uid = logData.user!.id;
+        } else {
+          // Check if they are already logged in or if they just need to complete profile
+          const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
+            email: form.email,
+            password: form.password,
+          });
+          if (!logError) {
+            uid = logData.user!.id;
+            const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+            if (existingProfile && existingProfile.status !== 'archived') {
+              toast.success('Account already exists! Logging in.');
+              if (existingProfile.status === 'pending') {
+                router.push('/payment');
+              } else {
+                router.push('/browse');
+              }
+              return;
+            }
+          } else {
+            throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
+          }
+        }
+      } else {
+        // Sign up a brand new user
+        const { data: authData, error: authError } = await supabase.auth.signUp({
+          email: form.email, password: form.password,
+        });
+        
+        if (authError) {
+          // Fallback if the user actually exists in auth.users but check-archived-signup couldn't verify it (e.g. no service role key)
+          if (authError.message.includes('already') || authError.status === 422 || authError.message.toLowerCase().includes('conflict') || authError.message.toLowerCase().includes('already')) {
+            const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
+              email: form.email,
+              password: form.password,
+            });
+            if (logError) {
+              throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
+            }
+            uid = logData.user!.id;
+            
+            // Check if profile exists
+            const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+            if (existingProfile && existingProfile.status !== 'archived') {
+              toast.success('Account already exists! Logging in.');
+              if (existingProfile.status === 'pending') {
+                router.push('/payment');
+              } else {
+                router.push('/browse');
+              }
+              return;
+            }
+          } else {
+            throw authError;
+          }
+        } else {
+          uid = authData.user!.id;
+        }
+      }
+
+      if (!uid) throw new Error('Failed to retrieve user identifier.');
+
+      // 2. Upload photos
+      const uploadedUrls: string[] = [];
+      for (const file of form.photos) {
+        const ext = file.name.split('.').pop();
+        const path = `${uid}/${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, file);
+        if (upErr) throw upErr;
+        const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
+        uploadedUrls.push(urlData.publicUrl);
+      }
+
+      // 3. Insert profile
+      let hasEmailColumn = false;
+      const { error: emailCheckErr } = await supabase.from('profiles').select('email').limit(1);
+      if (!emailCheckErr) {
+        hasEmailColumn = true;
+      }
+
+      let hasPhoneColumn = false;
+      const { error: phoneCheckErr } = await supabase.from('profiles').select('phone').limit(1);
+      if (!phoneCheckErr) {
+        hasPhoneColumn = true;
+      }
+
+      let hasInterestedInColumn = false;
+      const { error: interestCheckErr } = await supabase.from('profiles').select('interested_in').limit(1);
+      if (!interestCheckErr) {
+        hasInterestedInColumn = true;
+      }
+
+      const profilePayload: any = {
+        id: uid,
+        full_name: form.full_name,
+        age: parseInt(form.age),
+        gender: form.gender,
+        city: form.city,
+        bio: form.bio,
+        height: form.height,
+        occupation: form.occupation,
+        education: form.education,
+        religion: form.religion,
+        drinking: form.drinking,
+        smoking: form.smoking,
+        diet: form.diet,
+        zodiac: form.zodiac,
+        pets: form.pets,
+        political_views: form.political_views,
+        looking_for: form.looking_for,
+        mother_tongue: form.mother_tongue,
+        interests: form.interests,
+        prompts: [
+          ...form.prompts.filter((p: any) => !p.question.startsWith('_metadata_')),
+          { question: '_metadata_email', answer: form.email },
+          { question: '_metadata_phone', answer: form.phone },
+          { question: '_metadata_interested_in', answer: form.interested_in }
+        ],
+        photos: uploadedUrls,
+        status: 'pending',
+      };
+
+      if (hasEmailColumn) profilePayload.email = form.email;
+      if (hasPhoneColumn) profilePayload.phone = form.phone;
+      if (hasInterestedInColumn) profilePayload.interested_in = form.interested_in;
+
+      const { error: profErr } = await supabase.from('profiles').upsert(profilePayload);
+      
+      if (profErr) {
+        console.error('Profile insertion error:', profErr);
+        throw new Error(profErr.message);
+      }
+
+      if (getMyPrice() > 0) {
+        toast.success(`Profile created! Proceed to pay ₹${getMyPrice()}.`);
+        router.push('/payment');
+      } else {
+        toast.success('Profile created! Under review.');
+        router.push('/pending');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const canNext = () => {
+    if (step === 0) return form.email && form.password.length >= 6 && form.password === form.confirmPassword && form.phone;
+    if (step === 1) return form.full_name && form.age && form.gender && form.city;
+    if (step === 2) return true;
+    if (step === 3) return form.interests.length >= 3;
+    if (step === 4) return form.prompts.every(p => p.answer.trim().length > 0);
+    if (step === 5) return form.photos.length >= 2;
+    return true;
+  };
+
+  return (
+    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
+      
+      {/* Floating blurred orbs in the background */}
+      <div className="absolute top-[10%] left-[5%] orb-purple pointer-events-none" />
+      <div className="absolute bottom-[10%] right-[5%] orb-orange pointer-events-none" />
+
+      <div className="w-full max-w-[580px] relative z-10 my-8">
+        
+        {/* Header */}
+        <div className="text-center mb-8">
+          <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" className="text-white">
+                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
+              </svg>
+            </div>
+            <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+          </Link>
+          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest">
+            Step {step + 1} of {STEPS.length} — {STEPS[step]}
+          </p>
+        </div>
+
+        {/* Progress Dots */}
+        <div className="flex gap-2.5 mb-8 justify-center items-center">
+          {STEPS.map((_, i) => (
+            <div key={i} className={`step-dot ${i === step ? 'active' : i < step ? 'done' : ''}`} />
+          ))}
+        </div>
+
+        {/* Main Panel */}
+        <div className="glass p-8 md:p-10">
+          
+          {/* Step 0 — Account */}
+          {step === 0 && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Create Your Account</h2>
+                <p className="text-sm font-medium text-[#1C1917]/50">Credentials to log back into your profile</p>
+              </div>
+              <div className="mt-2">
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Email</label>
+                <input type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="your@email.com" className="cupid-input" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Phone Number</label>
+                <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="e.g. +91 98765 43210" className="cupid-input" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Password</label>
+                <input type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" className="cupid-input" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Confirm Password</label>
+                <input type="password" value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)} placeholder="Repeat password" className="cupid-input" />
+                {form.confirmPassword && form.password !== form.confirmPassword && (
+                  <p className="text-[#FF5A26] text-xs font-semibold mt-2">Passwords do not match</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Step 1 — Basic Info */}
+          {step === 1 && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Tell Us About You</h2>
+                <p className="text-sm font-medium text-[#1C1917]/50">Let's set up the core details of your profile</p>
+              </div>
+              
+              <div className="mt-2">
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Full Name</label>
+                <input value={form.full_name} onChange={e => set('full_name', e.target.value)} placeholder="Your name" className="cupid-input" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Age</label>
+                  <input type="number" min="18" max="60" value={form.age} onChange={e => set('age', e.target.value)} placeholder="25" className="cupid-input" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Gender</label>
+                  <CustomSelect
+                    value={form.gender}
+                    onChange={val => set('gender', val)}
+                    options={[
+                      { value: 'man', label: 'Man' },
+                      { value: 'woman', label: 'Woman' },
+                      { value: 'non-binary', label: 'Non-binary' }
+                    ]}
+                    placeholder="Select"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Who do you want to date?</label>
+                <CustomSelect
+                  value={form.interested_in}
+                  onChange={val => set('interested_in', val)}
+                  options={[
+                    { value: 'woman', label: 'Woman' },
+                    { value: 'man', label: 'Man' },
+                    { value: 'everyone', label: 'Everyone' }
+                  ]}
+                  placeholder="Select"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">City</label>
+                <input value={form.city} onChange={e => set('city', e.target.value)} placeholder="Delhi, Mumbai, Bangalore..." className="cupid-input" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Bio <span className="text-[#1C1917]/40">(max 300 chars)</span></label>
+                <textarea value={form.bio} onChange={e => set('bio', e.target.value.slice(0, 300))} placeholder="Write something genuine about yourself..." className="cupid-textarea" />
+                <p className="text-right text-[11px] font-bold text-[#1C1917]/40 mt-1">{form.bio.length}/300</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Height</label>
+                  <CustomSelect
+                    value={form.height}
+                    onChange={val => set('height', val)}
+                    options={["4'10\"","4'11\"","5'0\"","5'1\"","5'2\"","5'3\"","5'4\"","5'5\"","5'6\"","5'7\"","5'8\"","5'9\"","5'10\"","5'11\"","6'0\"","6'1\"","6'2\"","6'3\"","6'4\"","6'5\"+"]}
+                    placeholder="Select"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Mother Tongue</label>
+                  <CustomSelect
+                    value={form.mother_tongue}
+                    onChange={val => set('mother_tongue', val)}
+                    options={['Hindi','English','Bengali','Marathi','Tamil','Telugu','Gujarati','Kannada','Malayalam','Punjabi','Urdu','Odia','Other']}
+                    placeholder="Select"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Occupation</label>
+                  <input value={form.occupation} onChange={e => set('occupation', e.target.value)} placeholder="Software Engineer..." className="cupid-input" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Education</label>
+                  <CustomSelect
+                    value={form.education}
+                    onChange={val => set('education', val)}
+                    options={['High School','Diploma','Bachelor\'s','Master\'s','PhD','Other']}
+                    placeholder="Select"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Looking For</label>
+                <div className="flex flex-wrap gap-2">
+                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => (
+                    <button key={opt} type="button" onClick={() => set('looking_for', opt)}
+                      className={`chip ${form.looking_for === opt ? 'selected' : ''}`}>{opt}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2 — Lifestyle */}
+          {step === 2 && (
+            <div className="flex flex-col gap-6">
+              <div>
+                <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Lifestyle</h2>
+                <p className="text-sm font-medium text-[#1C1917]/50">Help us narrow down your perfect matches</p>
+              </div>
+
+              {[
+                { label: 'Zodiac Sign', key: 'zodiac', opts: ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'] },
+                { label: 'Religion', key: 'religion', opts: ['Hindu','Muslim','Christian','Sikh','Jain','Buddhist','Atheist','Spiritual','Other'] },
+                { label: 'Drinking', key: 'drinking', opts: ['Never','Socially','Regularly','Prefer not to say'] },
+                { label: 'Smoking', key: 'smoking', opts: ['Never','Occasionally','Regularly','Trying to quit'] },
+                { label: 'Diet', key: 'diet', opts: ['Vegetarian','Non-vegetarian','Vegan','Eggetarian','Jain'] },
+                { label: 'Pets', key: 'pets', opts: ['Love pets','Have pets','Allergic to pets','No pets'] },
+                { label: 'Political Views', key: 'political_views', opts: ['Liberal','Conservative','Centrist','Apolitical','Prefer not to say'] },
+              ].map(({ label, key, opts }) => (
+                <div key={key}>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2.5">{label}</label>
+                  <div className="flex flex-wrap gap-2">
+                    {opts.map(o => (
+                      <button key={o} type="button" onClick={() => set(key, o)}
+                        className={`chip ${(form as any)[key] === o ? 'selected' : ''}`} style={{ fontSize: 12 }}>{o}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step 3 — Interests */}
+          {step === 3 && (
+            <div>
+              <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Interests</h2>
+              <p className="text-sm font-medium text-[#1C1917]/50 mb-6">Pick 3–10 things you enjoy doing</p>
+              
+              <div className="flex flex-wrap gap-2">
+                {INTERESTS.map(i => (
+                  <button key={i} type="button" onClick={() => toggleInterest(i)}
+                    className={`chip ${form.interests.includes(i) ? 'selected' : ''}`}>{i}</button>
+                ))}
+              </div>
+              <p className="text-xs font-bold text-[#1C1917]/40 mt-6">{form.interests.length}/10 selected</p>
+            </div>
+          )}
+
+          {/* Step 4 — Prompts */}
+          {step === 4 && (
+            <div className="flex flex-col gap-6">
+              <div>
+                <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Prompts</h2>
+                <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine ✨</p>
+              </div>
+
+              {form.prompts.map((p, i) => (
+                <div key={i} className="glass-light p-5 flex flex-col gap-3">
+                  <CustomSelect
+                    value={p.question}
+                    onChange={val => {
+                      const prompts = [...form.prompts];
+                      prompts[i] = { ...prompts[i], question: val };
+                      set('prompts', prompts);
+                    }}
+                    options={PROMPTS_LIST}
+                    placeholder="Select a prompt question"
+                  />
+                  <textarea value={p.answer} onChange={e => {
+                    const prompts = [...form.prompts];
+                    prompts[i] = { ...prompts[i], answer: e.target.value.slice(0, 150) };
+                    set('prompts', prompts);
+                  }} placeholder="Your answer..." className="cupid-textarea text-sm" style={{ minHeight: 70 }} />
+                  <p className="text-right text-[10px] font-bold text-[#1C1917]/40">{p.answer.length}/150</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step 5 — Photos */}
+          {step === 5 && (
+            <div>
+              <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Photos</h2>
+              <p className="text-sm font-medium text-[#1C1917]/50 mb-6">Upload 2–6 photos. First one will be your cover photo.</p>
+              
+              <div className="grid grid-cols-3 gap-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="aspect-[3/4] rounded-2xl overflow-hidden border-2 border-dashed border-[#FF6A39]/20 bg-white/20 relative cursor-pointer hover:border-[#FF6A39]/40 transition-colors"
+                    onClick={() => { if (!form.photoUrls[i]) document.getElementById('photo-upload')?.click(); }}>
+                    {form.photoUrls[i] ? (
+                      <>
+                        <img src={form.photoUrls[i]} alt="" className="w-full h-full object-cover" />
+                        <button type="button" onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                          className="absolute top-2 right-2 bg-black/75 hover:bg-black/90 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs transition-colors">✕</button>
+                        {i === 0 && <div className="absolute bottom-2 left-2 bg-[#FF6A39] text-white text-[9px] font-black px-2 py-0.5 rounded">MAIN</div>}
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-full gap-2 p-2 text-center">
+                        <Camera size={20} className="text-[#FF6A39]/50" />
+                        <span className="text-[10px] font-bold text-[#1C1917]/40">Add photo</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
+              <button type="button" onClick={() => document.getElementById('photo-upload')?.click()} className="btn-secondary w-full mt-5">
+                + Upload Photos
+              </button>
+            </div>
+          )}
+
+          {/* Step 6 — Preview */}
+          {step === 6 && (
+            <div className="text-center">
+              <div className="text-5xl mb-4">🎉</div>
+              <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-2">You're all set, {form.full_name}!</h2>
+              <p className="text-sm font-medium text-[#1C1917]/60 mb-6 leading-relaxed">
+                {getMyPrice() > 0 ? (
+                  <>
+                    Your profile looks great. Now complete the payment of <strong className="text-[#FF6A39]">₹{getMyPrice()}</strong> to go live. We'll manually review your profile within 24 hours.
+                  </>
+                ) : (
+                  <>
+                    Your profile looks great. Our team will manually review your profile within 24 hours and verify your details to go live.
+                  </>
+                )}
+              </p>
+              
+              {form.photoUrls[0] && (
+                <div className="w-[120px] h-[160px] rounded-3xl overflow-hidden mx-auto mb-6 border-4 border-[#FF6A39]/30 shadow-xl">
+                  <img src={form.photoUrls[0]} alt="" className="w-full h-full object-cover" />
+                </div>
+              )}
+
+              <div className="glass-light p-4 text-left mb-6">
+                {[
+                  ['Name', form.full_name],
+                  ['Age', form.age],
+                  ['City', form.city],
+                  ['Looking for', form.looking_for],
+                  ['Interests', form.interests.slice(0, 3).join(', ')],
+                ].map(([k, v]) => v ? (
+                  <div key={k} className="flex justify-between py-2 border-b border-[#1C1917]/5 last:border-0 text-xs font-bold">
+                    <span className="text-[#1C1917]/40">{k}</span>
+                    <span className="text-[#1C1917]">{v}</span>
+                  </div>
+                ) : null)}
+              </div>
+            </div>
+          )}
+
+          {/* Navigation Controls */}
+          <div className="flex justify-between items-center mt-8 gap-4">
+            {step > 0 ? (
+              <button type="button" onClick={() => setStep(s => s - 1)} className="btn-secondary flex items-center gap-1.5">
+                <ArrowLeft size={16} /> Back
+              </button>
+            ) : (
+              <Link href="/login" className="text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors pt-2.5">
+                Have an account? Login
+              </Link>
+            )}
+            {step < STEPS.length - 1 ? (
+              <button type="button" onClick={() => setStep(s => s + 1)} disabled={!canNext()} className="btn-primary flex items-center gap-1.5">
+                Continue <ArrowRight size={16} />
+              </button>
+            ) : (
+              <button type="button" onClick={handleSubmit} disabled={loading} className="btn-primary flex items-center gap-1.5">
+                {loading ? 'Creating...' : <><Sparkles size={16} /> Complete Profile</>}
+              </button>
+            )}
+          </div>
+
+        </div>
+
+        <p className="text-center text-xs font-bold text-[#1C1917]/30 mt-6">
+          By signing up you agree to our Terms of Service
+        </p>
+      </div>
+      {cropImageSrc && currentCropFile && (
+        <ImageCropper
+          imageSrc={cropImageSrc}
+          fileName={currentCropFile.name}
+          onCrop={handleCropComplete}
+          onCancel={handleCropCancel}
+        />
+      )}
+    </div>
+  );
+}

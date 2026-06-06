@@ -1,0 +1,44 @@
+import type { NextConfig } from "next";
+import fs from "fs";
+import path from "path";
+
+// Manually load .env.local to resolve Next.js incorrect workspace root inference
+const envLocalPath = path.resolve(process.cwd(), ".env.local");
+if (fs.existsSync(envLocalPath)) {
+  const envContent = fs.readFileSync(envLocalPath, "utf-8");
+  envContent.split("\n").forEach((line) => {
+    const trimmedLine = line.trim();
+    if (trimmedLine && !trimmedLine.startsWith("#")) {
+      const parts = trimmedLine.split("=");
+      const key = parts[0]?.trim();
+      const value = parts.slice(1).join("=").trim().replace(/^['"]|['"]$/g, "");
+      if (key) {
+        process.env[key] = value;
+      }
+    }
+  });
+}
+
+const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        port: "",
+        pathname: "/storage/v1/object/public/**",
+      },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+      },
+    ],
+  },
+  experimental: {
+    serverActions: {
+      allowedOrigins: ["localhost:3000"],
+    },
+  },
+};
+
+export default nextConfig;

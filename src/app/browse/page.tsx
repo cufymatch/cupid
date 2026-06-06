@@ -1,0 +1,601 @@
+'use client';
+import { useEffect, useState, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import toast from 'react-hot-toast';
+import { Heart, X, Star, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck } from 'lucide-react';
+import Navbar from '@/components/Navbar';
+
+type Filters = { gender: string; city: string; looking_for: string; minAge: string; maxAge: string; };
+const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '' };
+
+const BG = `
+  @keyframes meshMove {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(24px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+  @keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
+  @keyframes swipeLeft {
+    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    100% { transform: translate(-150%, 50px) rotate(-20deg); opacity: 0; }
+  }
+  @keyframes swipeRight {
+    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    100% { transform: translate(150%, 50px) rotate(20deg); opacity: 0; }
+  }
+  .mesh-bg {
+    background: radial-gradient(ellipse at 0% 0%, #ffd6e8 0%, transparent 55%),
+                radial-gradient(ellipse at 100% 0%, #ffe5c8 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 100%, #f0d6ff 0%, transparent 55%),
+                radial-gradient(ellipse at 100% 100%, #ffc8b8 0%, transparent 50%),
+                #FDF8F5;
+    background-size: 200% 200%;
+    animation: meshMove 14s ease-in-out infinite;
+  }
+  .card-anim { animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) both; }
+  .swipe-left { animation: swipeLeft 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .swipe-right { animation: swipeRight 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .fade-in   { animation: fadeIn 0.4s ease both; }
+  .btn-like:hover { transform:scale(1.12)!important; box-shadow:0 14px 40px rgba(255,106,57,0.6)!important; }
+  .btn-pass:hover { transform:scale(1.1)!important; border-color:#EF4444!important; color:#EF4444!important; }
+  .btn-star:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
+  .chip-filter { transition:all 0.15s; cursor:pointer; }
+  .chip-filter:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
+`;
+
+export default function BrowsePage() {
+  const router = useRouter();
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [imgIdx, setImgIdx] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [myId, setMyId] = useState('');
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<Filters>(DF);
+  const [showFilter, setShowFilter] = useState(false);
+  const [acting, setActing] = useState(false);
+  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  const cardKey = useRef(0);
+
+  const isMale = (g: string) => {
+    if (!g) return false;
+    const lower = g.toLowerCase();
+    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+  };
+
+  const getInterestedIn = (profile: any) => {
+    if (!profile) return 'everyone';
+    if (profile.interested_in) return profile.interested_in;
+    const prompt = profile.prompts?.find((x: any) => x.question === '_metadata_interested_in');
+    return prompt?.answer || 'everyone';
+  };
+
+  const shouldShow = (p: any, key: string) => {
+    const prompt = p.prompts?.find((x: any) => x.question === '_metadata_hidden_fields');
+    if (!prompt) return true;
+    try {
+      const hiddenFields = JSON.parse(prompt.answer);
+      return !hiddenFields.includes(key);
+    } catch {
+      return true;
+    }
+  };
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.push('/login'); return; }
+      setMyId(user.id);
+      const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (!me) { router.push('/signup'); return; }
+      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+        router.push('/payment');
+        return;
+      }
+      if (me.status !== 'approved') { router.push('/pending'); return; }
+      const { data: ls } = await supabase.from('likes').select('to_user_id').eq('from_user_id', user.id);
+      const s = new Set(ls?.map((l: any) => l.to_user_id) || []) as Set<string>;
+      setLiked(s);
+
+      const cachedFilters = sessionStorage.getItem('cupid_browse_filters');
+      const activeFilters = cachedFilters ? JSON.parse(cachedFilters) : DF;
+      setFilters(activeFilters);
+
+      const hasCache = sessionStorage.getItem('cupid_browse_profiles') !== null;
+      await load(user.id, s, activeFilters, hasCache, me);
+      setLoading(false);
+    })();
+  }, []);
+
+  // Persist current profile ID and index changes immediately to sessionStorage
+  useEffect(() => {
+    const currentProfile = profiles[idx];
+    if (currentProfile) {
+      sessionStorage.setItem('cupid_browse_current_id', currentProfile.id);
+      sessionStorage.setItem('cupid_browse_idx', idx.toString());
+    }
+  }, [idx, profiles]);
+
+  const load = async (uid: string, likedSet: Set<string>, f: Filters, useCache = false, me: any = null) => {
+    let activeMe = me;
+    if (!activeMe && uid) {
+      const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+      activeMe = data;
+    }
+    const myPref = getInterestedIn(activeMe);
+
+    // Fetch the freshest profiles from Supabase to prevent displaying deleted or rejected profiles
+    let q = supabase.from('profiles').select('*').eq('status','approved').neq('id',uid);
+    if (f.gender)     q = q.eq('gender', f.gender);
+    if (f.city)       q = q.ilike('city', `%${f.city}%`);
+    if (f.looking_for) q = q.eq('looking_for', f.looking_for);
+    if (f.minAge)     q = q.gte('age', parseInt(f.minAge));
+    if (f.maxAge)     q = q.lte('age', parseInt(f.maxAge));
+    const { data } = await q.order('created_at', { ascending: false });
+
+    const now = new Date();
+    const filtered = (data||[]).filter((p:any)=>{
+      if (likedSet.has(p.id)) return false;
+      
+      // Expiration check: Only males can expire
+      if (isMale(p.gender)) {
+        if (!p.expires_at) return false;
+        if (new Date(p.expires_at) < now) return false;
+      }
+
+      // Dating Preference filter
+      if (myPref === 'man' || myPref === 'male') {
+        if (!isMale(p.gender)) return false;
+      } else if (myPref === 'woman' || myPref === 'female') {
+        const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
+        if (!isF) return false;
+      } else if (myPref === 'others' || myPref === 'other') {
+        const isM = isMale(p.gender);
+        const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
+        if (isM || isF) return false;
+      }
+      
+      return true;
+    });
+
+    setProfiles(filtered);
+
+    // Restore index position based on previously viewed profile ID
+    let targetIdx = 0;
+    const currentId = sessionStorage.getItem('cupid_browse_current_id');
+    if (useCache && currentId) {
+      const idxFromId = filtered.findIndex((p: any) => p.id === currentId);
+      if (idxFromId !== -1) {
+        targetIdx = idxFromId;
+      } else {
+        const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+        const parsedIdx = cachedIdx ? parseInt(cachedIdx) : 0;
+        if (parsedIdx < filtered.length) {
+          targetIdx = parsedIdx;
+        }
+      }
+    }
+
+    setIdx(targetIdx);
+    setImgIdx(0);
+    sessionStorage.setItem('cupid_browse_profiles', JSON.stringify(filtered));
+    sessionStorage.setItem('cupid_browse_idx', targetIdx.toString());
+    sessionStorage.setItem('cupid_browse_filters', JSON.stringify(f));
+  };
+
+  const next = () => {
+    cardKey.current++;
+    setImgIdx(0);
+    setIdx(i => {
+      const nextIdx = i + 1;
+      sessionStorage.setItem('cupid_browse_idx', nextIdx.toString());
+      return nextIdx;
+    });
+  };
+
+  const performLikeAction = async (p: any) => {
+    if (!p) return;
+    try {
+      const { error: likeErr } = await supabase.from('likes').insert({ from_user_id: myId, to_user_id: p.id });
+      if (likeErr) {
+        console.error('Like insertion error:', likeErr);
+        toast.error(`Like failed: ${likeErr.message}`);
+        return;
+      }
+      
+      const { data: m, error: checkErr } = await supabase.from('likes').select('id').eq('from_user_id', p.id).eq('to_user_id', myId);
+      if (checkErr) {
+        console.error('Check like error:', checkErr);
+      }
+
+      if (m?.length) {
+        const { error: matchErr } = await supabase.from('matches').insert({ user1_id: myId, user2_id: p.id });
+        if (matchErr) {
+          console.error('Match creation error:', matchErr);
+          toast.error(`Match failed: ${matchErr.message}`);
+        } else {
+          toast.success(`💕 Match with ${p.full_name}!`);
+        }
+      } else {
+        toast.success('Liked! 💖', { duration: 1200 });
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Something went wrong');
+    }
+  };
+
+  const handleLikeWithAnim = async () => {
+    const p = profiles[idx];
+    if (!p || swipeDirection || acting) return;
+    setSwipeDirection('right');
+    setActing(true);
+    
+    // Background database insert
+    performLikeAction(p).finally(() => {
+      setActing(false);
+    });
+
+    setTimeout(() => {
+      next();
+      setSwipeDirection(null);
+    }, 350);
+  };
+
+  const handlePassWithAnim = () => {
+    if (swipeDirection || acting) return;
+    setSwipeDirection('left');
+    setTimeout(() => {
+      next();
+      setSwipeDirection(null);
+    }, 350);
+  };
+
+  const FALLBACKS = [
+    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=80',
+    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80',
+    'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=80',
+  ];
+  const getPhoto = (p: any, i: number) => {
+    const photos = p.photos?.filter((u: string) => u && u.startsWith('http'));
+    if (photos?.length > 0) return photos[Math.min(i, photos.length - 1)];
+    return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
+  };
+
+  const afCount = Object.values(filters).filter(v=>v!=='').length;
+  const p = profiles[idx];
+
+  if (loading) return (
+    <div className="mesh-bg" style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center' }}>
+      <style>{BG}</style>
+      <div style={{ textAlign:'center' }}>
+        <div style={{ width:56,height:56,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 14px',animation:'pulse 1.4s ease-in-out infinite' }}>
+          <Heart size={24} color="white" fill="white" />
+        </div>
+        <p style={{ color:'#9CA3AF' }}>Finding amazing people…</p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="mesh-bg" style={{ minHeight:'100vh', fontFamily:'Inter,sans-serif' }}>
+      <style>{BG}</style>
+      <Navbar active="browse" />
+
+      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 16px 40px' }}>
+
+        {/* Top bar */}
+        <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
+          <div>
+            <h2 style={{ fontFamily:'Georgia,serif', fontSize:24, fontWeight:700, color:'#111827', margin:0 }}>Discover</h2>
+            <p style={{ fontSize:12, color:'#9CA3AF', margin:'3px 0 0' }}>{p ? 'Discover new connections' : 'No profiles'}</p>
+          </div>
+          <button onClick={()=>setShowFilter(!showFilter)} style={{ background: afCount>0?'rgba(255,106,57,0.1)':'rgba(255,255,255,0.7)', border:`1px solid ${afCount>0?'rgba(255,106,57,0.4)':'rgba(28,25,23,0.12)'}`, borderRadius:12, padding:'9px 18px', color:afCount>0?'#FF6A39':'#374151', cursor:'pointer', display:'flex', alignItems:'center', gap:7, fontSize:13, fontWeight:600, backdropFilter:'blur(8px)' }}>
+            <SlidersHorizontal size={15} /> Filters {afCount>0&&<span style={{ background:'#FF6A39',color:'white',borderRadius:999,minWidth:18,height:18,display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:700,padding:'0 4px' }}>{afCount}</span>}
+          </button>
+        </div>
+
+        {/* Filter panel */}
+        {showFilter && (
+          <div className="fade-in" style={{ width:'100%', maxWidth:980, background:'rgba(255,255,255,0.85)', backdropFilter:'blur(20px)', border:'1px solid rgba(28,25,23,0.08)', borderRadius:20, padding:24, marginBottom:20, boxShadow:'0 12px 40px rgba(0,0,0,0.1)' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:18 }}>
+              <h3 style={{ fontSize:15, fontWeight:700, color:'#111827', margin:0 }}>Filter Profiles</h3>
+              <button onClick={()=>{ setFilters(DF); load(myId,liked,DF); setShowFilter(false); }} style={{ background:'none',border:'none',fontSize:13,color:'#9CA3AF',cursor:'pointer',fontWeight:500 }}>Clear all</button>
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))', gap:20 }}>
+              {/* Gender */}
+              <div>
+                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Show me</label>
+                <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                  {[['','Everyone'],['woman','Women'],['man','Men'],['non-binary','Non-binary']].map(([v,l])=>(
+                    <button key={v} className="chip-filter" onClick={()=>setFilters(f=>({...f,gender:v}))} style={{ padding:'6px 14px',borderRadius:999,border:`1px solid ${filters.gender===v?'#FF6A39':'#E5E7EB'}`,fontSize:12,fontWeight:600,background:filters.gender===v?'rgba(255,106,57,0.1)':'white',color:filters.gender===v?'#FF6A39':'#374151' }}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              {/* Age */}
+              <div>
+                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Age Range</label>
+                <div style={{ display:'flex',gap:8,alignItems:'center' }}>
+                  <input type="number" min="18" max="60" placeholder="Min" value={filters.minAge} onChange={e=>setFilters(f=>({...f,minAge:e.target.value}))} style={{ flex:1,border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB' }} />
+                  <span style={{ color:'#9CA3AF' }}>–</span>
+                  <input type="number" min="18" max="60" placeholder="Max" value={filters.maxAge} onChange={e=>setFilters(f=>({...f,maxAge:e.target.value}))} style={{ flex:1,border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB' }} />
+                </div>
+              </div>
+              {/* City */}
+              <div>
+                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>City</label>
+                <input placeholder="Mumbai, Delhi…" value={filters.city} onChange={e=>setFilters(f=>({...f,city:e.target.value}))} style={{ width:'100%',border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB',boxSizing:'border-box' }} />
+              </div>
+              {/* Looking for */}
+              <div>
+                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Looking For</label>
+                <div style={{ display:'flex',gap:5,flexWrap:'wrap' }}>
+                  {['','Something Serious','Life Partner','Marriage','Open to Dating'].map(o=>(
+                    <button key={o} className="chip-filter" onClick={()=>setFilters(f=>({...f,looking_for:o}))} style={{ padding:'5px 12px',borderRadius:999,border:`1px solid ${filters.looking_for===o?'#FF6A39':'#E5E7EB'}`,fontSize:12,fontWeight:600,background:filters.looking_for===o?'rgba(255,106,57,0.1)':'white',color:filters.looking_for===o?'#FF6A39':'#374151' }}>{o||'Any'}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <button onClick={()=>{ load(myId,liked,filters); setShowFilter(false); }} style={{ marginTop:20,width:'100%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:12,padding:'12px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
+              Apply Filters
+            </button>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!p ? (
+          <div style={{ textAlign:'center',maxWidth:320,marginTop:40 }}>
+            <div style={{ fontSize:64,marginBottom:16 }}>🌹</div>
+            <h3 style={{ fontFamily:'Georgia,serif',fontSize:22,fontWeight:700,color:'#111827',marginBottom:10 }}>You've seen everyone!</h3>
+            <p style={{ color:'#9CA3AF',fontSize:14,marginBottom:24,lineHeight:1.6 }}>Check back soon as new verified members join daily.</p>
+            <button onClick={()=>{ sessionStorage.removeItem('cupid_browse_profiles'); sessionStorage.removeItem('cupid_browse_idx'); load(myId,liked,filters); }} style={{ background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:50,padding:'12px 28px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8,boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
+              <RefreshCw size={16} /> Refresh
+            </button>
+          </div>
+        ) : (
+          <>
+            <div key={`d-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} style={{ display:'none', width:'100%', maxWidth:900, height:620, gap:0, borderRadius:32, overflow:'hidden', boxShadow:'0 32px 80px rgba(28,25,23,0.18)', background:'white', position:'relative' }} id="desktop-card">
+              <style>{`@media(min-width:900px){#desktop-card{display:flex!important}}@media(min-width:900px){#mobile-card{display:none!important}}`}</style>
+              
+              {/* Stamp Overlays */}
+              {swipeDirection === 'right' && (
+                <div style={{
+                  position: 'absolute',
+                  top: '40px',
+                  left: '40px',
+                  transform: 'rotate(-15deg)',
+                  border: '6px solid #10B981',
+                  color: '#10B981',
+                  fontSize: 36,
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  padding: '10px 24px',
+                  borderRadius: 12,
+                  zIndex: 100,
+                  letterSpacing: '0.15em',
+                  background: 'rgba(255, 255, 255, 0.95)',
+                  boxShadow: '0 8px 24px rgba(16,185,129,0.2)',
+                  fontFamily: 'system-ui, sans-serif'
+                }}>
+                  LIKE
+                </div>
+              )}
+              {swipeDirection === 'left' && (
+                <div style={{
+                  position: 'absolute',
+                  top: '40px',
+                  right: '40px',
+                  transform: 'rotate(15deg)',
+                  border: '6px solid #EF4444',
+                  color: '#EF4444',
+                  fontSize: 36,
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  padding: '10px 24px',
+                  borderRadius: 12,
+                  zIndex: 100,
+                  letterSpacing: '0.15em',
+                  background: 'rgba(255, 255, 255, 0.95)',
+                  boxShadow: '0 8px 24px rgba(239,68,68,0.2)',
+                  fontFamily: 'system-ui, sans-serif'
+                }}>
+                  NOPE
+                </div>
+              )}
+
+              {/* Left: big photo */}
+              <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%' }}>
+                <img src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,transparent 70%,rgba(0,0,0,0.15))' }} />
+                {/* dots */}
+                {p.photos?.length>1&&(
+                  <div style={{ position:'absolute',bottom:20,left:'50%',transform:'translateX(-50%)',display:'flex',gap:6 }}>
+                    {p.photos.map((_:any,i:number)=>(
+                      <button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:i===imgIdx?'white':'rgba(255,255,255,0.45)',border:'none',cursor:'pointer',transition:'all 0.25s' }} />
+                    ))}
+                  </div>
+                )}
+                {imgIdx>0&&<button onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.25)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronLeft size={20}/></button>}
+                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.25)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronRight size={20}/></button>}
+              </div>
+              {/* Right: info */}
+              <div style={{ flex:1, padding:'40px 36px', display:'flex', flexDirection:'column', justifyContent:'space-between', overflowY:'auto', maxHeight:620 }}>
+                <div>
+                  <h2 style={{ fontFamily:'Georgia,serif',fontSize:36,fontWeight:700,color:'#111827',margin:'0 0 8px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
+                    {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
+                      <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                    )}
+                  </h2>
+                  <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginBottom:12 }}>
+                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><MapPin size={14} color="#FF6A39"/>{p.city}</span>}
+                    {p.occupation && shouldShow(p, 'occupation') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><Briefcase size={14} color="#FF6A39"/>{p.occupation}</span>}
+                    {p.education && shouldShow(p, 'education') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><GraduationCap size={14} color="#FF6A39"/>{p.education}</span>}
+                  </div>
+
+                  {/* Lifestyle Details */}
+                  {(() => {
+                    const tags = [
+                      { key: 'height', icon: '📏', value: p.height },
+                      { key: 'religion', icon: '🕉️', value: p.religion },
+                      { key: 'diet', icon: '🍲', value: p.diet },
+                      { key: 'zodiac', icon: '✨', value: p.zodiac },
+                      { key: 'drinking', icon: '🍷', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                      { key: 'smoking', icon: '🚬', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+                    ].filter(t => t.value && shouldShow(p, t.key));
+                    
+                    return tags.length > 0 ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                        {tags.map(t => (
+                          <span key={t.key} style={{ background: '#FFF5F2', border: '1px solid rgba(255,106,57,0.12)', color: '#FF6A39', borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span>{t.icon}</span> {t.value}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
+
+                  {p.looking_for&&<div style={{ display:'inline-block',background:'rgba(255,106,57,0.1)',color:'#FF6A39',borderRadius:999,padding:'4px 14px',fontSize:12,fontWeight:700,marginBottom:20 }}>Looking for {p.looking_for}</div>}
+                  {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize:14,color:'#6B7280',lineHeight:1.7,marginBottom:20 }}>{p.bio}</p>}
+                  {p.prompts?.filter((x:any)=>x.answer && !x.question.startsWith('_metadata_')).slice(0,2).map((pr:any,i:number)=>(
+                    <div key={i} style={{ background:'#FDF8F5',borderRadius:16,padding:'14px 18px',marginBottom:12,borderLeft:'3px solid #FF6A39' }}>
+                      <p style={{ fontSize:11,fontWeight:700,color:'#FF6A39',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:4 }}>{pr.question}</p>
+                      <p style={{ fontSize:14,color:'#374151',fontStyle:'italic',lineHeight:1.5 }}>"{pr.answer}"</p>
+                    </div>
+                  ))}
+                  {p.interests?.length>0 && shouldShow(p, 'interests') && (
+                    <div style={{ display:'flex',flexWrap:'wrap',gap:6,marginTop:8 }}>
+                      {p.interests.slice(0,6).map((t:string)=>(
+                        <span key={t} style={{ background:'#F3F4F6',borderRadius:999,padding:'5px 12px',fontSize:12,fontWeight:600,color:'#374151' }}>{t}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {/* Actions */}
+                <div style={{ display:'flex',gap:14,marginTop:28,alignItems:'center' }}>
+                  <button className="btn-pass" onClick={handlePassWithAnim} style={{ flex:1,height:52,borderRadius:14,background:'white',border:'2px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',fontSize:13,fontWeight:600,gap:6,transition:'all 0.2s' }}><X size={20}/>Pass</button>
+                  <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:52,height:52,borderRadius:14,background:'white',border:'2px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s' }}><Star size={20}/></button>
+                  <button className="btn-like" onClick={handleLikeWithAnim} disabled={acting} style={{ flex:1,height:52,borderRadius:14,background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',fontSize:13,fontWeight:700,gap:7,boxShadow:'0 6px 20px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={20} fill="white"/>Like</button>
+                </div>
+              </div>
+            </div>
+
+            {/* ── MOBILE layout (<900px) ── */}
+            <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:420, position:'relative' }}>
+              <div style={{ borderRadius:28,overflow:'hidden',position:'relative',height:580,boxShadow:'0 20px 60px rgba(28,25,23,0.18)' }}>
+                
+                {/* Stamp Overlays */}
+                {swipeDirection === 'right' && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '40px',
+                    left: '40px',
+                    transform: 'rotate(-15deg)',
+                    border: '5px solid #10B981',
+                    color: '#10B981',
+                    fontSize: 28,
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    padding: '8px 20px',
+                    borderRadius: 10,
+                    zIndex: 100,
+                    letterSpacing: '0.15em',
+                    background: 'rgba(255, 255, 255, 0.95)',
+                    boxShadow: '0 8px 20px rgba(16,185,129,0.25)',
+                    fontFamily: 'system-ui, sans-serif'
+                  }}>
+                    LIKE
+                  </div>
+                )}
+                {swipeDirection === 'left' && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '40px',
+                    right: '40px',
+                    transform: 'rotate(15deg)',
+                    border: '5px solid #EF4444',
+                    color: '#EF4444',
+                    fontSize: 28,
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    padding: '8px 20px',
+                    borderRadius: 10,
+                    zIndex: 100,
+                    letterSpacing: '0.15em',
+                    background: 'rgba(255, 255, 255, 0.95)',
+                    boxShadow: '0 8px 20px rgba(239,68,68,0.25)',
+                    fontFamily: 'system-ui, sans-serif'
+                  }}>
+                    NOPE
+                  </div>
+                )}
+
+                <img src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
+                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.04) 0%,transparent 30%,rgba(0,0,0,0.7) 65%,rgba(0,0,0,0.95) 100%)' }} />
+                {p.photos?.length>1&&(
+                  <div style={{ position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',display:'flex',gap:5 }}>
+                    {p.photos.map((_:any,i:number)=><button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:i===imgIdx?'#FF6A39':'rgba(255,255,255,0.4)',border:'none',cursor:'pointer',transition:'all 0.25s' }} />)}
+                  </div>
+                )}
+                {imgIdx>0&&<button onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronLeft size={18}/></button>}
+                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronRight size={18}/></button>}
+                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'20px 20px 16px' }}>
+                  <h3 style={{ fontSize:28,fontWeight:700,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
+                    {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
+                      <ShieldCheck size={20} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                    )}
+                  </h3>
+                  <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:10,flexWrap:'wrap' }}>
+                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:13,color:'rgba(255,255,255,0.7)' }}><MapPin size={13}/>{p.city}</span>}
+                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.3)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:13,color:'rgba(255,255,255,0.7)' }}><Briefcase size={13}/>{p.occupation}</span></>}
+                  </div>
+
+                  {/* Mobile Lifestyle Details */}
+                  {(() => {
+                    const tags = [
+                      { key: 'height', icon: '📏', value: p.height },
+                      { key: 'religion', icon: '🕉️', value: p.religion },
+                      { key: 'diet', icon: '🍲', value: p.diet },
+                      { key: 'zodiac', icon: '✨', value: p.zodiac },
+                    ].filter(t => t.value && shouldShow(p, t.key));
+                    
+                    return tags.length > 0 ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
+                        {tags.map(t => (
+                          <span key={t.key} style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: 'white', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                            {t.icon} {t.value}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
+                  {(() => {
+                    const firstRegPrompt = p.prompts?.find((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+                    return firstRegPrompt ? (
+                      <div style={{ background:'rgba(255,255,255,0.12)',backdropFilter:'blur(12px)',borderRadius:12,padding:'10px 14px',marginBottom:10,border:'1px solid rgba(255,255,255,0.1)' }}>
+                        <p style={{ fontSize:11,color:'rgba(255,255,255,0.5)',marginBottom:3 }}>{firstRegPrompt.question}</p>
+                        <p style={{ fontSize:13,color:'white',fontStyle:'italic' }}>"{firstRegPrompt.answer}"</p>
+                      </div>
+                    ) : null;
+                  })()}
+                  {p.interests?.length>0 && shouldShow(p, 'interests') && <div style={{ display:'flex',gap:5,flexWrap:'wrap' }}>{p.interests.slice(0,4).map((t:string)=><span key={t} style={{ background:'rgba(255,255,255,0.15)',backdropFilter:'blur(8px)',borderRadius:20,padding:'3px 10px',fontSize:12,color:'white' }}>{t}</span>)}</div>}
+                </div>
+              </div>
+              <div style={{ display:'flex',justifyContent:'center',gap:18,marginTop:22,alignItems:'center' }}>
+                <button className="btn-pass" onClick={handlePassWithAnim} style={{ width:60,height:60,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.08)' }}><X size={26}/></button>
+                <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:48,height:48,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.06)' }}><Star size={18}/></button>
+                <button className="btn-like" onClick={handleLikeWithAnim} disabled={acting} style={{ width:72,height:72,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 28px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

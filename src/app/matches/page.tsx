@@ -1,0 +1,285 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import Navbar from '@/components/Navbar';
+import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export default function MatchesPage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<'matches' | 'likes'>('matches');
+  const [matches, setMatches] = useState<any[]>([]);
+  const [likesYou, setLikesYou] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [myId, setMyId] = useState('');
+
+  const loadData = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { router.push('/login'); return; }
+    setMyId(user.id);
+
+    const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+    if (!me) { router.push('/signup'); return; }
+    if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+      router.push('/payment');
+      return;
+    }
+    if (me.status !== 'approved') { router.push('/pending'); return; }
+
+    // Fetch matches
+    const { data: matchesData } = await supabase
+      .from('matches')
+      .select('*')
+      .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+      .order('created_at', { ascending: false });
+
+    // Fetch incoming likes
+    const { data: likesData } = await supabase
+      .from('likes')
+      .select('*')
+      .eq('to_user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    const rawMatches = matchesData || [];
+    const rawLikes = likesData || [];
+
+    // Gather all partner and liker IDs
+    const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
+    const likerIds = rawLikes.map((l: any) => l.from_user_id);
+    const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
+
+    const profilesMap: { [key: string]: any } = {};
+    if (allUserIds.length > 0) {
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, full_name, age, gender, city, occupation, photos, bio, prompts')
+        .in('id', allUserIds);
+
+      (profilesData || []).forEach((p: any) => {
+        profilesMap[p.id] = p;
+      });
+    }
+
+    const enrichedMatches = rawMatches.map((m: any) => {
+      const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
+      return {
+        ...m,
+        other: profilesMap[otherId] || null,
+      };
+    }).filter((m: any) => m.other !== null);
+
+    setMatches(enrichedMatches);
+
+    // Filter out profiles that are already matched
+    const matchedUserIds = new Set(enrichedMatches.map((m: any) => m.other?.id).filter(Boolean));
+    const incomingLikesList = rawLikes
+      .map((l: any) => profilesMap[l.from_user_id])
+      .filter((u: any) => u && !matchedUserIds.has(u.id));
+
+    // Sort verified profiles to the very top
+    incomingLikesList.sort((a: any, b: any) => {
+      const aVerified = a.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+      const bVerified = b.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+      if (aVerified && !bVerified) return -1;
+      if (!aVerified && bVerified) return 1;
+      return 0;
+    });
+
+    setLikesYou(incomingLikesList);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleLikeBack = async (profile: any) => {
+    try {
+      // Create reciprocal like
+      await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
+      // Create match entry
+      const { error: matchError } = await supabase.from('matches').insert({ user1_id: myId, user2_id: profile.id });
+      if (matchError) throw matchError;
+
+      toast.success(`💕 Match created with ${profile.full_name}!`);
+      await loadData();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to match');
+    }
+  };
+
+  const handleSkipLike = async (profileId: string) => {
+    try {
+      await supabase.from('likes').delete().eq('from_user_id', profileId).eq('to_user_id', myId);
+      toast.success('Passed');
+      await loadData();
+    } catch (err: any) {
+      toast.error('Failed to skip');
+    }
+  };
+
+  const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
+
+  return (
+    <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif' }}>
+      <style>{BG}</style>
+      <Navbar active="matches" />
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: '90px 20px 40px' }}>
+        
+        {/* Header & Tabs */}
+        <div style={{ marginBottom: 28 }}>
+          <h1 style={{ fontFamily: 'Georgia,serif', fontSize: 32, fontWeight: 700, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+            Connections <Sparkles size={24} color="#FF6A39" fill="#FF6A39" />
+          </h1>
+          
+          {/* Tab Selector */}
+          <div style={{ display: 'flex', gap: 10, background: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(10px)', padding: 5, borderRadius: 14, border: '1px solid rgba(28,25,23,0.06)' }}>
+            <button 
+              onClick={() => setActiveTab('matches')} 
+              style={{
+                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s',
+                background: activeTab === 'matches' ? 'white' : 'transparent',
+                color: activeTab === 'matches' ? '#FF6A39' : '#6B7280',
+                boxShadow: activeTab === 'matches' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
+              }}
+            >
+              Matches ({matches.length})
+            </button>
+            <button 
+              onClick={() => setActiveTab('likes')} 
+              style={{
+                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s',
+                background: activeTab === 'likes' ? 'white' : 'transparent',
+                color: activeTab === 'likes' ? '#FF6A39' : '#6B7280',
+                boxShadow: activeTab === 'likes' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
+              }}
+            >
+              Likes You ({likesYou.length})
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 80, borderRadius: 16 }} />)}
+          </div>
+        ) : (
+          <div>
+            {/* MUTUAL MATCHES TAB */}
+            {activeTab === 'matches' && (
+              matches.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
+                  <div style={{ fontSize: 50, marginBottom: 16 }}>💔</div>
+                  <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No active matches</h3>
+                  <p style={{ color: '#9CA3AF', fontSize: 14, marginBottom: 20 }}>Explore and like people to start chatting.</p>
+                  <button onClick={() => router.push('/browse')} className="btn-primary" style={{ padding: '10px 24px' }}>Discover Profiles</button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {matches.map((match) => (
+                    <div key={match.id} onClick={() => router.push(`/chat/${match.id}`)} style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'all 0.2s' }}
+                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
+                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
+                        <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
+                        <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5 }}>
+                          {match.other?.full_name}
+                          {match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
+                            <ShieldCheck size={15} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                          )}
+                        </p>
+                        <p style={{ fontSize: 12, color: '#9CA3AF', marginTop: 3 }}>{match.other?.city}{match.other?.occupation ? ` · ${match.other.occupation}` : ''}</p>
+                      </div>
+                      <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(255,106,57,0.3)' }}>
+                        <MessageCircle size={18} color="white" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+
+            {/* LIKES YOU TAB */}
+            {activeTab === 'likes' && (
+              likesYou.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
+                  <div style={{ fontSize: 50, marginBottom: 16 }}>✨</div>
+                  <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No likes yet</h3>
+                  <p style={{ color: '#9CA3AF', fontSize: 14 }}>When someone likes you, their profile will show up here!</p>
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
+                  {likesYou.map((profile) => {
+                    const firstPrompt = profile.prompts?.find((p: any) => p.answer && !p.question.startsWith('_metadata_'));
+                    return (
+                      <div key={profile.id} style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(16px)', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 24, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
+                        {/* Photo container */}
+                        <div style={{ position: 'relative', height: 260 }}>
+                          <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.8) 100%)' }} />
+                          <div style={{ position: 'absolute', bottom: 16, left: 20, right: 20, color: 'white' }}>
+                            <h3 style={{ fontSize: 20, fontWeight: 700, fontFamily: 'Georgia,serif', margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {profile.full_name}, {profile.age}
+                              {profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
+                                <ShieldCheck size={18} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                              )}
+                            </h3>
+                            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <MapPin size={12} /> {profile.city}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Prompt & details */}
+                        <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div style={{ marginBottom: 16 }}>
+                            {profile.occupation && (
+                              <p style={{ fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                                <Briefcase size={14} color="#FF6A39" /> {profile.occupation}
+                              </p>
+                            )}
+                            
+                            {firstPrompt && (
+                              <div style={{ background: '#FDF8F5', borderLeft: '3px solid #FF6A39', borderRadius: 12, padding: '10px 14px', margin: '8px 0' }}>
+                                <p style={{ fontSize: 10, fontWeight: 700, color: '#FF6A39', textTransform: 'uppercase', marginBottom: 2 }}>{firstPrompt.question}</p>
+                                <p style={{ fontSize: 13, color: '#374151', fontStyle: 'italic', margin: 0 }}>"{firstPrompt.answer}"</p>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button 
+                              onClick={() => handleSkipLike(profile.id)}
+                              style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: '2px solid #E5E7EB', background: 'white', color: '#9CA3AF', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, transition: 'all 0.2s' }}
+                              onMouseEnter={e => { e.currentTarget.style.borderColor = '#EF4444'; e.currentTarget.style.color = '#EF4444'; }}
+                              onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.color = '#9CA3AF'; }}
+                            >
+                              <X size={15} /> Pass
+                            </button>
+                            <button 
+                              onClick={() => handleLikeBack(profile)}
+                              style={{ flex: 2, padding: '10px 0', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 14px rgba(255,106,57,0.3)', transition: 'all 0.2s' }}
+                              onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.03)'; }}
+                              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}
+                            >
+                              <Heart size={15} fill="white" /> Match Back
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

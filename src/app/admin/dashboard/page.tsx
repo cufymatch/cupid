@@ -1,0 +1,1654 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import toast from 'react-hot-toast';
+import { fetchAppConfig } from '@/lib/config';
+import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban } from 'lucide-react';
+
+type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports';
+
+export default function AdminDashboard() {
+  const router = useRouter();
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [allProfiles, setAllProfiles] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [filter, setFilter] = useState<FilterType>('overview');
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, archive: 0, verification: 0, reports: 0 });
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [screenshotModal, setScreenshotModal] = useState<string | null>(null);
+
+  // Archive details & matches states
+  const [expandedProfileId, setExpandedProfileId] = useState<string | null>(null);
+  const [loadingMatches, setLoadingMatches] = useState(false);
+  const [matches, setMatches] = useState<any[]>([]);
+
+  // Bulk Email states
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailRecipientFilter, setEmailRecipientFilter] = useState<'all' | 'expired_males' | 'deleted'>('all');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailJsServiceId, setEmailJsServiceId] = useState('service_p8y3agz');
+  const [emailJsTemplateId, setEmailJsTemplateId] = useState('template_4s1jrqo');
+  const [emailJsPublicKey, setEmailJsPublicKey] = useState('8kNhwHhYF9j9EGpzy');
+  const [emailJsPrivateKey, setEmailJsPrivateKey] = useState('');
+
+  // Global App settings states
+  const [malePrice, setMalePrice] = useState(99);
+  const [femalePrice, setFemalePrice] = useState(0);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !sessionStorage.getItem('cupid_admin')) {
+      router.push('/admin');
+    }
+    if (typeof window !== 'undefined') {
+      setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || 'service_p8y3agz');
+      setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || 'template_4s1jrqo');
+      setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '8kNhwHhYF9j9EGpzy');
+      setEmailJsPrivateKey(localStorage.getItem('cupid_ejs_private') || '');
+    }
+    
+    // Load config on mount
+    fetchAppConfig().then(config => {
+      setMalePrice(config.malePrice);
+      setFemalePrice(config.femalePrice);
+    });
+  }, []);
+
+  const isMale = (g: string) => {
+    if (!g) return false;
+    const lower = g.toLowerCase();
+    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+  };
+
+  const isFemale = (g: string) => {
+    if (!g) return false;
+    const lower = g.toLowerCase();
+    return lower === 'female' || lower === 'woman' || lower === 'girl' || lower === 'f';
+  };
+
+  const getProfileEmail = (p: any) => {
+    if (!p) return '';
+    return p.email || p.prompts?.find((pr: any) => pr.question === '_metadata_email')?.answer || '';
+  };
+
+  const getProfilePhone = (p: any) => {
+    if (!p) return '';
+    return p.phone || p.prompts?.find((pr: any) => pr.question === '_metadata_phone')?.answer || '';
+  };
+
+  useEffect(() => {
+    if (filter === 'reports') {
+      fetchReports();
+    } else {
+      fetchProfiles();
+    }
+  }, [filter]);
+
+  const fetchReports = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      sessionStorage.removeItem('cupid_admin');
+      router.push('/admin');
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        // Fetch profiles of reporter and reported
+        const profileIds = Array.from(new Set(data.flatMap((r: any) => [r.reporter_id, r.reported_id])));
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('id, full_name, photos, status, prompts')
+          .in('id', profileIds);
+
+        const profilesMap = (profilesData || []).reduce((acc: any, p: any) => {
+          acc[p.id] = p;
+          return acc;
+        }, {});
+
+        const enrichedReports = data.map((r: any) => ({
+          ...r,
+          reporter: profilesMap[r.reporter_id] || { full_name: 'Unknown User' },
+          reported: profilesMap[r.reported_id] || { full_name: 'Unknown User' }
+        }));
+
+        setReports(enrichedReports);
+      } else {
+        setReports([]);
+      }
+    } catch (err: any) {
+      console.error('Error fetching reports:', err.message);
+      toast.error('Failed to load reports');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const banUser = async (userId: string, fullName: string) => {
+    if (!window.confirm(`Are you sure you want to ban and suspend ${fullName}?`)) return;
+    setActionLoading(userId + '_ban');
+    try {
+      // 1. Update status to rejected (ban/suspended)
+      const { error: updateErr } = await supabase
+        .from('profiles')
+        .update({ status: 'rejected' })
+        .eq('id', userId);
+      if (updateErr) throw updateErr;
+
+      // 2. Delete matches involving banned user
+      await supabase
+        .from('matches')
+        .delete()
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+
+      // 3. Delete likes involving banned user
+      await supabase
+        .from('likes')
+        .delete()
+        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
+
+      // 4. Delete reports associated with banned user
+      await supabase
+        .from('reports')
+        .delete()
+        .eq('reported_id', userId);
+
+      toast.success(`🚫 ${fullName} has been suspended and matches/likes have been removed.`);
+      
+      if (filter === 'reports') {
+        fetchReports();
+      } else {
+        fetchProfiles();
+      }
+    } catch (err: any) {
+      toast.error('Failed to suspend user: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const deleteProfilePermanently = async (userId: string, fullName: string) => {
+    if (!window.confirm(`⚠️ WARNING: Are you sure you want to PERMANENTLY delete ${fullName}'s profile and all associated data from the database? This action cannot be undone.`)) return;
+    setActionLoading(userId + '_delete');
+    try {
+      // 1. Delete matches involving the user
+      await supabase
+        .from('matches')
+        .delete()
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+
+      // 2. Delete likes involving the user
+      await supabase
+        .from('likes')
+        .delete()
+        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
+
+      // 3. Delete reports involving the user
+      await supabase
+        .from('reports')
+        .delete()
+        .or(`reporter_id.eq.${userId},reported_id.eq.${userId}`);
+
+      // 4. Delete the profile itself from profiles table
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', userId);
+        
+      if (error) throw error;
+
+      toast.success(`🗑️ ${fullName}'s profile has been permanently deleted from the database.`);
+      fetchProfiles();
+    } catch (err: any) {
+      toast.error('Failed to delete profile: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const dismissReport = async (reportId: string) => {
+    if (!window.confirm('Are you sure you want to dismiss this report?')) return;
+    try {
+      const { error } = await supabase
+        .from('reports')
+        .delete()
+        .eq('id', reportId);
+      if (error) throw error;
+      toast.success('Report dismissed.');
+      fetchReports();
+    } catch (err: any) {
+      toast.error('Failed to dismiss report: ' + err.message);
+    }
+  };
+
+  const fetchProfiles = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      sessionStorage.removeItem('cupid_admin');
+      router.push('/admin');
+      return;
+    }
+    setLoading(true);
+    const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+    const all = data || [];
+    setAllProfiles(all);
+
+    const now = new Date();
+    
+    // Compute list based on current filter
+    let filtered: any[] = [];
+    if (filter === 'all') {
+      filtered = all;
+    } else if (filter === 'pending') {
+      filtered = all.filter(p => p.status === 'pending');
+    } else if (filter === 'approved') {
+      // Exclude expired males
+      filtered = all.filter(p => p.status === 'approved' && !(isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now));
+    } else if (filter === 'rejected') {
+      filtered = all.filter(p => p.status === 'rejected');
+    } else if (filter === 'archive') {
+      // Expired males OR archived status
+      filtered = all.filter(p => 
+        p.status === 'archived' || 
+        p.status === 'expired' ||
+        (p.status === 'approved' && isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now)
+      );
+    } else if (filter === 'verification') {
+      filtered = all.filter(p => {
+        const vStatus = p.prompts?.find((x: any) => x.question === '_metadata_verification_status')?.answer;
+        return vStatus === 'pending';
+      });
+    } else if (filter === 'settings' || filter === 'reports' || filter === 'overview') {
+      filtered = [];
+    }
+    setProfiles(filtered);
+
+    // Compute metrics
+    const pendingCount = all.filter(p => p.status === 'pending').length;
+    const approvedCount = all.filter(p => p.status === 'approved' && !(isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now)).length;
+    const rejectedCount = all.filter(p => p.status === 'rejected').length;
+    const archiveCount = all.filter(p => 
+      p.status === 'archived' || 
+      p.status === 'expired' ||
+      (p.status === 'approved' && isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now)
+    ).length;
+    const verificationCount = all.filter(p => {
+      const vStatus = p.prompts?.find((x: any) => x.question === '_metadata_verification_status')?.answer;
+      return vStatus === 'pending';
+    }).length;
+
+    // Fetch reports count
+    const { count: reportsCount } = await supabase.from('reports').select('*', { count: 'exact', head: true });
+
+    setStats({
+      total: all.length,
+      pending: pendingCount,
+      approved: approvedCount,
+      rejected: rejectedCount,
+      archive: archiveCount,
+      verification: verificationCount,
+      reports: reportsCount || 0
+    });
+    setLoading(false);
+  };
+
+  // Get a signed URL for the payment screenshot (works for private buckets)
+  const viewScreenshot = async (screenshotUrl: string) => {
+    try {
+      if (screenshotUrl.startsWith('http')) {
+        setScreenshotModal(screenshotUrl);
+        return;
+      }
+      const { data, error } = await supabase.storage
+        .from('payment-screenshots')
+        .createSignedUrl(screenshotUrl, 60 * 5); // 5 min expiry
+      if (error || !data?.signedUrl) {
+        toast.error('Could not load screenshot. Check bucket policies.');
+        return;
+      }
+      setScreenshotModal(data.signedUrl);
+    } catch {
+      toast.error('Failed to load screenshot');
+    }
+  };
+
+  const sendNotificationEmail = async ({ to, subject, htmlBody }: { to: string[]; subject: string; htmlBody: string }) => {
+    try {
+      // 1. Try sending via Gmail SMTP first
+      const smtpRes = await fetch('/api/send-bulk-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to,
+          subject,
+          html: htmlBody
+        })
+      });
+      const smtpData = await smtpRes.json();
+      if (smtpRes.ok && smtpData.success && smtpData.failed === 0) {
+        toast.success('Notification email sent successfully via Gmail SMTP!');
+        return;
+      }
+      
+      // If SMTP is not configured or failed, fallback to EmailJS
+      console.log('Gmail SMTP failed or not configured, falling back to EmailJS...');
+      const ejsRes = await fetch('/api/send-bulk-emailjs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceId: emailJsServiceId || 'service_p8y3agz',
+          templateId: emailJsTemplateId || 'template_4s1jrqo',
+          publicKey: emailJsPublicKey || '8kNhwHhYF9j9EGpzy',
+          privateKey: emailJsPrivateKey,
+          to,
+          subject,
+          htmlBody
+        })
+      });
+      const ejsData = await ejsRes.json();
+      if (!ejsRes.ok) {
+        throw new Error(ejsData.error || 'Server error');
+      }
+      if (ejsData.failed > 0) {
+        throw new Error(ejsData.errors?.join(', ') || 'Failed to send');
+      }
+      toast.success('Notification email sent successfully via EmailJS!');
+    } catch (err: any) {
+      console.error('Email dispatch failed:', err);
+      toast.error('Email notify failed: ' + err.message + '. Please check GMAIL credentials in .env.local or EmailJS settings.', { duration: 6000 });
+    }
+  };
+
+  const approve = async (id: string, name: string) => {
+    setActionLoading(id + '_approve');
+    try {
+      const { data: pData } = await supabase.from('profiles').select('gender, prompts').eq('id', id).single();
+      const gender = pData?.gender || '';
+      const email = getProfileEmail(pData);
+      
+      const now = new Date();
+      let expires_at = null;
+      if (isMale(gender)) {
+        const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        expires_at = expires.toISOString();
+      }
+
+      const pricePaid = isMale(gender) ? malePrice : femalePrice;
+      const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
+      updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(pricePaid) });
+
+      const { error } = await supabase.from('profiles')
+        .update({ 
+          status: 'approved', 
+          approved_at: now.toISOString(), 
+          expires_at,
+          prompts: updatedPrompts
+        })
+        .eq('id', id);
+        
+      if (error) throw error;
+      
+      const planMsg = isMale(gender) ? 'live for 30 days!' : 'live with Lifetime plan!';
+      toast.success(`✅ ${name}'s profile is now ${planMsg}`);
+      
+      if (email) {
+        await sendNotificationEmail({
+          to: [email],
+          subject: 'Congratulations! Your Cupid Profile is Approved 🎉',
+          htmlBody: getApprovalEmailHtml(name)
+        });
+      }
+      
+      fetchProfiles();
+    } catch (err: any) {
+      toast.error('Failed to approve: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const reject = async (id: string, name: string) => {
+    setActionLoading(id + '_reject');
+    const { error } = await supabase.from('profiles').update({ status: 'rejected' }).eq('id', id);
+    if (error) toast.error('Failed to reject');
+    else { toast.success(`${name}'s profile rejected.`); fetchProfiles(); }
+    setActionLoading(null);
+  };
+
+  const renewPlan = async (id: string, name: string) => {
+    setActionLoading(id + '_renew');
+    try {
+      const { data: pData } = await supabase.from('profiles').select('gender, prompts').eq('id', id).single();
+      const gender = pData?.gender || '';
+      const email = getProfileEmail(pData);
+      
+      const now = new Date();
+      let expires_at = null;
+      if (isMale(gender)) {
+        const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        expires_at = expires.toISOString();
+      }
+
+      const existingAmountPaidPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_amount_paid');
+      const existingAmount = existingAmountPaidPrompt ? Number(existingAmountPaidPrompt.answer) || 0 : (isMale(gender) ? 99 : 0);
+      const newAmount = existingAmount + (isMale(gender) ? malePrice : femalePrice);
+
+      const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
+      updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(newAmount) });
+
+      const { error } = await supabase.from('profiles')
+        .update({ 
+          status: 'approved', 
+          approved_at: now.toISOString(), 
+          expires_at,
+          prompts: updatedPrompts
+        })
+        .eq('id', id);
+        
+      if (error) throw error;
+      
+      const planMsg = isMale(gender) ? 'renewed for 30 days!' : 'renewed with Lifetime plan!';
+      toast.success(`✅ Plan for ${name} ${planMsg}`);
+      
+      if (email) {
+        await sendNotificationEmail({
+          to: [email],
+          subject: 'Your Cupid Premium Plan has been Renewed! 💖',
+          htmlBody: getRenewalEmailHtml(name)
+        });
+      }
+      
+      fetchProfiles();
+    } catch (err: any) {
+      toast.error('Failed to renew plan: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleApproveVerification = async (profileId: string, fullName: string) => {
+    setActionLoading(profileId + '_approve_ver');
+    try {
+      const { data: profile } = await supabase.from('profiles').select('prompts').eq('id', profileId).single();
+      if (!profile) throw new Error('Profile not found');
+      
+      const updatedPrompts = (profile.prompts || []).filter(
+        (p: any) => p.question !== '_metadata_verified' && p.question !== '_metadata_verification_status'
+      );
+      updatedPrompts.push({ question: '_metadata_verified', answer: 'true' });
+      updatedPrompts.push({ question: '_metadata_verification_status', answer: 'approved' });
+      
+      const { error } = await supabase.from('profiles').update({ prompts: updatedPrompts }).eq('id', profileId);
+      if (error) throw error;
+      
+      toast.success(`Verification approved for ${fullName}!`);
+      
+      const email = getProfileEmail(profile);
+      if (email) {
+        await sendNotificationEmail({
+          to: [email],
+          subject: 'Your Profile is Now Verified on Cupid! ✨',
+          htmlBody: getVerificationEmailHtml(fullName)
+        });
+      }
+      
+      await fetchProfiles();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to approve verification');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRejectVerification = async (profileId: string, fullName: string) => {
+    setActionLoading(profileId + '_reject_ver');
+    try {
+      const { data: profile } = await supabase.from('profiles').select('prompts').eq('id', profileId).single();
+      if (!profile) throw new Error('Profile not found');
+      
+      const updatedPrompts = (profile.prompts || []).filter(
+        (p: any) => p.question !== '_metadata_verified' && p.question !== '_metadata_verification_status'
+      );
+      updatedPrompts.push({ question: '_metadata_verified', answer: 'false' });
+      updatedPrompts.push({ question: '_metadata_verification_status', answer: 'rejected' });
+      
+      const { error } = await supabase.from('profiles').update({ prompts: updatedPrompts }).eq('id', profileId);
+      if (error) throw error;
+      toast.success(`Verification rejected for ${fullName}.`);
+      await fetchProfiles();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to reject verification');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const saveAppSettings = async () => {
+    setSavingSettings(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      let adminProfileId = user?.id;
+      let adminProfile = null;
+
+      if (adminProfileId) {
+        const { data } = await supabase.from('profiles').select('id, prompts').eq('id', adminProfileId).maybeSingle();
+        adminProfile = data;
+      }
+
+      if (!adminProfile) {
+        // Fallback: search by full name
+        const { data } = await supabase
+          .from('profiles')
+          .select('id, prompts')
+          .eq('full_name', 'Cupid Admin')
+          .maybeSingle();
+        adminProfile = data;
+        adminProfileId = data?.id;
+      }
+
+      if (!adminProfile || !adminProfileId) {
+        throw new Error('Admin profile row not found in database. Please contact support.');
+      }
+      
+      const updatedPrompts = (adminProfile.prompts || []).filter((p: any) => p.question !== '_metadata_app_config');
+      updatedPrompts.push({
+        question: '_metadata_app_config',
+        answer: JSON.stringify({ malePrice: Number(malePrice), femalePrice: Number(femalePrice) })
+      });
+      
+      const { error } = await supabase.from('profiles').update({ 
+        prompts: updatedPrompts,
+        full_name: 'Cupid Admin'
+      }).eq('id', adminProfileId);
+
+      if (error) throw error;
+      toast.success('App pricing settings updated globally!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save settings');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleExpandProfile = async (userId: string) => {
+    if (expandedProfileId === userId) {
+      setExpandedProfileId(null);
+      setMatches([]);
+      return;
+    }
+    setExpandedProfileId(userId);
+    setLoadingMatches(true);
+    setMatches([]);
+    try {
+      const { data, error } = await supabase
+        .from('matches')
+        .select('*')
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        const partnerIds = data.map((m: any) => m.user1_id === userId ? m.user2_id : m.user1_id);
+        const { data: partners } = await supabase
+          .from('profiles')
+          .select('id, full_name, age, city, gender, email, phone')
+          .in('id', partnerIds);
+        setMatches(partners || []);
+      }
+    } catch {
+      toast.error('Could not load match statistics');
+    } finally {
+      setLoadingMatches(false);
+    }
+  };
+
+  const getFilteredArchiveRecipients = () => {
+    const now = new Date();
+    // Re-filter candidates dynamically
+    const archiveList = profiles.filter(p => 
+      p.status === 'archived' || 
+      p.status === 'expired' ||
+      (p.status === 'approved' && isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now)
+    );
+
+    let filtered = archiveList;
+    if (emailRecipientFilter === 'expired_males') {
+      filtered = archiveList.filter(p => isMale(p.gender) && (p.status === 'expired' || (p.status === 'approved' && p.expires_at && new Date(p.expires_at) < now)));
+    } else if (emailRecipientFilter === 'deleted') {
+      filtered = archiveList.filter(p => p.status === 'archived');
+    }
+
+    return filtered.map(p => ({
+      email: getProfileEmail(p),
+      name: p.full_name || 'there'
+    })).filter(item => item.email);
+  };
+
+  const handleSendBulkEmail = async () => {
+    const recipients = getFilteredArchiveRecipients();
+    if (recipients.length === 0) {
+      toast.error('No recipients found for selection.');
+      return;
+    }
+    if (!emailJsServiceId || !emailJsTemplateId || !emailJsPublicKey) {
+      toast.error('Please enter EmailJS Service ID, Template ID, and Public Key.');
+      return;
+    }
+    if (!emailSubject || !emailBody) {
+      toast.error('Please enter subject and message body.');
+      return;
+    }
+
+    setSendingEmail(true);
+    
+    // Save to localStorage for convenience next time
+    localStorage.setItem('cupid_ejs_service', emailJsServiceId);
+    localStorage.setItem('cupid_ejs_template', emailJsTemplateId);
+    localStorage.setItem('cupid_ejs_public', emailJsPublicKey);
+    localStorage.setItem('cupid_ejs_private', emailJsPrivateKey);
+
+    // Make HTML templates look premium
+    const formattedHtml = `
+      <div style="font-family: 'Georgia', serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; border: 1px solid #FFE5D9; border-radius: 20px; background-color: #FDF8F5; box-shadow: 0 4px 20px rgba(255,106,57,0.05);">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="display: inline-block; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #581C3F, #FF6A39); text-align: center; line-height: 44px; margin-bottom: 12px;">
+            <span style="font-size: 22px; color: white;">🌹</span>
+          </div>
+          <h1 style="color: #581C3F; font-size: 30px; font-weight: 800; font-family: 'Georgia', serif; margin: 0 0 6px 0;">Cupid</h1>
+          <p style="color: #FF6A39; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; margin: 0;">Connecting High-Intent Hearts</p>
+        </div>
+        <div style="font-family: 'Inter', sans-serif; font-size: 15px; color: #4B5563; line-height: 1.8; margin-bottom: 32px; background: white; padding: 24px; border-radius: 16px; border: 1px solid rgba(28,25,23,0.04);">
+          ${emailBody.replace(/\n/g, '<br/>')}
+        </div>
+        <div style="border-top: 1px solid #FFE5D9; padding-top: 20px; text-align: center; font-family: 'Inter', sans-serif; font-size: 12px; color: #9CA3AF; line-height: 1.6;">
+          Wishing you love,<br/>
+          <strong style="color: #581C3F;">The Cupid Team</strong><br/>
+          <span style="font-size: 10px; color: #D1D5DB; margin-top: 6px; display: block;">This is an automated notification from Cupid.</span>
+        </div>
+      </div>
+    `;
+
+    try {
+      const res = await fetch('/api/send-bulk-emailjs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceId: emailJsServiceId,
+          templateId: emailJsTemplateId,
+          publicKey: emailJsPublicKey,
+          privateKey: emailJsPrivateKey,
+          to: recipients,
+          subject: emailSubject,
+          htmlBody: formattedHtml
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        if (data.failed > 0) {
+          toast.success(`✉️ Campaign finished! Sent: ${data.sent}, Failed: ${data.failed}`);
+          console.warn('Sending errors:', data.errors);
+        } else {
+          toast.success(`✉️ All ${data.sent} emails sent successfully via EmailJS!`);
+        }
+        setEmailSubject('');
+        setEmailBody('');
+      } else {
+        toast.error(data.error || 'Failed to send bulk email campaign');
+      }
+    } catch {
+      toast.error('Failed to communicate with email API');
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const loadPresetTemplate = (type: 'renew' | 'miss_you') => {
+    if (type === 'renew') {
+      setEmailSubject('Renew Your Cupid Premium Subscription 🌹');
+      setEmailBody(`Hi {{name}},\n\nWe noticed your subscription period has ended. Extend your subscription now to continue finding verified matches with high intent.\n\nVisit your Cupid app settings panel to renew your plan today!`);
+    } else {
+      setEmailSubject('We miss you on Cupid, {{name}}! 💖');
+      setEmailBody(`Hi {{name}},\n\nIt feels a bit quiet here without you. Re-activate your account anytime by logging back in. We would love to help you find your perfect match!`);
+    }
+  };
+
+  const logout = () => {
+    sessionStorage.removeItem('cupid_admin');
+    router.push('/admin');
+  };
+
+  const STATUS_COLORS: Record<string, string> = {
+    pending: '#F59E0B',
+    approved: '#10B981',
+    rejected: '#EF4444',
+    archived: '#6B7280',
+    expired: '#EF4444'
+  };
+
+  // Analytics and Earnings calculations
+  const totalUsersCount = allProfiles.length;
+  const maleCount = allProfiles.filter(p => isMale(p.gender)).length;
+  const femaleCount = allProfiles.filter(p => isFemale(p.gender)).length;
+  const otherCount = totalUsersCount - maleCount - femaleCount;
+
+  // Compute earnings
+  let lifetimeEarnings = 0;
+  let monthlyEarnings = 0;
+  let todayEarnings = 0;
+
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  allProfiles.forEach(p => {
+    if (p.status !== 'approved') return;
+    const appDate = p.approved_at ? new Date(p.approved_at) : new Date(p.created_at);
+    const isM = isMale(p.gender);
+    
+    // Check if there's a stored amount in prompts
+    const amountPaidPrompt = p.prompts?.find((pr: any) => pr.question === '_metadata_amount_paid');
+    
+    let price = 0;
+    if (amountPaidPrompt) {
+      price = Number(amountPaidPrompt.answer) || 0;
+    } else {
+      // Fallback for existing users: males paid 99, females paid 0
+      price = isM ? 99 : 0;
+    }
+
+    lifetimeEarnings += price;
+    if (appDate >= startOfMonth) {
+      monthlyEarnings += price;
+    }
+    if (appDate >= startOfDay) {
+      todayEarnings += price;
+    }
+  });
+
+  // Calculate monthly earnings history for the graph (last 6 months)
+  const monthlyRevenueHistory = [];
+  const monthlyUserHistory = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const monthLabel = d.toLocaleString('default', { month: 'short' });
+    const year = d.getFullYear();
+    const monthIndex = d.getMonth();
+    
+    const start = new Date(year, monthIndex, 1);
+    const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
+    
+    let revenue = 0;
+    let usersJoined = 0;
+    let usersLeft = 0;
+    
+    allProfiles.forEach(p => {
+      const createdDate = new Date(p.created_at || now);
+      if (createdDate >= start && createdDate <= end) {
+        usersJoined++;
+      }
+      
+      const isArchived = p.status === 'archived';
+      const isExpired = p.status === 'expired' || (p.status === 'approved' && isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now);
+      if (isArchived || isExpired) {
+        const leftDate = new Date(p.updated_at || now);
+        if (leftDate >= start && leftDate <= end) {
+          usersLeft++;
+        }
+      }
+      
+      if (p.status === 'approved') {
+        const appDate = p.approved_at ? new Date(p.approved_at) : new Date(p.created_at);
+        if (appDate >= start && appDate <= end) {
+          const isM = isMale(p.gender);
+          const amountPaidPrompt = p.prompts?.find((pr: any) => pr.question === '_metadata_amount_paid');
+          let price = 0;
+          if (amountPaidPrompt) {
+            price = Number(amountPaidPrompt.answer) || 0;
+          } else {
+            price = isM ? 99 : 0;
+          }
+          revenue += price;
+        }
+      }
+    });
+    
+    monthlyRevenueHistory.push({ label: monthLabel, value: revenue });
+    monthlyUserHistory.push({ label: monthLabel, joined: usersJoined, left: usersLeft });
+  }
+
+  const maxRevenue = Math.max(...monthlyRevenueHistory.map(h => h.value), 100);
+  const maxUsers = Math.max(...monthlyUserHistory.map(h => Math.max(h.joined, h.left)), 5);
+
+  const STAT_CARDS = [
+    { label: 'Total Members', value: stats.total,    icon: Users,        bg: '#EDE9FE', color: '#7C3AED' },
+    { label: 'Pending Review', value: stats.pending,  icon: Clock,        bg: '#FEF3C7', color: '#D97706' },
+    { label: 'Active Profiles', value: stats.approved, icon: CheckCircle, bg: '#D1FAE5', color: '#059669' },
+    { label: 'Archived / Expired', value: stats.archive, icon: Archive, bg: '#FFECE5', color: '#FF6A39' },
+  ];
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8F7F4', fontFamily: 'Inter, sans-serif' }}>
+
+      {/* Screenshot modal */}
+      {screenshotModal && (
+        <div
+          onClick={() => setScreenshotModal(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+        >
+          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', maxWidth: 480, width: '100%', boxShadow: '0 25px 60px rgba(0,0,0,0.3)' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 700, color: '#111827', fontSize: 15 }}>Payment Screenshot</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <a href={screenshotModal} target="_blank" rel="noreferrer" style={{ background: '#F3F4F6', borderRadius: 8, padding: '6px 12px', fontSize: 12, color: '#374151', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <ExternalLink size={12} /> Open
+                </a>
+                <button onClick={() => setScreenshotModal(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, color: '#374151' }}>✕ Close</button>
+              </div>
+            </div>
+            <img src={screenshotModal} alt="Payment proof" style={{ width: '100%', maxHeight: 520, objectFit: 'contain', display: 'block', background: '#F9FAFB' }} />
+          </div>
+        </div>
+      )}
+
+      {/* Top bar */}
+      <div style={{ background: 'white', borderBottom: '1px solid #E5E7EB', padding: '14px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 1px 6px rgba(0,0,0,0.04)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Heart size={18} color="white" fill="white" />
+          </div>
+          <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827' }}>Cupid Admin</span>
+          <span style={{ fontSize: 11, background: '#FFF3E0', color: '#E65100', borderRadius: 6, padding: '3px 10px', fontWeight: 700, letterSpacing: '0.05em' }}>DASHBOARD</span>
+        </div>
+        <button onClick={logout} style={{ background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10, padding: '8px 16px', color: '#6B7280', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500 }}>
+          <LogOut size={15} /> Logout
+        </button>
+      </div>
+
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px' }}>
+        <h1 style={{ fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Member Management</h1>
+        <p style={{ fontSize: 14, color: '#6B7280', marginBottom: 32 }}>Review payments, check deleted account archives, and manage user plans</p>
+
+        {/* Stats */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 32 }}>
+          {STAT_CARDS.map(({ label, value, icon: Icon, bg, color }) => (
+            <div key={label} style={{ background: 'white', border: '1px solid #F3F4F6', borderRadius: 16, padding: '20px 22px', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+                <div style={{ width: 42, height: 42, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon size={20} color={color} />
+                </div>
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 32, fontWeight: 700, color: '#111827', lineHeight: 1 }}>{value}</span>
+              </div>
+              <p style={{ fontSize: 13, color: '#6B7280', fontWeight: 500 }}>{label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Filter tabs */}
+        <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: '#F3F4F6', borderRadius: 12, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
+          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
+            <button key={f} onClick={() => setFilter(f)}
+              style={{
+                padding: '8px 22px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600,
+                background: filter === f ? 'white' : 'transparent',
+                color: filter === f ? '#111827' : '#6B7280',
+                boxShadow: filter === f ? '0 1px 6px rgba(0,0,0,0.08)' : 'none',
+                transition: 'all 0.18s',
+                display: 'flex', alignItems: 'center', gap: 6
+              }}>
+              {f === 'overview' ? '📊 Overview' : f === 'archive' ? '📁 Archive' : f === 'verification' ? '✨ Verification' : f === 'settings' ? '⚙️ Settings' : f === 'reports' ? '🚨 Reports' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'pending' && stats.pending > 0 && (
+                <span style={{ background: '#FF6A39', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.pending}</span>
+              )}
+              {f === 'verification' && stats.verification > 0 && (
+                <span style={{ background: '#FF6A39', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.verification}</span>
+              )}
+              {f === 'reports' && stats.reports > 0 && (
+                <span style={{ background: '#DC2626', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.reports}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Bulk Email Tool inside Archive Section */}
+        {filter === 'archive' && profiles.length > 0 && (
+          <div style={{ background: 'white', border: '1px solid rgba(255,106,57,0.15)', borderRadius: 20, padding: 24, marginBottom: 28, boxShadow: '0 4px 20px rgba(255,106,57,0.05)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <div style={{ width: 34, height: 34, borderRadius: 10, background: '#FFEFEA', display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center' }}>
+                <Mail size={16} color="#FF6A39" />
+              </div>
+              <div>
+                <h2 style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: 0 }}>Bulk Email Campaign via EmailJS</h2>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>Send announcements or reminders directly to archived accounts</p>
+              </div>
+            </div>
+
+            {/* EmailJS Credentials Input Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16, background: '#FAF9F6', padding: 16, borderRadius: 12, border: '1px solid rgba(28,25,23,0.05)' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Service ID</label>
+                <input value={emailJsServiceId} onChange={e => setEmailJsServiceId(e.target.value)} placeholder="service_xxxx" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Template ID</label>
+                <input value={emailJsTemplateId} onChange={e => setEmailJsTemplateId(e.target.value)} placeholder="template_xxxx" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Public Key</label>
+                <input value={emailJsPublicKey} onChange={e => setEmailJsPublicKey(e.target.value)} placeholder="Public Key" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Private Key (Optional)</label>
+                <input type="password" value={emailJsPrivateKey} onChange={e => setEmailJsPrivateKey(e.target.value)} placeholder="Private Key / Token" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 20, marginBottom: 20 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#6B7280', marginBottom: 6 }}>Filter Recipients</label>
+                  <select
+                    value={emailRecipientFilter}
+                    onChange={e => setEmailRecipientFilter(e.target.value as any)}
+                    style={{ width: '100%', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#374151', outline: 'none' }}
+                  >
+                    <option value="all">All Archive Recipients ({getFilteredArchiveRecipients().length})</option>
+                    <option value="expired_males">Expired Males Only ({profiles.filter(p => isMale(p.gender) && (p.status === 'expired' || (p.status === 'approved' && p.expires_at && new Date(p.expires_at) < new Date()))).length})</option>
+                    <option value="deleted">Deleted Accounts Only ({profiles.filter(p => p.status === 'archived').length})</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#6B7280', marginBottom: 6 }}>Quick Templates</label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button onClick={() => loadPresetTemplate('renew')} style={{ flex: 1, padding: '8px', background: '#F3F4F6', border: 'none', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>Plan Renewal</button>
+                    <button onClick={() => loadPresetTemplate('miss_you')} style={{ flex: 1, padding: '8px', background: '#F3F4F6', border: 'none', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>We Miss You</button>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <input
+                  value={emailSubject}
+                  onChange={e => setEmailSubject(e.target.value)}
+                  placeholder="Email Subject"
+                  style={{ width: '100%', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10, padding: '10px 12px', fontSize: 13, boxSizing: 'border-box', outline: 'none' }}
+                />
+                <textarea
+                  value={emailBody}
+                  onChange={e => setEmailBody(e.target.value)}
+                  placeholder="Write your beautiful message here..."
+                  style={{ width: '100%', minHeight: 90, background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10, padding: '10px 12px', fontSize: 13, boxSizing: 'border-box', outline: 'none', resize: 'vertical' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #F3F4F6', paddingTop: 16 }}>
+              <div style={{ fontSize: 12, color: '#9CA3AF', maxWidth: '70%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <strong>Recipients:</strong> {getFilteredArchiveRecipients().map(r => r.email).join(', ') || 'None'}
+              </div>
+              <button
+                onClick={handleSendBulkEmail}
+                disabled={sendingEmail || getFilteredArchiveRecipients().length === 0}
+                style={{
+                  background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 10, padding: '10px 22px',
+                  color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 14px rgba(255,106,57,0.3)'
+                }}
+              >
+                <Send size={14} /> {sendingEmail ? 'Sending...' : 'Send Campaign'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Settings view */}
+        {filter === 'settings' && (
+          <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 32, boxShadow: '0 4px 20px rgba(0,0,0,0.05)', maxWidth: 480, margin: '20px auto' }}>
+            <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 22, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Global App Settings</h2>
+            <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Set the verification fees for boys and girls across the platform.</p>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 28 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Male Verification Fee (₹)</label>
+                <input
+                  type="number"
+                  value={malePrice}
+                  onChange={e => setMalePrice(Number(e.target.value))}
+                  style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 12, padding: '12px 16px', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                />
+              </div>
+              
+              <div>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Female Verification Fee (₹)</label>
+                <input
+                  type="number"
+                  value={femalePrice}
+                  onChange={e => setFemalePrice(Number(e.target.value))}
+                  style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 12, padding: '12px 16px', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                />
+                <p style={{ fontSize: 11, color: '#9CA3AF', marginTop: 4 }}>Set to 0 if female registration should be completely free.</p>
+              </div>
+            </div>
+            
+            <button
+              onClick={saveAppSettings}
+              disabled={savingSettings}
+              style={{
+                width: '100%',
+                background: 'linear-gradient(135deg, #581C3F, #FF6A39)',
+                border: 'none',
+                borderRadius: 12,
+                padding: '14px',
+                color: 'white',
+                cursor: 'pointer',
+                fontSize: 14,
+                fontWeight: 700,
+                boxShadow: '0 4px 14px rgba(255,106,57,0.35)',
+                transition: 'all 0.2s'
+              }}
+            >
+              {savingSettings ? 'Saving Settings...' : 'Save Settings'}
+            </button>
+          </div>
+        )}
+
+        {/* Overview Tab Panel */}
+        {filter === 'overview' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+            
+            {/* Earnings Stat Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
+              <div style={{ background: 'linear-gradient(135deg, #FF6A39, #FF8E66)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(255,106,57,0.2)' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Today's Revenue</span>
+                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{todayEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Real-time earnings from approvals today</p>
+              </div>
+              <div style={{ background: 'linear-gradient(135deg, #581C3F, #7E2B5C)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(88,28,63,0.2)' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Monthly Revenue</span>
+                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{monthlyEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Total approved earnings this month</p>
+              </div>
+              <div style={{ background: 'linear-gradient(135deg, #1E3A8A, #3B82F6)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(30,58,138,0.2)' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Lifetime Revenue</span>
+                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{lifetimeEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Cumulative earnings to date</p>
+              </div>
+            </div>
+
+            {/* Demographics and Churn Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 20 }}>
+              {/* Demographics Card */}
+              <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: '0 0 16px 0' }}>User Demographics</h3>
+                
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
+                  {/* Male count */}
+                  <div style={{ borderLeft: '4px solid #3B82F6', paddingLeft: 12 }}>
+                    <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Male Users</span>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: '#111827', marginTop: 4 }}>{maleCount}</div>
+                    <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>{totalUsersCount ? Math.round((maleCount / totalUsersCount) * 100) : 0}% of platform</div>
+                  </div>
+                  {/* Female count */}
+                  <div style={{ borderLeft: '4px solid #EC4899', paddingLeft: 12 }}>
+                    <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Female Users</span>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: '#111827', marginTop: 4 }}>{femaleCount}</div>
+                    <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>{totalUsersCount ? Math.round((femaleCount / totalUsersCount) * 100) : 0}% of platform</div>
+                  </div>
+                  {/* Other count */}
+                  <div style={{ borderLeft: '4px solid #10B981', paddingLeft: 12 }}>
+                    <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Other/Others</span>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: '#111827', marginTop: 4 }}>{otherCount}</div>
+                    <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>{totalUsersCount ? Math.round((otherCount / totalUsersCount) * 100) : 0}% of platform</div>
+                  </div>
+                </div>
+
+                {/* Progress bar ratio visualizer */}
+                {totalUsersCount > 0 && (
+                  <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', marginTop: 24, background: '#E5E7EB' }}>
+                    <div style={{ width: `${(maleCount / totalUsersCount) * 100}%`, background: '#3B82F6' }} title="Male" />
+                    <div style={{ width: `${(femaleCount / totalUsersCount) * 100}%`, background: '#EC4899' }} title="Female" />
+                    <div style={{ width: `${(otherCount / totalUsersCount) * 100}%`, background: '#10B981' }} title="Others" />
+                  </div>
+                )}
+              </div>
+
+              {/* Churn Card */}
+              <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: '0 0 16px 0' }}>Account Status</h3>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  <div style={{ borderLeft: '4px solid #DC2626', paddingLeft: 12 }}>
+                    <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Deleted Accounts</span>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: '#111827', marginTop: 4 }}>{allProfiles.filter(p => p.status === 'archived').length}</div>
+                    <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>Permanently deleted profiles</div>
+                  </div>
+                  <div style={{ borderLeft: '4px solid #F59E0B', paddingLeft: 12 }}>
+                    <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Expired / Did Not Renew</span>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: '#111827', marginTop: 4 }}>{allProfiles.filter(p => p.status === 'expired' || (p.status === 'approved' && isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now)).length}</div>
+                    <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>Plans that need renewal</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Graphs Grid (Revenue & User Growth) */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+              
+              {/* Monthly Revenue Chart */}
+              <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>Revenue Trend</h3>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: '0 0 24px 0' }}>Revenue generated per month (last 6 months)</p>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', height: 180, paddingBottom: 10, borderBottom: '1px solid #E5E7EB', position: 'relative' }}>
+                  {monthlyRevenueHistory.map((h, idx) => {
+                    const pct = (h.value / maxRevenue) * 100;
+                    return (
+                      <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, gap: 8 }}>
+                        <div style={{ position: 'relative', width: 28, height: 180, display: 'flex', alignItems: 'flex-end' }}>
+                          <div
+                            style={{
+                              width: '100%',
+                              height: `${Math.max(pct, 2)}%`,
+                              background: 'linear-gradient(to top, #581C3F, #FF6A39)',
+                              borderRadius: '6px 6px 0 0',
+                              transition: 'height 0.8s ease-in-out',
+                              position: 'relative'
+                            }}
+                            className="chart-bar"
+                          >
+                            {/* Hover Tooltip */}
+                            <div style={{
+                              position: 'absolute', top: -30, left: '50%', transform: 'translateX(-50%)',
+                              background: '#1F2937', color: 'white', padding: '2px 6px', borderRadius: 4,
+                              fontSize: 10, fontWeight: 700, pointerEvents: 'none', whiteSpace: 'nowrap'
+                            }}>
+                              ₹{h.value}
+                            </div>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#4B5563' }}>{h.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Monthly User Growth Chart */}
+              <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
+                  <div>
+                    <h3 style={{ fontSize: 15, fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>Joined vs Left</h3>
+                    <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>Registrations vs Deletions/Expirations</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981' }} />
+                      <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600 }}>Joined</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EF4444' }} />
+                      <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600 }}>Left</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', height: 180, paddingBottom: 10, borderBottom: '1px solid #E5E7EB', position: 'relative' }}>
+                  {monthlyUserHistory.map((h, idx) => {
+                    const joinedPct = (h.joined / maxUsers) * 100;
+                    const leftPct = (h.left / maxUsers) * 100;
+                    return (
+                      <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, gap: 8 }}>
+                        <div style={{ position: 'relative', width: 40, height: 180, display: 'flex', alignItems: 'flex-end', gap: 4, justifyContent: 'center' }}>
+                          <div
+                            style={{
+                              width: 14,
+                              height: `${Math.max(joinedPct, 2)}%`,
+                              background: 'linear-gradient(to top, #065F46, #10B981)',
+                              borderRadius: '4px 4px 0 0',
+                              transition: 'height 0.8s ease-in-out',
+                              position: 'relative'
+                            }}
+                            title={`Joined: ${h.joined}`}
+                          />
+                          <div
+                            style={{
+                              width: 14,
+                              height: `${Math.max(leftPct, 2)}%`,
+                              background: 'linear-gradient(to top, #991B1B, #EF4444)',
+                              borderRadius: '4px 4px 0 0',
+                              transition: 'height 0.8s ease-in-out',
+                              position: 'relative'
+                            }}
+                            title={`Left: ${h.left}`}
+                          />
+                        </div>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#4B5563' }}>{h.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        )}
+
+        {/* Profile list */}
+        {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && (
+          loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[1, 2, 3].map(i => <div key={i} style={{ height: 88, borderRadius: 16, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
+            </div>
+          ) : profiles.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '80px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
+              <div style={{ fontSize: 52, marginBottom: 12 }}>🎉</div>
+              <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No profiles in {filter}</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {profiles.map((p) => {
+                const now = new Date();
+                const isExpiredMale = isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now;
+                const isArchived = p.status === 'archived';
+                const displayStatus = isArchived ? 'Deleted Account' : isExpiredMale ? 'Plan Expired' : p.status;
+
+                return (
+                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid #F3F4F6', borderRadius: 16, boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+                    
+                    {/* Main card row */}
+                    <div style={{ padding: '16px 22px', display: 'flex', alignItems: 'center', gap: 16 }}>
+                      {/* Avatar */}
+                      <img
+                        src={p.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
+                        alt=""
+                        style={{ width: 54, height: 54, borderRadius: '50%', objectFit: 'cover', border: '2px solid #F3F4F6', flexShrink: 0 }}
+                      />
+
+                      {/* Info */}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                          <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>{p.full_name}, {p.age}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] + '18', color: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status], borderRadius: 999, padding: '2px 10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                            {displayStatus}
+                          </span>
+                        </div>
+                        <p style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {p.city} · {p.gender} · {p.occupation || 'No occupation'} · Joined {new Date(p.created_at).toLocaleDateString('en-IN')}
+                        </p>
+                      </div>
+
+                      {/* Action buttons */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                        {/* Archive Details Toggle */}
+                        {filter === 'archive' && (
+                          <button
+                            onClick={() => handleExpandProfile(p.id)}
+                            style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 10, padding: '7px 14px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                          >
+                            {expandedProfileId === p.id ? '✕ Close Details' : '📁 Show Details'}
+                          </button>
+                        )}
+
+                        {/* Permanently Delete Button for Archive */}
+                        {filter === 'archive' && (
+                          <button
+                            onClick={() => deleteProfilePermanently(p.id, p.full_name)}
+                            disabled={actionLoading === p.id + '_delete'}
+                            style={{ background: '#FFF5F5', border: '1px solid #FEE2E2', borderRadius: 10, padding: '7px 14px', color: '#EF4444', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <Trash2 size={13} /> Delete Entry
+                          </button>
+                        )}
+
+                        {/* Screenshot */}
+                        {p.payment_screenshot && (
+                          <button
+                            onClick={() => viewScreenshot(p.payment_screenshot)}
+                            style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '7px 14px', color: '#15803D', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <Eye size={13} /> Receipt
+                          </button>
+                        )}
+
+                        {/* View Profile */}
+                        <button
+                          onClick={() => router.push(`/profile/${p.id}`)}
+                          style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 10, padding: '7px 14px', color: '#1D4ED8', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                          View Profile
+                        </button>
+
+                        {/* Suspend Button */}
+                        {p.status !== 'rejected' && p.status !== 'archived' && (
+                          <button
+                            onClick={() => banUser(p.id, p.full_name)}
+                            disabled={actionLoading === p.id + '_ban'}
+                            style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <Ban size={12} /> Suspend
+                          </button>
+                        )}
+
+                        {/* Renew button for expired males */}
+                        {isExpiredMale && (
+                          <button
+                            onClick={() => renewPlan(p.id, p.full_name)}
+                            disabled={actionLoading === p.id + '_renew'}
+                            style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '7px 14px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <Award size={13} /> Renew Plan
+                          </button>
+                        )}
+
+                        {/* Approve / Reject profile */}
+                        {p.status === 'pending' && (
+                          <>
+                            <button
+                              onClick={() => reject(p.id, p.full_name)}
+                              disabled={actionLoading === p.id + '_reject'}
+                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                              ✕ Reject
+                            </button>
+                            <button
+                              onClick={() => approve(p.id, p.full_name)}
+                              disabled={actionLoading === p.id + '_approve'}
+                              style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 10, padding: '7px 18px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
+                              {actionLoading === p.id + '_approve' ? 'Approving...' : '✓ Approve'}
+                            </button>
+                          </>
+                        )}
+
+                        {/* Approve / Reject verification video */}
+                        {filter === 'verification' && (
+                          <>
+                            <button
+                              onClick={() => handleRejectVerification(p.id, p.full_name)}
+                              disabled={actionLoading === p.id + '_reject_ver'}
+                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                              ✕ Reject Ver.
+                            </button>
+                            <button
+                              onClick={() => handleApproveVerification(p.id, p.full_name)}
+                              disabled={actionLoading === p.id + '_approve_ver'}
+                              style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '7px 18px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(16,185,129,0.35)' }}>
+                              {actionLoading === p.id + '_approve_ver' ? 'Approving...' : '✓ Approve Ver.'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Verification Video Preview Section */}
+                    {filter === 'verification' && (
+                      <div style={{ background: '#FAF9F6', borderTop: '1px solid #F3F4F6', padding: 22, display: 'flex', gap: 20, alignItems: 'center' }}>
+                        <div style={{ flexShrink: 0 }}>
+                          <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Verification Selfie Video</span>
+                          <video
+                            src={p.prompts?.find((x: any) => x.question === '_metadata_verification_video')?.answer || ''}
+                            controls
+                            style={{ width: 220, height: 220, borderRadius: 16, objectFit: 'cover', background: 'black', border: '2px solid rgba(255,106,57,0.1)' }}
+                          />
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: '0 0 6px 0' }}>Selfie Video Guidelines:</h4>
+                          <p style={{ fontSize: 13, color: '#4B5563', margin: '0 0 16px 0', lineHeight: 1.6 }}>
+                            Verify that the user in the video matches their uploaded profile photos. The user should turn their head left, then right.
+                          </p>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {p.photos?.slice(0, 3).map((photoUrl: string, idx: number) => (
+                              <img key={idx} src={photoUrl} alt="" style={{ width: 78, height: 100, borderRadius: 8, objectFit: 'cover', border: '1px solid #E5E7EB' }} />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expanded details section */}
+                    {expandedProfileId === p.id && (
+                      <div style={{ background: '#FAF9F6', borderTop: '1px solid #F3F4F6', padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+                          <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
+                            <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Email Address</span>
+                            <span style={{ fontSize: 13, color: '#374151', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Mail size={13} color="#9CA3AF" /> {getProfileEmail(p) || 'No email saved'}
+                            </span>
+                          </div>
+                          <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
+                            <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Phone Number</span>
+                            <span style={{ fontSize: 13, color: '#374151', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Phone size={13} color="#9CA3AF" /> {getProfilePhone(p) || 'No phone saved'}
+                            </span>
+                          </div>
+                          <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
+                            <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Archived Reason</span>
+                            <span style={{ fontSize: 13, color: '#111827', fontWeight: 700 }}>
+                              {isArchived ? 'Deleted own account' : 'Male Plan Expired'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Matches Statistics */}
+                        <div style={{ background: 'white', borderRadius: 12, padding: 18, border: '1px solid #E5E7EB' }}>
+                          <h4 style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: '0 0 12px 0', borderBottom: '1px solid #F3F4F6', paddingBottom: 8 }}>
+                            Match Statistics & Matched Profiles
+                          </h4>
+
+                          {loadingMatches ? (
+                            <div style={{ fontSize: 12, color: '#9CA3AF', display: 'flex', gap: 6, alignItems: 'center' }}>
+                              <span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', border: '2px solid #E5E7EB', borderTopColor: '#FF6A39', animation: 'spin 1s linear infinite' }} />
+                              Calculating matches...
+                            </div>
+                          ) : matches.length === 0 ? (
+                            <p style={{ fontSize: 13, color: '#9CA3AF', margin: 0 }}>This profile has no active matches.</p>
+                          ) : (
+                            <div>
+                              <p style={{ fontSize: 13, color: '#374151', fontWeight: 600, marginBottom: 10 }}>
+                                Total Matches: <span style={{ color: '#FF6A39', fontSize: 14, fontWeight: 800 }}>{matches.length}</span>
+                              </p>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                {matches.map(m => (
+                                  <div key={m.id} style={{ background: '#FFF7F5', border: '1px solid rgba(255,106,57,0.15)', borderRadius: 10, padding: '6px 12px', fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FF6A39' }} />
+                                    <span style={{ fontWeight: 700, color: '#111827' }}>{m.full_name}</span> ({m.gender}, {m.age}) · {m.city}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        )}
+
+        {/* Reports list */}
+        {filter === 'reports' && (
+          loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[1, 2, 3].map(i => <div key={i} style={{ height: 88, borderRadius: 16, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
+            </div>
+          ) : reports.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '80px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
+              <div style={{ fontSize: 52, marginBottom: 12 }}>🕊️</div>
+              <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No reports submitted yet. Everything is peaceful!</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {reports.map((rep) => (
+                <div key={rep.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid #F3F4F6', borderRadius: 16, boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden', padding: 22 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                    
+                    {/* Reporter details */}
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                      <span style={{ display: 'block', fontSize: 10, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>Reporter</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <img src={rep.reporter?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: '1px solid #E5E7EB' }} />
+                        <div>
+                          <p style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0 }}>{rep.reporter?.full_name}</p>
+                          <span style={{ fontSize: 11, color: '#6B7280' }}>{getProfileEmail(rep.reporter)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Arrow / Indicator */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 40, color: '#EF4444', fontWeight: 600, fontSize: 12 }}>
+                      👉 REPORTED 👉
+                    </div>
+
+                    {/* Reported Profile info */}
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                      <span style={{ display: 'block', fontSize: 10, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>Reported User</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <img src={rep.reported?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: '2px solid #EF4444' }} />
+                        <div>
+                          <p style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0 }}>{rep.reported?.full_name}</p>
+                          <span style={{ fontSize: 11, color: '#6B7280' }}>{getProfileEmail(rep.reported)} ({rep.reported?.status})</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Report info */}
+                    <div style={{ flex: 1.5, minWidth: 250, background: '#FFF5F5', border: '1px solid #FEE2E2', borderRadius: 12, padding: '12px 16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                        <ShieldAlert size={14} color="#DC2626" />
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#C53030' }}>Reason: {rep.reason}</span>
+                      </div>
+                      {rep.details && (
+                        <p style={{ fontSize: 12, color: '#4A5568', margin: 0, fontStyle: 'italic', lineHeight: 1.5 }}>
+                          "{rep.details}"
+                        </p>
+                      )}
+                      <span style={{ display: 'block', fontSize: 10, color: '#A0AEC0', marginTop: 8 }}>
+                        Reported on {new Date(rep.created_at).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Actions footer inside card */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid #F3F4F6', marginTop: 16, paddingTop: 14 }}>
+                    <button
+                      onClick={() => dismissReport(rep.id)}
+                      style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 8, padding: '6px 14px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                    >
+                      Dismiss Report
+                    </button>
+                    <button
+                      onClick={() => router.push(`/profile/${rep.reported_id}`)}
+                      style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '6px 14px', color: '#1D4ED8', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                    >
+                      Inspect Profile
+                    </button>
+                    {rep.reported?.status !== 'rejected' ? (
+                      <button
+                        onClick={() => banUser(rep.reported_id, rep.reported?.full_name)}
+                        disabled={actionLoading === rep.reported_id + '_ban'}
+                        style={{ background: 'linear-gradient(135deg, #EF4444, #DC2626)', border: 'none', borderRadius: 8, padding: '6px 16px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                      >
+                        <Ban size={12} /> Ban & Suspend
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: 12, color: '#9CA3AF', fontWeight: 700, padding: '6px 12px', background: '#F3F4F6', borderRadius: 8 }}>
+                        🚫 User Suspended
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+// --- EmailJS Templates and Helper ---
+const getApprovalEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Welcome to Cupid! 🌹</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your gateway to beautiful, intentional relationships.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">Great news! Our administrative team has reviewed your profile details and approved your account. Your profile is now live and visible to potential matches on Cupid.</p>
+    
+    <div style="background-color: #FFF8F6; border: 1px solid rgba(255, 106, 57, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
+      <h3 style="margin: 0 0 8px 0; color: #FF6A39; font-size: 16px; font-weight: 700;">Start Discovering Today</h3>
+      <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Log in now to browse high-intent profiles and spark deep conversations.</p>
+      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Go to Discover</a>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">If you have any questions or need support, feel free to contact us. We wish you the absolute best on your dating journey!</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getRenewalEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Renew Your Premium Access 💖</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Don't let your connections fade away.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">Your premium subscription on Cupid has been renewed successfully! Your profile is active and visible to matches on Cupid.</p>
+    
+    <div style="background-color: #EFF6FF; border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
+      <h3 style="margin: 0 0 8px 0; color: #1E3A8A; font-size: 16px; font-weight: 700;">Find New Connections</h3>
+      <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Enjoy another month of verified messaging, matches, and Discover feed access.</p>
+      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Go to Discover</a>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">Reconnect with your matches and continue your journey to find love today!</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getVerificationEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #065F46, #10B981); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Verified! ✨</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your badge of trust is now live.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Congratulations ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">We have successfully reviewed your video submission and verified your identity! A green verified badge has been added to your profile card.</p>
+    
+    <div style="background-color: #ECFDF5; border: 1px solid rgba(16, 185, 129, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #065F46; font-size: 16px; font-weight: 700; text-align: center;">Why Verification Matters:</h3>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #374151;">
+        <li style="margin-bottom: 6px;"><strong>Higher Trust:</strong> Other members know you are real and authentic.</li>
+        <li style="margin-bottom: 6px;"><strong>Liked You Priority:</strong> Your likes will now be highlighted and placed at the top of other members' "Liked You" panels!</li>
+        <li style="margin-bottom: 0;"><strong>Boosted Matches:</strong> Verified members get up to 3x more matches.</li>
+      </ul>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #065F46, #10B981); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">Check Your Profile</a>
+    </div>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
