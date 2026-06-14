@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No recipients provided' }, { status: 400 });
     }
 
-    // 1. Authenticate admin
+    // 1. Authenticate admin (via Auth header or cookies)
     const { createServerClient } = await import('@supabase/ssr');
     const { cookies } = await import('next/headers');
     const cookieStore = await cookies();
@@ -24,7 +24,19 @@ export async function POST(req: NextRequest) {
       }
     );
     
-    const { data: { user } } = await authClient.auth.getUser();
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace('Bearer ', '').trim();
+    
+    let user = null;
+    if (token) {
+      const { data: tokenData } = await authClient.auth.getUser(token);
+      user = tokenData?.user || null;
+    }
+    if (!user) {
+      const { data: cookieData } = await authClient.auth.getUser();
+      user = cookieData?.user || null;
+    }
+    
     const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
     if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
       return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
@@ -46,6 +58,7 @@ export async function POST(req: NextRequest) {
     const batchSize = 50;
     let sent = 0;
     let failed = 0;
+    const errors: string[] = [];
 
     for (let i = 0; i < to.length; i += batchSize) {
       const batch = to.slice(i, i + batchSize);
@@ -57,12 +70,14 @@ export async function POST(req: NextRequest) {
           html,
         });
         sent += batch.length;
-      } catch {
+      } catch (err: any) {
         failed += batch.length;
+        errors.push(err.message || String(err));
+        console.error('SMTP sending error:', err);
       }
     }
 
-    return NextResponse.json({ success: true, sent, failed });
+    return NextResponse.json({ success: true, sent, failed, errors });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

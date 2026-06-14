@@ -324,10 +324,20 @@ export default function AdminDashboard() {
 
   const sendNotificationEmail = async ({ to, subject, htmlBody }: { to: string[]; subject: string; htmlBody: string }) => {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       // 1. Try sending via Gmail SMTP first
       const smtpRes = await fetch('/api/send-bulk-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           to,
           subject,
@@ -344,7 +354,7 @@ export default function AdminDashboard() {
       console.log('Gmail SMTP failed or not configured, falling back to EmailJS...');
       const ejsRes = await fetch('/api/send-bulk-emailjs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           serviceId: emailJsServiceId || 'service_p8y3agz',
           templateId: emailJsTemplateId || 'template_4s1jrqo',
@@ -678,9 +688,19 @@ export default function AdminDashboard() {
     `;
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const res = await fetch('/api/send-bulk-emailjs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           serviceId: emailJsServiceId,
           templateId: emailJsTemplateId,
