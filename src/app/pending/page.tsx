@@ -16,7 +16,7 @@ export default function PendingPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const config = await fetchAppConfig();
-        const { data: profile } = await supabase.from('profiles').select('gender, status, expires_at').eq('id', user.id).maybeSingle();
+        const { data: profile } = await supabase.from('profiles').select('gender, status, expires_at, payment_screenshot').eq('id', user.id).maybeSingle();
         if (profile) {
           if (profile.status === 'approved') {
             const isMale = (g: string) => {
@@ -39,6 +39,11 @@ export default function PendingPage() {
             return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
           };
           const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
+          
+          if (profile.status === 'pending' && price > 0 && !profile.payment_screenshot) {
+            router.push('/payment');
+            return;
+          }
           setIsFree(price === 0);
         }
       }

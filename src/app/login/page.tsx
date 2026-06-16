@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 
@@ -27,14 +28,28 @@ export default function LoginPage() {
       }
 
       // Get profile
-      const { data: profile } = await supabase.from('profiles').select('status').eq('id', data.user.id).single();
+      const { data: profile } = await supabase.from('profiles').select('status, gender, payment_screenshot').eq('id', data.user.id).single();
       if (!profile) { router.push('/signup'); return; }
       if (profile.status === 'archived') {
         await supabase.auth.signOut();
         toast.error('This account has been deleted.');
         return;
       }
-      if (profile.status === 'pending') { router.push('/pending'); return; }
+      if (profile.status === 'pending') {
+        const isMale = (g: string) => {
+          if (!g) return false;
+          const lower = g.toLowerCase();
+          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+        };
+        const config = await fetchAppConfig();
+        const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
+        if (price > 0 && !profile.payment_screenshot) {
+          router.push('/payment');
+          return;
+        }
+        router.push('/pending');
+        return;
+      }
       if (profile.status === 'rejected') { router.push('/pending'); return; }
       router.push('/browse');
     } catch (err: any) {

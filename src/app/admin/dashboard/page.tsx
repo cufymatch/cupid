@@ -19,6 +19,10 @@ export default function AdminDashboard() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [screenshotModal, setScreenshotModal] = useState<string | null>(null);
 
+  // Rejection modal states
+  const [rejectingProfile, setRejectingProfile] = useState<{ id: string; name: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('incomplete');
+
   // Archive details & matches states
   const [expandedProfileId, setExpandedProfileId] = useState<string | null>(null);
   const [loadingMatches, setLoadingMatches] = useState(false);
@@ -428,14 +432,76 @@ export default function AdminDashboard() {
     }
   };
 
-  const reject = async (id: string, name: string) => {
+  const reject = (id: string, name: string) => {
+    setRejectReason('incomplete');
+    setRejectingProfile({ id, name });
+  };
+
+  const handleRejectConfirm = async () => {
+    if (!rejectingProfile) return;
+    const { id, name } = rejectingProfile;
     setActionLoading(id + '_reject');
+    setRejectingProfile(null);
     try {
+      const { data: pData } = await supabase.from('profiles').select('prompts').eq('id', id).single();
+      const email = getProfileEmail(pData);
+      
       await callAdminApi({ userId: id, updates: { status: 'rejected' } });
       toast.success(`${name}'s profile rejected.`);
+      
+      if (email) {
+        let subject = 'Important update regarding your Cupid Account 🚫';
+        let htmlBody = '';
+        if (rejectReason === 'suspicious') {
+          subject = 'Important update regarding your Cupid Account 🚫';
+          htmlBody = getSuspiciousProfileEmailHtml(name);
+        } else if (rejectReason === 'incomplete') {
+          subject = 'Action Required: Update your Cupid Profile details 📝';
+          htmlBody = getIncompleteProfileEmailHtml(name);
+        } else if (rejectReason === 'wrong_payment') {
+          subject = 'Action Required: Invalid Payment Proof Uploaded 💳';
+          htmlBody = getWrongPaymentEmailHtml(name);
+        } else {
+          subject = 'Account status update from Cupid 🚫';
+          htmlBody = getGeneralRejectionEmailHtml(name);
+        }
+        
+        await sendNotificationEmail({
+          to: [email],
+          subject,
+          htmlBody
+        });
+        toast.success(`Personalized rejection email sent to ${email}`);
+      }
+      
       fetchProfiles();
     } catch (err: any) {
       toast.error('Failed to reject: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const sendPaymentReminder = async (id: string, name: string) => {
+    setActionLoading(id + '_reminder');
+    try {
+      const { data: pData } = await supabase.from('profiles').select('prompts').eq('id', id).single();
+      const email = getProfileEmail(pData);
+      
+      if (!email) {
+        toast.error('No email address found for this user.');
+        return;
+      }
+
+      await sendNotificationEmail({
+        to: [email],
+        subject: 'Action Required: Complete Your Cupid Profile Payment 🌹',
+        htmlBody: getPaymentReminderEmailHtml(name)
+      });
+      
+      toast.success(`Payment reminder email sent to ${name} (${email})!`);
+    } catch (err: any) {
+      toast.error('Failed to send reminder: ' + err.message);
     } finally {
       setActionLoading(null);
     }
@@ -869,6 +935,7 @@ export default function AdminDashboard() {
   ];
 
   return (
+    <>
     <div style={{ minHeight: '100vh', background: '#F8F7F4', fontFamily: 'Inter, sans-serif' }}>
 
       {/* Screenshot modal */}
@@ -1383,11 +1450,21 @@ export default function AdminDashboard() {
                         {/* Approve / Reject profile */}
                         {p.status === 'pending' && (
                           <>
+                            {/* Payment Reminder button for users without payment screenshot */}
+                            {!p.payment_screenshot && (
+                              <button
+                                onClick={() => sendPaymentReminder(p.id, p.full_name)}
+                                disabled={actionLoading === p.id + '_reminder'}
+                                title="Send payment reminder email"
+                                style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '7px 14px', color: '#92400E', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <Mail size={12} /> {actionLoading === p.id + '_reminder' ? 'Sending...' : 'Remind Payment'}
+                              </button>
+                            )}
                             <button
                               onClick={() => reject(p.id, p.full_name)}
                               disabled={actionLoading === p.id + '_reject'}
                               style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
-                              ✕ Reject
+                              {actionLoading === p.id + '_reject' ? 'Rejecting...' : '✕ Reject'}
                             </button>
                             <button
                               onClick={() => approve(p.id, p.full_name)}
@@ -1604,6 +1681,79 @@ export default function AdminDashboard() {
         )}
       </div>
     </div>
+
+      {/* ========= REJECTION REASON MODAL ========= */}
+      {rejectingProfile && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
+        }}>
+          <div style={{
+            background: 'white', borderRadius: 24, padding: 36, maxWidth: 480, width: '100%',
+            boxShadow: '0 24px 80px rgba(0,0,0,0.2)'
+          }}>
+            <div style={{ textAlign: 'center', marginBottom: 28 }}>
+              <div style={{ width: 52, height: 52, borderRadius: 16, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+                <span style={{ fontSize: 24 }}>🚫</span>
+              </div>
+              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#111827' }}>Reject Profile</h2>
+              <p style={{ margin: '6px 0 0', fontSize: 14, color: '#6B7280' }}>
+                Select a reason for rejecting <strong style={{ color: '#111827' }}>{rejectingProfile.name}</strong>
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
+              {[
+                { value: 'incomplete', emoji: '📝', label: 'Incomplete Profile', desc: 'Missing photos, bio, or key details' },
+                { value: 'suspicious', emoji: '🚨', label: 'Suspicious Profile', desc: 'Fake, stolen, or misleading info' },
+                { value: 'wrong_payment', emoji: '💳', label: 'Wrong Payment Proof', desc: 'Invalid or unverifiable screenshot' },
+                { value: 'other', emoji: '❌', label: 'Other / General', desc: 'General rejection, no specific reason' },
+              ].map(opt => (
+                <div
+                  key={opt.value}
+                  onClick={() => setRejectReason(opt.value)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 14,
+                    border: `2px solid ${rejectReason === opt.value ? '#DC2626' : '#E5E7EB'}`,
+                    borderRadius: 14, padding: '12px 16px', cursor: 'pointer',
+                    background: rejectReason === opt.value ? '#FEF2F2' : 'white',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{ fontSize: 20, flexShrink: 0 }}>{opt.emoji}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: '#111827' }}>{opt.label}</div>
+                    <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{opt.desc}</div>
+                  </div>
+                  <div style={{
+                    width: 18, height: 18, borderRadius: '50%',
+                    border: `2px solid ${rejectReason === opt.value ? '#DC2626' : '#D1D5DB'}`,
+                    background: rejectReason === opt.value ? '#DC2626' : 'white',
+                    flexShrink: 0, transition: 'all 0.15s'
+                  }} />
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button
+                onClick={() => setRejectingProfile(null)}
+                style={{ flex: 1, background: '#F3F4F6', border: 'none', borderRadius: 12, padding: '13px', fontSize: 14, fontWeight: 700, color: '#4B5563', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRejectConfirm}
+                style={{ flex: 1, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', border: 'none', borderRadius: 12, padding: '13px', fontSize: 14, fontWeight: 700, color: 'white', cursor: 'pointer', boxShadow: '0 4px 14px rgba(220,38,38,0.35)' }}
+              >
+                🚫 Reject & Send Email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1684,3 +1834,154 @@ const getVerificationEmailHtml = (name: string) => `
   </div>
 </div>
 `;
+
+const getPaymentReminderEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Almost There! 🌹</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Complete your payment to go live on Cupid.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">We noticed that your profile is ready but your payment is still pending. You're just one step away from going live and discovering amazing verified profiles on Cupid!</p>
+    
+    <div style="background-color: #FFF8F6; border: 1px solid rgba(255, 106, 57, 0.2); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
+      <h3 style="margin: 0 0 8px 0; color: #FF6A39; font-size: 16px; font-weight: 700;">How to Complete Payment</h3>
+      <ol style="text-align: left; margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 8px;">Log in to your Cupid account</li>
+        <li style="margin-bottom: 8px;">Complete the UPI payment on the payment screen</li>
+        <li style="margin-bottom: 8px;">Upload your payment screenshot for verification</li>
+        <li style="margin-bottom: 0;">Our team will approve your profile within 24 hours!</li>
+      </ol>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="https://cupid-swipe.vercel.app/payment" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Complete Payment Now →</a>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">If you have already completed the payment and uploaded your screenshot, please ignore this email. Our team will review it shortly!</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getSuspiciousProfileEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #7F1D1D, #DC2626); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Review Update 🚫</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Important notice regarding your Cupid profile.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">After carefully reviewing your profile submission, our team has flagged your account for suspicious activity or policy violations. For the safety of our community, we are unable to approve your profile at this time.</p>
+    
+    <div style="background-color: #FEF2F2; border: 1px solid rgba(220, 38, 38, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #DC2626; font-size: 16px; font-weight: 700;">Why was my profile flagged?</h3>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 6px;">Your photos or information appeared to belong to another person.</li>
+        <li style="margin-bottom: 6px;">Your profile showed signs of fake or misleading information.</li>
+        <li style="margin-bottom: 0;">Your activity was inconsistent with our community guidelines.</li>
+      </ul>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">If you believe this is a mistake and your profile is genuine, you may reach out to our support team with proper identity documents. We take the safety of our community very seriously.</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getIncompleteProfileEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #92400E, #F59E0B); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Needs More Details 📝</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Complete your profile to get approved.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">Thank you for signing up on Cupid! After reviewing your profile, our team found that some important details are missing or incomplete. We need a complete profile to ensure the best experience for all our members.</p>
+    
+    <div style="background-color: #FFFBEB; border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #92400E; font-size: 16px; font-weight: 700;">Common missing details:</h3>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 6px;">Clear, recent profile photos showing your face</li>
+        <li style="margin-bottom: 6px;">A meaningful bio describing yourself</li>
+        <li style="margin-bottom: 6px;">Basic info like age, city, and occupation</li>
+        <li style="margin-bottom: 0;">Honest answers to profile prompts</li>
+      </ul>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="https://cupid-swipe.vercel.app/my-profile" target="_blank" style="background: linear-gradient(135deg, #92400E, #F59E0B); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);">Update My Profile →</a>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you update your profile with complete information, please contact us and we will review it again. We would love to have you on Cupid!</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getWrongPaymentEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Payment Proof Issue 💳</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">We could not verify your payment. Here's how to fix it.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">We reviewed your payment screenshot but were unable to verify the transaction. This may be because the screenshot was unclear, did not match our UPI ID, or showed a failed/pending status.</p>
+    
+    <div style="background-color: #EFF6FF; border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #1E3A8A; font-size: 16px; font-weight: 700;">How to resubmit correctly:</h3>
+      <ol style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 8px;">Open GPay, PhonePe, or Paytm and pay to our UPI ID: <strong>aditya.378@superyes</strong></li>
+        <li style="margin-bottom: 8px;">Wait for a <strong>successful</strong> payment confirmation screen</li>
+        <li style="margin-bottom: 8px;">Take a <strong>clear, full screenshot</strong> of the success screen</li>
+        <li style="margin-bottom: 0;">Upload this screenshot on the payment page</li>
+      </ol>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="https://cupid-swipe.vercel.app/payment" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Resubmit Payment Proof →</a>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you re-upload a valid screenshot, our team will review it within 24 hours. Thank you for your patience!</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getGeneralRejectionEmailHtml = (name: string) => `
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #374151, #6B7280); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Status Update</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Important update regarding your Cupid profile.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">After reviewing your profile submission, our team has decided not to approve your account at this time. This decision was made to maintain the quality and safety of our platform community.</p>
+    
+    <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #374151; font-size: 16px; font-weight: 700;">What you can do:</h3>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 6px;">Ensure your profile photos are genuine and clear</li>
+        <li style="margin-bottom: 6px;">Complete all profile details honestly</li>
+        <li style="margin-bottom: 0;">Contact our support team if you believe this is an error</li>
+      </ul>
+    </div>
+
+    <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">We appreciate your understanding. Cupid is committed to building a trusted, high-quality community for meaningful connections.</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
