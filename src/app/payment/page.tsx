@@ -34,7 +34,7 @@ export default function PaymentPage() {
       const config = await fetchAppConfig();
       setPrices(config);
 
-      const { data: profile } = await supabase.from('profiles').select('gender').eq('id', user.id).maybeSingle();
+      const { data: profile } = await supabase.from('profiles').select('gender, status, payment_screenshot, expires_at').eq('id', user.id).maybeSingle();
       if (profile) {
         const isMale = (g: string) => {
           if (!g) return false;
@@ -43,9 +43,38 @@ export default function PaymentPage() {
         };
         const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
         setMyPrice(price);
+
+        // Approved users should NEVER be on /payment unless their paid subscription expired
+        if (profile.status === 'approved') {
+          const isExpired = price > 0 && profile.expires_at && new Date(profile.expires_at) < new Date();
+          if (!isExpired) {
+            router.replace('/browse');
+            return;
+          }
+          // Expired paid user → stays on /payment to renew
+          return;
+        }
+
+        // Rejected / archived → pending screen
+        if (profile.status === 'rejected' || profile.status === 'archived') {
+          router.replace('/pending');
+          return;
+        }
+
+        // status === 'pending'
+        // Free user (female) → nothing to pay
         if (price === 0) {
           router.replace('/pending');
+          return;
         }
+
+        // Already submitted screenshot, awaiting admin review
+        if (profile.payment_screenshot) {
+          router.replace('/pending');
+          return;
+        }
+
+        // Paid user who hasn't uploaded screenshot yet → stay on /payment ✓
       }
     };
     init();
