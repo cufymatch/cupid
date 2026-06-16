@@ -1,0 +1,223 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+export async function GET(req: NextRequest) {
+  try {
+    // 1. Authenticate admin via token or cookies
+    const { createServerClient } = await import('@supabase/ssr');
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+
+    const authClient = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() { return cookieStore.getAll(); },
+          setAll() {}
+        },
+      }
+    );
+
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace('Bearer ', '').trim();
+
+    let user = null;
+    if (token) {
+      const { data: tokenData } = await authClient.auth.getUser(token);
+      user = tokenData?.user || null;
+    }
+    if (!user) {
+      const { data: cookieData } = await authClient.auth.getUser();
+      user = cookieData?.user || null;
+    }
+
+    const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+    if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 2. Use service role key to bypass RLS and fetch ALL profiles or reports
+    const { createClient } = await import('@supabase/supabase-js');
+    const adminClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    const type = req.nextUrl.searchParams.get('type');
+    if (type === 'reports') {
+      const { data, error } = await adminClient
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        const profileIds = Array.from(new Set(data.flatMap((r: any) => [r.reporter_id, r.reported_id])));
+        const { data: profilesData } = await adminClient
+          .from('profiles')
+          .select('id, full_name, photos, status, prompts')
+          .in('id', profileIds);
+
+        const profilesMap = (profilesData || []).reduce((acc: any, p: any) => {
+          acc[p.id] = p;
+          return acc;
+        }, {});
+
+        const enrichedReports = data.map((r: any) => ({
+          ...r,
+          reporter: profilesMap[r.reporter_id] || { full_name: 'Unknown User', photos: [], status: '', prompts: [] },
+          reported: profilesMap[r.reported_id] || { full_name: 'Unknown User', photos: [], status: '', prompts: [] }
+        }));
+
+        return NextResponse.json({ reports: enrichedReports });
+      }
+      return NextResponse.json({ reports: [] });
+    } else {
+      const { data, error } = await adminClient
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      return NextResponse.json({ profiles: data || [] });
+    }
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { createServerClient } = await import('@supabase/ssr');
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+
+    const authClient = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() { return cookieStore.getAll(); },
+          setAll() {}
+        },
+      }
+    );
+
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace('Bearer ', '').trim();
+
+    let user = null;
+    if (token) {
+      const { data: tokenData } = await authClient.auth.getUser(token);
+      user = tokenData?.user || null;
+    }
+    if (!user) {
+      const { data: cookieData } = await authClient.auth.getUser();
+      user = cookieData?.user || null;
+    }
+
+    const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+    if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { action, userId, updates, reportId } = body;
+
+    const { createClient } = await import('@supabase/supabase-js');
+    const adminClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    if (action === 'ban') {
+      if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+
+      // 1. Update status to rejected
+      const { error: updateErr } = await adminClient
+        .from('profiles')
+        .update({ status: 'rejected' })
+        .eq('id', userId);
+      if (updateErr) throw updateErr;
+
+      // 2. Delete matches
+      await adminClient
+        .from('matches')
+        .delete()
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+
+      // 3. Delete likes
+      await adminClient
+        .from('likes')
+        .delete()
+        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
+
+      // 4. Delete reports against this user
+      await adminClient
+        .from('reports')
+        .delete()
+        .eq('reported_id', userId);
+
+      return NextResponse.json({ success: true });
+
+    } else if (action === 'delete_permanent') {
+      if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+
+      // 1. Delete matches
+      await adminClient
+        .from('matches')
+        .delete()
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+
+      // 2. Delete likes
+      await adminClient
+        .from('likes')
+        .delete()
+        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
+
+      // 3. Delete reports
+      await adminClient
+        .from('reports')
+        .delete()
+        .or(`reporter_id.eq.${userId},reported_id.eq.${userId}`);
+
+      // 4. Delete profile itself
+      const { error: deleteErr } = await adminClient
+        .from('profiles')
+        .delete()
+        .eq('id', userId);
+      if (deleteErr) throw deleteErr;
+
+      return NextResponse.json({ success: true });
+
+    } else if (action === 'dismiss_report') {
+      if (!reportId) return NextResponse.json({ error: 'Missing reportId' }, { status: 400 });
+
+      const { error: dismissErr } = await adminClient
+        .from('reports')
+        .delete()
+        .eq('id', reportId);
+      if (dismissErr) throw dismissErr;
+
+      return NextResponse.json({ success: true });
+
+    } else {
+      // Default: Update profile updates
+      if (!userId || !updates) {
+        return NextResponse.json({ error: 'Missing userId or updates' }, { status: 400 });
+      }
+
+      const { error: updateErr } = await adminClient
+        .from('profiles')
+        .update(updates)
+        .eq('id', userId);
+      if (updateErr) throw updateErr;
+
+      return NextResponse.json({ success: true });
+    }
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

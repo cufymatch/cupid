@@ -87,6 +87,29 @@ export default function AdminDashboard() {
     }
   }, [filter]);
 
+  const callAdminApi = async (body: any) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      sessionStorage.removeItem('cupid_admin');
+      router.push('/admin');
+      throw new Error('Not authenticated');
+    }
+    const token = session.access_token;
+    const res = await fetch('/api/admin-profiles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'API call failed');
+    }
+    return data;
+  };
+
   const fetchReports = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
@@ -96,35 +119,47 @@ export default function AdminDashboard() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('reports')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        // Fetch profiles of reporter and reported
-        const profileIds = Array.from(new Set(data.flatMap((r: any) => [r.reporter_id, r.reported_id])));
-        const { data: profilesData } = await supabase
-          .from('profiles')
-          .select('id, full_name, photos, status, prompts')
-          .in('id', profileIds);
-
-        const profilesMap = (profilesData || []).reduce((acc: any, p: any) => {
-          acc[p.id] = p;
-          return acc;
-        }, {});
-
-        const enrichedReports = data.map((r: any) => ({
-          ...r,
-          reporter: profilesMap[r.reporter_id] || { full_name: 'Unknown User' },
-          reported: profilesMap[r.reported_id] || { full_name: 'Unknown User' }
-        }));
-
-        setReports(enrichedReports);
+      // Fetch reports from our admin API to ensure we can resolve all profile details (bypassing RLS)
+      const token = session.access_token;
+      const res = await fetch('/api/admin-profiles?type=reports', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const resData = await res.json();
+      if (res.ok && resData.reports) {
+        setReports(resData.reports);
       } else {
-        setReports([]);
+        // Fallback
+        const { data, error } = await supabase
+          .from('reports')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          const profileIds = Array.from(new Set(data.flatMap((r: any) => [r.reporter_id, r.reported_id])));
+          const { data: profilesData } = await supabase
+            .from('profiles')
+            .select('id, full_name, photos, status, prompts')
+            .in('id', profileIds);
+
+          const profilesMap = (profilesData || []).reduce((acc: any, p: any) => {
+            acc[p.id] = p;
+            return acc;
+          }, {});
+
+          const enrichedReports = data.map((r: any) => ({
+            ...r,
+            reporter: profilesMap[r.reporter_id] || { full_name: 'Unknown User' },
+            reported: profilesMap[r.reported_id] || { full_name: 'Unknown User' }
+          }));
+
+          setReports(enrichedReports);
+        } else {
+          setReports([]);
+        }
       }
     } catch (err: any) {
       console.error('Error fetching reports:', err.message);
@@ -138,31 +173,7 @@ export default function AdminDashboard() {
     if (!window.confirm(`Are you sure you want to ban and suspend ${fullName}?`)) return;
     setActionLoading(userId + '_ban');
     try {
-      // 1. Update status to rejected (ban/suspended)
-      const { error: updateErr } = await supabase
-        .from('profiles')
-        .update({ status: 'rejected' })
-        .eq('id', userId);
-      if (updateErr) throw updateErr;
-
-      // 2. Delete matches involving banned user
-      await supabase
-        .from('matches')
-        .delete()
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
-
-      // 3. Delete likes involving banned user
-      await supabase
-        .from('likes')
-        .delete()
-        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
-
-      // 4. Delete reports associated with banned user
-      await supabase
-        .from('reports')
-        .delete()
-        .eq('reported_id', userId);
-
+      await callAdminApi({ action: 'ban', userId });
       toast.success(`🚫 ${fullName} has been suspended and matches/likes have been removed.`);
       
       if (filter === 'reports') {
@@ -181,32 +192,7 @@ export default function AdminDashboard() {
     if (!window.confirm(`⚠️ WARNING: Are you sure you want to PERMANENTLY delete ${fullName}'s profile and all associated data from the database? This action cannot be undone.`)) return;
     setActionLoading(userId + '_delete');
     try {
-      // 1. Delete matches involving the user
-      await supabase
-        .from('matches')
-        .delete()
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
-
-      // 2. Delete likes involving the user
-      await supabase
-        .from('likes')
-        .delete()
-        .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
-
-      // 3. Delete reports involving the user
-      await supabase
-        .from('reports')
-        .delete()
-        .or(`reporter_id.eq.${userId},reported_id.eq.${userId}`);
-
-      // 4. Delete the profile itself from profiles table
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', userId);
-        
-      if (error) throw error;
-
+      await callAdminApi({ action: 'delete_permanent', userId });
       toast.success(`🗑️ ${fullName}'s profile has been permanently deleted from the database.`);
       fetchProfiles();
     } catch (err: any) {
@@ -219,11 +205,7 @@ export default function AdminDashboard() {
   const dismissReport = async (reportId: string) => {
     if (!window.confirm('Are you sure you want to dismiss this report?')) return;
     try {
-      const { error } = await supabase
-        .from('reports')
-        .delete()
-        .eq('id', reportId);
-      if (error) throw error;
+      await callAdminApi({ action: 'dismiss_report', reportId });
       toast.success('Report dismissed.');
       fetchReports();
     } catch (err: any) {
@@ -239,8 +221,28 @@ export default function AdminDashboard() {
       return;
     }
     setLoading(true);
-    const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-    const all = data || [];
+
+    // Use the admin API route (service role key) to bypass RLS and see ALL profiles
+    const token = session.access_token;
+    let all: any[] = [];
+    try {
+      const res = await fetch('/api/admin-profiles', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const resData = await res.json();
+      if (res.ok && resData.profiles) {
+        all = resData.profiles;
+      } else {
+        // Fallback to direct query (may be RLS-limited but better than nothing)
+        const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+        all = data || [];
+      }
+    } catch {
+      const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+      all = data || [];
+    }
     setAllProfiles(all);
 
     const now = new Date();
@@ -397,16 +399,15 @@ export default function AdminDashboard() {
       const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
       updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(pricePaid) });
 
-      const { error } = await supabase.from('profiles')
-        .update({ 
+      await callAdminApi({
+        userId: id,
+        updates: { 
           status: 'approved', 
           approved_at: now.toISOString(), 
           expires_at,
           prompts: updatedPrompts
-        })
-        .eq('id', id);
-        
-      if (error) throw error;
+        }
+      });
       
       const planMsg = isMale(gender) ? 'live for 30 days!' : 'live with Lifetime plan!';
       toast.success(`✅ ${name}'s profile is now ${planMsg}`);
@@ -429,10 +430,15 @@ export default function AdminDashboard() {
 
   const reject = async (id: string, name: string) => {
     setActionLoading(id + '_reject');
-    const { error } = await supabase.from('profiles').update({ status: 'rejected' }).eq('id', id);
-    if (error) toast.error('Failed to reject');
-    else { toast.success(`${name}'s profile rejected.`); fetchProfiles(); }
-    setActionLoading(null);
+    try {
+      await callAdminApi({ userId: id, updates: { status: 'rejected' } });
+      toast.success(`${name}'s profile rejected.`);
+      fetchProfiles();
+    } catch (err: any) {
+      toast.error('Failed to reject: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const renewPlan = async (id: string, name: string) => {
@@ -456,16 +462,15 @@ export default function AdminDashboard() {
       const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
       updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(newAmount) });
 
-      const { error } = await supabase.from('profiles')
-        .update({ 
+      await callAdminApi({
+        userId: id,
+        updates: { 
           status: 'approved', 
           approved_at: now.toISOString(), 
           expires_at,
           prompts: updatedPrompts
-        })
-        .eq('id', id);
-        
-      if (error) throw error;
+        }
+      });
       
       const planMsg = isMale(gender) ? 'renewed for 30 days!' : 'renewed with Lifetime plan!';
       toast.success(`✅ Plan for ${name} ${planMsg}`);
@@ -498,8 +503,10 @@ export default function AdminDashboard() {
       updatedPrompts.push({ question: '_metadata_verified', answer: 'true' });
       updatedPrompts.push({ question: '_metadata_verification_status', answer: 'approved' });
       
-      const { error } = await supabase.from('profiles').update({ prompts: updatedPrompts }).eq('id', profileId);
-      if (error) throw error;
+      await callAdminApi({
+        userId: profileId,
+        updates: { prompts: updatedPrompts }
+      });
       
       toast.success(`Verification approved for ${fullName}!`);
       
@@ -532,8 +539,11 @@ export default function AdminDashboard() {
       updatedPrompts.push({ question: '_metadata_verified', answer: 'false' });
       updatedPrompts.push({ question: '_metadata_verification_status', answer: 'rejected' });
       
-      const { error } = await supabase.from('profiles').update({ prompts: updatedPrompts }).eq('id', profileId);
-      if (error) throw error;
+      await callAdminApi({
+        userId: profileId,
+        updates: { prompts: updatedPrompts }
+      });
+
       toast.success(`Verification rejected for ${fullName}.`);
       await fetchProfiles();
     } catch (err: any) {
@@ -576,12 +586,14 @@ export default function AdminDashboard() {
         answer: JSON.stringify({ malePrice: Number(malePrice), femalePrice: Number(femalePrice) })
       });
       
-      const { error } = await supabase.from('profiles').update({ 
-        prompts: updatedPrompts,
-        full_name: 'Cupid Admin'
-      }).eq('id', adminProfileId);
+      await callAdminApi({
+        userId: adminProfileId,
+        updates: { 
+          prompts: updatedPrompts,
+          full_name: 'Cupid Admin'
+        }
+      });
 
-      if (error) throw error;
       toast.success('App pricing settings updated globally!');
     } catch (err: any) {
       toast.error(err.message || 'Failed to save settings');
@@ -1609,7 +1621,7 @@ const getApprovalEmailHtml = (name: string) => `
     <div style="background-color: #FFF8F6; border: 1px solid rgba(255, 106, 57, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
       <h3 style="margin: 0 0 8px 0; color: #FF6A39; font-size: 16px; font-weight: 700;">Start Discovering Today</h3>
       <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Log in now to browse high-intent profiles and spark deep conversations.</p>
-      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Go to Discover</a>
+      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Go to Discover</a>
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">If you have any questions or need support, feel free to contact us. We wish you the absolute best on your dating journey!</p>
@@ -1633,7 +1645,7 @@ const getRenewalEmailHtml = (name: string) => `
     <div style="background-color: #EFF6FF; border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
       <h3 style="margin: 0 0 8px 0; color: #1E3A8A; font-size: 16px; font-weight: 700;">Find New Connections</h3>
       <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Enjoy another month of verified messaging, matches, and Discover feed access.</p>
-      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Go to Discover</a>
+      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Go to Discover</a>
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">Reconnect with your matches and continue your journey to find love today!</p>
@@ -1664,7 +1676,7 @@ const getVerificationEmailHtml = (name: string) => `
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://cupid-app-orcin.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #065F46, #10B981); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">Check Your Profile</a>
+      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #065F46, #10B981); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">Check Your Profile</a>
     </div>
   </div>
   <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">

@@ -16,18 +16,55 @@ const BG = `
     100% { background-position: 0% 50%; }
   }
   @keyframes cardIn {
-    from { opacity: 0; transform: translateY(24px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    from { opacity: 0; transform: translateY(32px) scale(0.93) rotate(-1deg); }
+    to   { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
   }
   @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
   @keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
   @keyframes swipeLeft {
-    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-    100% { transform: translate(-150%, 50px) rotate(-20deg); opacity: 0; }
+    0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+    15%  { transform: translate(-18px, -8px) rotate(-3deg) scale(1.03); opacity: 1; }
+    100% { transform: translate(-160%, 80px) rotate(-28deg) scale(0.8); opacity: 0; }
   }
   @keyframes swipeRight {
-    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-    100% { transform: translate(150%, 50px) rotate(20deg); opacity: 0; }
+    0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+    15%  { transform: translate(18px, -8px) rotate(3deg) scale(1.03); opacity: 1; }
+    100% { transform: translate(160%, 80px) rotate(28deg) scale(0.8); opacity: 0; }
+  }
+  @keyframes stampIn {
+    0%   { opacity: 0; transform: scale(2.5) rotate(var(--stamp-rot)); }
+    40%  { opacity: 1; transform: scale(0.88) rotate(var(--stamp-rot)); }
+    60%  { transform: scale(1.08) rotate(var(--stamp-rot)); }
+    100% { opacity: 1; transform: scale(1) rotate(var(--stamp-rot)); }
+  }
+  @keyframes heartPop {
+    0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; }
+    60%  { transform: translate(-50%,-50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1.5); opacity: 0; }
+  }
+  @keyframes particle {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+  @keyframes bgFlashGreen {
+    0%,100% { background: transparent; }
+    30%     { background: rgba(16,185,129,0.12); }
+  }
+  @keyframes bgFlashRed {
+    0%,100% { background: transparent; }
+    30%     { background: rgba(239,68,68,0.12); }
+  }
+  @keyframes btnLikePop {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.28); }
+    60%  { transform: scale(0.9); }
+    100% { transform: scale(1); }
+  }
+  @keyframes btnPassPop {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.28); }
+    60%  { transform: scale(0.9); }
+    100% { transform: scale(1); }
   }
   .mesh-bg {
     background: radial-gradient(ellipse at 0% 0%, #ffd6e8 0%, transparent 55%),
@@ -38,15 +75,27 @@ const BG = `
     background-size: 200% 200%;
     animation: meshMove 14s ease-in-out infinite;
   }
-  .card-anim { animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) both; }
-  .swipe-left { animation: swipeLeft 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-  .swipe-right { animation: swipeRight 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-  .fade-in   { animation: fadeIn 0.4s ease both; }
-  .btn-like:hover { transform:scale(1.12)!important; box-shadow:0 14px 40px rgba(255,106,57,0.6)!important; }
-  .btn-pass:hover { transform:scale(1.1)!important; border-color:#EF4444!important; color:#EF4444!important; }
+  .card-anim { animation: cardIn 0.55s cubic-bezier(0.16,1,0.3,1) both; }
+  .swipe-left  { animation: swipeLeft  0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
+  .swipe-right { animation: swipeRight 0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
+  .fade-in { animation: fadeIn 0.4s ease both; }
+  .stamp-like {
+    --stamp-rot: -18deg;
+    animation: stampIn 0.32s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .stamp-nope {
+    --stamp-rot: 18deg;
+    animation: stampIn 0.32s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .btn-like:hover { transform:scale(1.14)!important; box-shadow:0 14px 40px rgba(255,106,57,0.65)!important; }
+  .btn-pass:hover { transform:scale(1.12)!important; border-color:#EF4444!important; color:#EF4444!important; }
   .btn-star:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
+  .btn-like-pop  { animation: btnLikePop 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .btn-pass-pop  { animation: btnPassPop 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
   .chip-filter { transition:all 0.15s; cursor:pointer; }
   .chip-filter:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
+  .flash-green { animation: bgFlashGreen 0.6s ease both; }
+  .flash-red   { animation: bgFlashRed   0.6s ease both; }
 `;
 
 export default function BrowsePage() {
@@ -61,6 +110,8 @@ export default function BrowsePage() {
   const [showFilter, setShowFilter] = useState(false);
   const [acting, setActing] = useState(false);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  const [flashBg, setFlashBg] = useState<'green' | 'red' | null>(null);
+  const [btnPop, setBtnPop] = useState<'like' | 'pass' | null>(null);
   const cardKey = useRef(0);
 
   const isMale = (g: string) => {
@@ -233,6 +284,10 @@ export default function BrowsePage() {
   const handleLikeWithAnim = async () => {
     const p = profiles[idx];
     if (!p || swipeDirection || acting) return;
+    setBtnPop('like');
+    setFlashBg('green');
+    setTimeout(() => setBtnPop(null), 420);
+    setTimeout(() => setFlashBg(null), 620);
     setSwipeDirection('right');
     setActing(true);
     
@@ -244,16 +299,20 @@ export default function BrowsePage() {
     setTimeout(() => {
       next();
       setSwipeDirection(null);
-    }, 350);
+    }, 600);
   };
 
   const handlePassWithAnim = () => {
     if (swipeDirection || acting) return;
+    setBtnPop('pass');
+    setFlashBg('red');
+    setTimeout(() => setBtnPop(null), 420);
+    setTimeout(() => setFlashBg(null), 620);
     setSwipeDirection('left');
     setTimeout(() => {
       next();
       setSwipeDirection(null);
-    }, 350);
+    }, 600);
   };
 
   const FALLBACKS = [
@@ -283,8 +342,12 @@ export default function BrowsePage() {
   );
 
   return (
-    <div className="mesh-bg" style={{ minHeight:'100vh', fontFamily:'Inter,sans-serif' }}>
+    <div className="mesh-bg" style={{ minHeight:'100vh', fontFamily:'Inter,sans-serif', position:'relative' }}>
       <style>{BG}</style>
+      {/* Full-screen flash overlay */}
+      {flashBg && (
+        <div className={flashBg === 'green' ? 'flash-green' : 'flash-red'} style={{ position:'fixed', inset:0, zIndex:50, pointerEvents:'none', borderRadius:0 }} />
+      )}
       <Navbar active="browse" />
 
       <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 16px 40px' }}>
@@ -362,49 +425,49 @@ export default function BrowsePage() {
             <div key={`d-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} style={{ display:'none', width:'100%', maxWidth:900, height:620, gap:0, borderRadius:32, overflow:'hidden', boxShadow:'0 32px 80px rgba(28,25,23,0.18)', background:'white', position:'relative' }} id="desktop-card">
               <style>{`@media(min-width:900px){#desktop-card{display:flex!important}}@media(min-width:900px){#mobile-card{display:none!important}}`}</style>
               
-              {/* Stamp Overlays */}
+              {/* Stamp Overlays - Desktop */}
               {swipeDirection === 'right' && (
-                <div style={{
+                <div className="stamp-like" style={{
                   position: 'absolute',
-                  top: '40px',
-                  left: '40px',
-                  transform: 'rotate(-15deg)',
-                  border: '6px solid #10B981',
+                  top: '36px',
+                  left: '36px',
+                  border: '7px solid #10B981',
                   color: '#10B981',
-                  fontSize: 36,
+                  fontSize: 42,
                   fontWeight: 900,
                   textTransform: 'uppercase',
-                  padding: '10px 24px',
-                  borderRadius: 12,
+                  padding: '12px 28px',
+                  borderRadius: 14,
                   zIndex: 100,
-                  letterSpacing: '0.15em',
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  boxShadow: '0 8px 24px rgba(16,185,129,0.2)',
-                  fontFamily: 'system-ui, sans-serif'
+                  letterSpacing: '0.18em',
+                  background: 'rgba(255,255,255,0.96)',
+                  boxShadow: '0 0 0 4px rgba(16,185,129,0.18), 0 12px 40px rgba(16,185,129,0.4)',
+                  fontFamily: 'system-ui, sans-serif',
+                  display: 'flex', alignItems: 'center', gap: 10
                 }}>
-                  LIKE
+                  💚 LIKE
                 </div>
               )}
               {swipeDirection === 'left' && (
-                <div style={{
+                <div className="stamp-nope" style={{
                   position: 'absolute',
-                  top: '40px',
-                  right: '40px',
-                  transform: 'rotate(15deg)',
-                  border: '6px solid #EF4444',
+                  top: '36px',
+                  right: '36px',
+                  border: '7px solid #EF4444',
                   color: '#EF4444',
-                  fontSize: 36,
+                  fontSize: 42,
                   fontWeight: 900,
                   textTransform: 'uppercase',
-                  padding: '10px 24px',
-                  borderRadius: 12,
+                  padding: '12px 28px',
+                  borderRadius: 14,
                   zIndex: 100,
-                  letterSpacing: '0.15em',
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  boxShadow: '0 8px 24px rgba(239,68,68,0.2)',
-                  fontFamily: 'system-ui, sans-serif'
+                  letterSpacing: '0.18em',
+                  background: 'rgba(255,255,255,0.96)',
+                  boxShadow: '0 0 0 4px rgba(239,68,68,0.18), 0 12px 40px rgba(239,68,68,0.4)',
+                  fontFamily: 'system-ui, sans-serif',
+                  display: 'flex', alignItems: 'center', gap: 10
                 }}>
-                  NOPE
+                  💔 NOPE
                 </div>
               )}
 
@@ -478,9 +541,9 @@ export default function BrowsePage() {
                 </div>
                 {/* Actions */}
                 <div style={{ display:'flex',gap:14,marginTop:28,alignItems:'center' }}>
-                  <button className="btn-pass" onClick={handlePassWithAnim} style={{ flex:1,height:52,borderRadius:14,background:'white',border:'2px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',fontSize:13,fontWeight:600,gap:6,transition:'all 0.2s' }}><X size={20}/>Pass</button>
+                  <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ flex:1,height:52,borderRadius:14,background:'white',border:'2px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',fontSize:13,fontWeight:600,gap:6,transition:'all 0.2s' }}><X size={20}/>Pass</button>
                   <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:52,height:52,borderRadius:14,background:'white',border:'2px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s' }}><Star size={20}/></button>
-                  <button className="btn-like" onClick={handleLikeWithAnim} disabled={acting} style={{ flex:1,height:52,borderRadius:14,background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',fontSize:13,fontWeight:700,gap:7,boxShadow:'0 6px 20px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={20} fill="white"/>Like</button>
+                  <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ flex:1,height:52,borderRadius:14,background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',fontSize:13,fontWeight:700,gap:7,boxShadow:'0 6px 20px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={20} fill="white"/>Like</button>
                 </div>
               </div>
             </div>
@@ -489,49 +552,49 @@ export default function BrowsePage() {
             <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:420, position:'relative' }}>
               <div style={{ borderRadius:28,overflow:'hidden',position:'relative',height:580,boxShadow:'0 20px 60px rgba(28,25,23,0.18)' }}>
                 
-                {/* Stamp Overlays */}
+                {/* Stamp Overlays - Mobile */}
                 {swipeDirection === 'right' && (
-                  <div style={{
+                  <div className="stamp-like" style={{
                     position: 'absolute',
-                    top: '40px',
-                    left: '40px',
-                    transform: 'rotate(-15deg)',
+                    top: '32px',
+                    left: '24px',
                     border: '5px solid #10B981',
                     color: '#10B981',
-                    fontSize: 28,
+                    fontSize: 30,
                     fontWeight: 900,
                     textTransform: 'uppercase',
-                    padding: '8px 20px',
+                    padding: '8px 18px',
                     borderRadius: 10,
                     zIndex: 100,
                     letterSpacing: '0.15em',
-                    background: 'rgba(255, 255, 255, 0.95)',
-                    boxShadow: '0 8px 20px rgba(16,185,129,0.25)',
-                    fontFamily: 'system-ui, sans-serif'
+                    background: 'rgba(255,255,255,0.96)',
+                    boxShadow: '0 0 0 3px rgba(16,185,129,0.2), 0 8px 28px rgba(16,185,129,0.45)',
+                    fontFamily: 'system-ui, sans-serif',
+                    display: 'flex', alignItems: 'center', gap: 6
                   }}>
-                    LIKE
+                    💚 LIKE
                   </div>
                 )}
                 {swipeDirection === 'left' && (
-                  <div style={{
+                  <div className="stamp-nope" style={{
                     position: 'absolute',
-                    top: '40px',
-                    right: '40px',
-                    transform: 'rotate(15deg)',
+                    top: '32px',
+                    right: '24px',
                     border: '5px solid #EF4444',
                     color: '#EF4444',
-                    fontSize: 28,
+                    fontSize: 30,
                     fontWeight: 900,
                     textTransform: 'uppercase',
-                    padding: '8px 20px',
+                    padding: '8px 18px',
                     borderRadius: 10,
                     zIndex: 100,
                     letterSpacing: '0.15em',
-                    background: 'rgba(255, 255, 255, 0.95)',
-                    boxShadow: '0 8px 20px rgba(239,68,68,0.25)',
-                    fontFamily: 'system-ui, sans-serif'
+                    background: 'rgba(255,255,255,0.96)',
+                    boxShadow: '0 0 0 3px rgba(239,68,68,0.2), 0 8px 28px rgba(239,68,68,0.45)',
+                    fontFamily: 'system-ui, sans-serif',
+                    display: 'flex', alignItems: 'center', gap: 6
                   }}>
-                    NOPE
+                    💔 NOPE
                   </div>
                 )}
 
@@ -588,9 +651,9 @@ export default function BrowsePage() {
                 </div>
               </div>
               <div style={{ display:'flex',justifyContent:'center',gap:18,marginTop:22,alignItems:'center' }}>
-                <button className="btn-pass" onClick={handlePassWithAnim} style={{ width:60,height:60,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.08)' }}><X size={26}/></button>
+                <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:60,height:60,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.08)' }}><X size={26}/></button>
                 <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:48,height:48,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.06)' }}><Star size={18}/></button>
-                <button className="btn-like" onClick={handleLikeWithAnim} disabled={acting} style={{ width:72,height:72,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 28px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
+                <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:72,height:72,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 28px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
               </div>
             </div>
           </>
