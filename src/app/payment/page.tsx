@@ -42,39 +42,42 @@ export default function PaymentPage() {
           return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
         };
         const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
-        setMyPrice(price);
 
-        // Approved users should NEVER be on /payment unless their paid subscription expired
+        // Run ALL redirect checks BEFORE touching UI state (prevents price flash)
+
+        // Approved users → go to browse (unless paid subscription expired)
         if (profile.status === 'approved') {
           const isExpired = price > 0 && profile.expires_at && new Date(profile.expires_at) < new Date();
           if (!isExpired) {
             router.replace('/browse');
             return;
           }
-          // Expired paid user → stays on /payment to renew
-          return;
+          // Expired paid user → falls through to show /payment for renewal
         }
 
         // Rejected / archived → pending screen
-        if (profile.status === 'rejected' || profile.status === 'archived') {
+        else if (profile.status === 'rejected' || profile.status === 'archived') {
           router.replace('/pending');
           return;
         }
 
-        // status === 'pending'
-        // Free user (female) → nothing to pay
-        if (price === 0) {
-          router.replace('/pending');
-          return;
+        // Pending user checks
+        else {
+          // Free user (female / price=0) → nothing to pay, go to pending
+          if (price === 0) {
+            router.replace('/pending');
+            return;
+          }
+          // Already submitted screenshot → go to pending (under review)
+          if (profile.payment_screenshot) {
+            router.replace('/pending');
+            return;
+          }
+          // Paid user, no screenshot yet → STAYS on /payment ✓
         }
 
-        // Already submitted screenshot, awaiting admin review
-        if (profile.payment_screenshot) {
-          router.replace('/pending');
-          return;
-        }
-
-        // Paid user who hasn't uploaded screenshot yet → stay on /payment ✓
+        // Only set price in state if user is actually staying on this page
+        setMyPrice(price);
       }
     };
     init();
