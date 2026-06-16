@@ -1,11 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import { Heart, Clock, CheckCircle, Mail, AlertOctagon } from 'lucide-react';
 
 export default function PendingPage() {
+  const router = useRouter();
   const [isFree, setIsFree] = useState(false);
   const [status, setStatus] = useState<string>('pending');
 
@@ -14,8 +16,22 @@ export default function PendingPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const config = await fetchAppConfig();
-        const { data: profile } = await supabase.from('profiles').select('gender, status').eq('id', user.id).maybeSingle();
+        const { data: profile } = await supabase.from('profiles').select('gender, status, expires_at').eq('id', user.id).maybeSingle();
         if (profile) {
+          if (profile.status === 'approved') {
+            const isMale = (g: string) => {
+              if (!g) return false;
+              const lower = g.toLowerCase();
+              return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+            };
+            const isExpired = profile.expires_at && new Date(profile.expires_at) < new Date();
+            if (isExpired) {
+              router.push('/payment');
+              return;
+            }
+            router.push('/browse');
+            return;
+          }
           setStatus(profile.status);
           const isMale = (g: string) => {
             if (!g) return false;
