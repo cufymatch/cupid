@@ -452,18 +452,22 @@ export default function AdminDashboard() {
       if (email) {
         let subject = 'Important update regarding your Cupid Account 🚫';
         let htmlBody = '';
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
         if (rejectReason === 'suspicious') {
           subject = 'Important update regarding your Cupid Account 🚫';
-          htmlBody = getSuspiciousProfileEmailHtml(name);
+          htmlBody = getSuspiciousProfileEmailHtml(name, origin);
         } else if (rejectReason === 'incomplete') {
           subject = 'Action Required: Update your Cupid Profile details 📝';
-          htmlBody = getIncompleteProfileEmailHtml(name);
+          htmlBody = getIncompleteProfileEmailHtml(name, origin);
         } else if (rejectReason === 'wrong_payment') {
           subject = 'Action Required: Invalid Payment Proof Uploaded 💳';
-          htmlBody = getWrongPaymentEmailHtml(name);
+          htmlBody = getWrongPaymentEmailHtml(name, origin);
+        } else if (rejectReason === 'fake_photos') {
+          subject = 'Action Required: Please Upload Real Photos on Cupid 📸';
+          htmlBody = getFakePhotosEmailHtml(name, origin);
         } else {
           subject = 'Account status update from Cupid 🚫';
-          htmlBody = getGeneralRejectionEmailHtml(name);
+          htmlBody = getGeneralRejectionEmailHtml(name, origin);
         }
         
         await sendNotificationEmail({
@@ -496,10 +500,16 @@ export default function AdminDashboard() {
       await sendNotificationEmail({
         to: [email],
         subject: 'Action Required: Complete Your Cupid Profile Payment 🌹',
-        htmlBody: getPaymentReminderEmailHtml(name)
+        htmlBody: getPaymentReminderEmailHtml(name, window.location.origin)
       });
       
+      // Mark as reminded in prompts
+      const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_payment_reminded');
+      updatedPrompts.push({ question: '_metadata_payment_reminded', answer: 'true' });
+      await callAdminApi({ userId: id, updates: { prompts: updatedPrompts } });
+      
       toast.success(`Payment reminder email sent to ${name} (${email})!`);
+      fetchProfiles();
     } catch (err: any) {
       toast.error('Failed to send reminder: ' + err.message);
     } finally {
@@ -1456,8 +1466,14 @@ export default function AdminDashboard() {
                                 onClick={() => sendPaymentReminder(p.id, p.full_name)}
                                 disabled={actionLoading === p.id + '_reminder'}
                                 title="Send payment reminder email"
-                                style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '7px 14px', color: '#92400E', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                <Mail size={12} /> {actionLoading === p.id + '_reminder' ? 'Sending...' : 'Remind Payment'}
+                                style={{
+                                  background: p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#F3F4F6' : '#FFFBEB',
+                                  border: `1px solid ${p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#D1D5DB' : '#FDE68A'}`,
+                                  borderRadius: 10, padding: '7px 14px',
+                                  color: p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#6B7280' : '#92400E',
+                                  cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4
+                                }}>
+                                <Mail size={12} /> {actionLoading === p.id + '_reminder' ? 'Sending...' : (p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? 'Reminded ✓' : 'Remind Payment')}
                               </button>
                             )}
                             <button
@@ -1707,7 +1723,8 @@ export default function AdminDashboard() {
               {[
                 { value: 'incomplete', emoji: '📝', label: 'Incomplete Profile', desc: 'Missing photos, bio, or key details' },
                 { value: 'suspicious', emoji: '🚨', label: 'Suspicious Profile', desc: 'Fake, stolen, or misleading info' },
-                { value: 'wrong_payment', emoji: '💳', label: 'Wrong Payment Proof', desc: 'Invalid or unverifiable screenshot' },
+                { value: 'fake_photos', emoji: '📸', label: 'Fake / Dummy Photos', desc: 'Random internet photos, not their real face' },
+                { value: 'wrong_payment', emoji: '💳', label: 'Wrong Payment Proof', desc: 'Invalid, unclear, or unverifiable screenshot' },
                 { value: 'other', emoji: '❌', label: 'Other / General', desc: 'General rejection, no specific reason' },
               ].map(opt => (
                 <div
@@ -1758,7 +1775,7 @@ export default function AdminDashboard() {
 }
 
 // --- EmailJS Templates and Helper ---
-const getApprovalEmailHtml = (name: string) => `
+const getApprovalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Welcome to Cupid! 🌹</h1>
@@ -1771,7 +1788,7 @@ const getApprovalEmailHtml = (name: string) => `
     <div style="background-color: #FFF8F6; border: 1px solid rgba(255, 106, 57, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
       <h3 style="margin: 0 0 8px 0; color: #FF6A39; font-size: 16px; font-weight: 700;">Start Discovering Today</h3>
       <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Log in now to browse high-intent profiles and spark deep conversations.</p>
-      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Go to Discover</a>
+      <a href="${origin}/browse" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Go to Discover</a>
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">If you have any questions or need support, feel free to contact us. We wish you the absolute best on your dating journey!</p>
@@ -1782,7 +1799,7 @@ const getApprovalEmailHtml = (name: string) => `
 </div>
 `;
 
-const getRenewalEmailHtml = (name: string) => `
+const getRenewalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Renew Your Premium Access 💖</h1>
@@ -1795,7 +1812,7 @@ const getRenewalEmailHtml = (name: string) => `
     <div style="background-color: #EFF6FF; border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
       <h3 style="margin: 0 0 8px 0; color: #1E3A8A; font-size: 16px; font-weight: 700;">Find New Connections</h3>
       <p style="margin: 0 0 16px 0; font-size: 14px; color: #6B7280;">Enjoy another month of verified messaging, matches, and Discover feed access.</p>
-      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Go to Discover</a>
+      <a href="${origin}/browse" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Go to Discover</a>
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">Reconnect with your matches and continue your journey to find love today!</p>
@@ -1806,7 +1823,7 @@ const getRenewalEmailHtml = (name: string) => `
 </div>
 `;
 
-const getVerificationEmailHtml = (name: string) => `
+const getVerificationEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #065F46, #10B981); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Verified! ✨</h1>
@@ -1826,7 +1843,7 @@ const getVerificationEmailHtml = (name: string) => `
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://cupid-swipe.vercel.app/browse" target="_blank" style="background: linear-gradient(135deg, #065F46, #10B981); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">Check Your Profile</a>
+      <a href="${origin}/browse" target="_blank" style="background: linear-gradient(135deg, #065F46, #10B981); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">Check Your Profile</a>
     </div>
   </div>
   <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
@@ -1835,7 +1852,7 @@ const getVerificationEmailHtml = (name: string) => `
 </div>
 `;
 
-const getPaymentReminderEmailHtml = (name: string) => `
+const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Almost There! 🌹</h1>
@@ -1856,7 +1873,7 @@ const getPaymentReminderEmailHtml = (name: string) => `
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://cupid-swipe.vercel.app/payment" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Complete Payment Now →</a>
+      <a href="${origin}/payment" target="_blank" style="background: linear-gradient(135deg, #581C3F, #FF6A39); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(255, 106, 57, 0.35);">Complete Payment Now →</a>
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">If you have already completed the payment and uploaded your screenshot, please ignore this email. Our team will review it shortly!</p>
@@ -1867,7 +1884,7 @@ const getPaymentReminderEmailHtml = (name: string) => `
 </div>
 `;
 
-const getSuspiciousProfileEmailHtml = (name: string) => `
+const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #7F1D1D, #DC2626); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Review Update 🚫</h1>
@@ -1894,7 +1911,7 @@ const getSuspiciousProfileEmailHtml = (name: string) => `
 </div>
 `;
 
-const getIncompleteProfileEmailHtml = (name: string) => `
+const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #92400E, #F59E0B); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Needs More Details 📝</h1>
@@ -1915,10 +1932,10 @@ const getIncompleteProfileEmailHtml = (name: string) => `
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://cupid-swipe.vercel.app/my-profile" target="_blank" style="background: linear-gradient(135deg, #92400E, #F59E0B); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);">Update My Profile →</a>
+      <a href="${origin}/signup" target="_blank" style="background: linear-gradient(135deg, #92400E, #F59E0B); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);">Edit Profile &amp; Resubmit →</a>
     </div>
 
-    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you update your profile with complete information, please contact us and we will review it again. We would love to have you on Cupid!</p>
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you log back in and update your profile with complete information, it will automatically go back into the review queue. We would love to have you on Cupid!</p>
   </div>
   <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
     <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
@@ -1926,7 +1943,7 @@ const getIncompleteProfileEmailHtml = (name: string) => `
 </div>
 `;
 
-const getWrongPaymentEmailHtml = (name: string) => `
+const getWrongPaymentEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Payment Proof Issue 💳</h1>
@@ -1947,10 +1964,10 @@ const getWrongPaymentEmailHtml = (name: string) => `
     </div>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://cupid-swipe.vercel.app/payment" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Resubmit Payment Proof →</a>
+      <a href="${origin}/payment" target="_blank" style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);">Resubmit Payment Proof →</a>
     </div>
 
-    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you re-upload a valid screenshot, our team will review it within 24 hours. Thank you for your patience!</p>
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you re-upload a valid screenshot, your profile status will automatically return to pending and our team will review it within 24 hours. Thank you for your patience!</p>
   </div>
   <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
     <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
@@ -1958,7 +1975,7 @@ const getWrongPaymentEmailHtml = (name: string) => `
 </div>
 `;
 
-const getGeneralRejectionEmailHtml = (name: string) => `
+const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #374151, #6B7280); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Status Update</h1>
@@ -1978,6 +1995,35 @@ const getGeneralRejectionEmailHtml = (name: string) => `
     </div>
 
     <p style="font-size: 14px; color: #9CA3AF; margin-bottom: 0;">We appreciate your understanding. Cupid is committed to building a trusted, high-quality community for meaningful connections.</p>
+  </div>
+  <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
+    <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>
+  </div>
+</div>
+`;
+
+const getFakePhotosEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
+  <div style="background: linear-gradient(135deg, #7C3AED, #C026D3); padding: 40px 20px; text-align: center; color: white;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Please Upload Real Photos 📸</h1>
+    <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your profile photos need to be updated.</p>
+  </div>
+  <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
+    <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
+    <p style="font-size: 15px; color: #4B5563;">Our team reviewed your profile and found that the uploaded photos do not appear genuine. All photos must be real, clear photos of you.</p>
+    <div style="background-color: #FAF5FF; border: 1px solid rgba(124,58,237,0.15); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #7C3AED; font-size: 16px; font-weight: 700;">Valid photo requirements:</h3>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
+        <li style="margin-bottom: 6px;">A clear, recent photo of your actual face</li>
+        <li style="margin-bottom: 6px;">No stock photos, celebrity photos, or random internet images</li>
+        <li style="margin-bottom: 0;">At least 2 good quality photos showing your face clearly</li>
+      </ul>
+    </div>
+    <p style="font-size: 15px; color: #4B5563;">You can log back in and update your photos — your account is NOT permanently deleted. Once you resubmit, it goes back to pending review automatically.</p>
+    <div style="text-align: center; margin-top: 24px;">
+      <a href="${origin}/signup" target="_blank" style="background: linear-gradient(135deg, #7C3AED, #C026D3); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block;">Update My Photos →</a>
+    </div>
+    <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you upload your real photos and resubmit, your profile goes back into the review queue automatically.</p>
   </div>
   <div style="background-color: #FAF9F6; border-top: 1px solid #E5E7EB; padding: 20px; text-align: center; color: #9CA3AF; font-size: 12px;">
     <p style="margin: 0;">© 2026 Cupid Dating Platform. All rights reserved.</p>

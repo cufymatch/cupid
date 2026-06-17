@@ -118,6 +118,59 @@ export default function SignupPage() {
 
   useEffect(() => {
     fetchAppConfig().then(setPrices);
+
+    const checkExistingUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+        if (profile && profile.status === 'rejected') {
+          const emailPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_email')?.answer || user.email || '';
+          const phonePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_phone')?.answer || '';
+          const interestPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_interested_in')?.answer || 'everyone';
+          const collegePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_college')?.answer || '';
+          const instagramPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_instagram')?.answer || '';
+
+          const standardPrompts = profile.prompts?.filter((p: any) => !p.question.startsWith('_metadata_')) || [];
+          const promptsState = [
+            { question: standardPrompts[0]?.question || PROMPTS_LIST[0], answer: standardPrompts[0]?.answer || '' },
+            { question: standardPrompts[1]?.question || PROMPTS_LIST[1], answer: standardPrompts[1]?.answer || '' },
+            { question: standardPrompts[2]?.question || PROMPTS_LIST[2], answer: standardPrompts[2]?.answer || '' },
+          ];
+
+          setForm(p => ({
+            ...p,
+            email: emailPrompt,
+            phone: phonePrompt,
+            full_name: profile.full_name || '',
+            age: String(profile.age || ''),
+            gender: profile.gender || '',
+            interested_in: interestPrompt,
+            city: profile.city || '',
+            bio: profile.bio || '',
+            height: profile.height || '',
+            occupation: profile.occupation || '',
+            education: profile.education || '',
+            religion: profile.religion || '',
+            drinking: profile.drinking || '',
+            smoking: profile.smoking || '',
+            diet: profile.diet || '',
+            zodiac: profile.zodiac || '',
+            pets: profile.pets || '',
+            political_views: profile.political_views || '',
+            looking_for: profile.looking_for || '',
+            mother_tongue: profile.mother_tongue || '',
+            interests: profile.interests || [],
+            prompts: promptsState,
+            photos: profile.photos || [],
+            college_name: collegePrompt,
+            instagram_id: instagramPrompt
+          }));
+
+          setStep(1);
+        }
+      }
+    };
+    checkExistingUser();
   }, []);
 
   const isFormMale = () => {
@@ -146,8 +199,9 @@ export default function SignupPage() {
       { question: PROMPTS_LIST[1], answer: '' },
       { question: PROMPTS_LIST[2], answer: '' },
     ],
-    photos: [] as File[],
-    photoUrls: [] as string[],
+    photos: [] as (File | string)[],
+    college_name: '',
+    instagram_id: '',
   });
 
   const set = (key: string, val: any) => setForm(p => ({ ...p, [key]: val }));
@@ -182,8 +236,7 @@ export default function SignupPage() {
   const handleCropComplete = (croppedFile: File) => {
     setForm(p => {
       const photos = [...p.photos, croppedFile].slice(0, 6);
-      const photoUrls = photos.map(f => URL.createObjectURL(f));
-      return { ...p, photos, photoUrls };
+      return { ...p, photos };
     });
     
     setCropQueue(prev => prev.slice(1));
@@ -198,94 +251,100 @@ export default function SignupPage() {
   };
 
   const removePhoto = (idx: number) => {
-    const photos = form.photos.filter((_, i) => i !== idx);
-    const photoUrls = form.photoUrls.filter((_, i) => i !== idx);
-    setForm(p => ({ ...p, photos, photoUrls }));
+    setForm(p => ({
+      ...p,
+      photos: p.photos.filter((_, i) => i !== idx)
+    }));
   };
 
   const handleSubmit = async () => {
     setLoading(true);
     try {
-      // 1. Check if email belongs to an archived/deleted account
-      const checkRes = await fetch('/api/check-archived-signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: form.email, password: form.password })
-      });
-      const checkData = await checkRes.json();
-      if (checkRes.status >= 400) {
-        throw new Error(checkData.error || 'Server validation failed');
-      }
-
       let uid: string | undefined = undefined;
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-      if (checkData.exists) {
-        if (checkData.isArchived) {
-          // Log in with the (potentially updated) password
-          const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
-            email: form.email,
-            password: form.password,
-          });
-          if (logError) {
-            throw new Error('Failed to re-authenticate account. Please make sure the password matches or is valid.');
-          }
-          uid = logData.user!.id;
-        } else {
-          // Check if they are already logged in or if they just need to complete profile
-          const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
-            email: form.email,
-            password: form.password,
-          });
-          if (!logError) {
-            uid = logData.user!.id;
-            const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
-            if (existingProfile && existingProfile.status !== 'archived') {
-              toast.success('Account already exists! Logging in.');
-              if (existingProfile.status === 'pending') {
-                router.push('/payment');
-              } else {
-                router.push('/browse');
-              }
-              return;
-            }
-          } else {
-            throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
-          }
-        }
+      if (currentUser) {
+        uid = currentUser.id;
       } else {
-        // Sign up a brand new user
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email: form.email, password: form.password,
+        // 1. Check if email belongs to an archived/deleted account
+        const checkRes = await fetch('/api/check-archived-signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: form.email, password: form.password })
         });
-        
-        if (authError) {
-          // Fallback if the user actually exists in auth.users but check-archived-signup couldn't verify it (e.g. no service role key)
-          if (authError.message.includes('already') || authError.status === 422 || authError.message.toLowerCase().includes('conflict') || authError.message.toLowerCase().includes('already')) {
+        const checkData = await checkRes.json();
+        if (checkRes.status >= 400) {
+          throw new Error(checkData.error || 'Server validation failed');
+        }
+
+        if (checkData.exists) {
+          if (checkData.isArchived) {
+            // Log in with the (potentially updated) password
             const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
               email: form.email,
               password: form.password,
             });
             if (logError) {
-              throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
+              throw new Error('Failed to re-authenticate account. Please make sure the password matches or is valid.');
             }
             uid = logData.user!.id;
-            
-            // Check if profile exists
-            const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
-            if (existingProfile && existingProfile.status !== 'archived') {
-              toast.success('Account already exists! Logging in.');
-              if (existingProfile.status === 'pending') {
-                router.push('/payment');
-              } else {
-                router.push('/browse');
-              }
-              return;
-            }
           } else {
-            throw authError;
+            // Check if they are already logged in or if they just need to complete profile
+            const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
+              email: form.email,
+              password: form.password,
+            });
+            if (!logError) {
+              uid = logData.user!.id;
+              const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+              if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
+                toast.success('Account already exists! Logging in.');
+                if (existingProfile.status === 'pending') {
+                  router.push('/payment');
+                } else {
+                  router.push('/browse');
+                }
+                return;
+              }
+            } else {
+              throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
+            }
           }
         } else {
-          uid = authData.user!.id;
+          // Sign up a brand new user
+          const { data: authData, error: authError } = await supabase.auth.signUp({
+            email: form.email, password: form.password,
+          });
+          
+          if (authError) {
+            // Fallback if the user actually exists in auth.users but check-archived-signup couldn't verify it (e.g. no service role key)
+            if (authError.message.includes('already') || authError.status === 422 || authError.message.toLowerCase().includes('conflict') || authError.message.toLowerCase().includes('already')) {
+              const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
+                email: form.email,
+                password: form.password,
+              });
+              if (logError) {
+                throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
+              }
+              uid = logData.user!.id;
+              
+              // Check if profile exists
+              const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+              if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
+                toast.success('Account already exists! Logging in.');
+                if (existingProfile.status === 'pending') {
+                  router.push('/payment');
+                } else {
+                  router.push('/browse');
+                }
+                return;
+              }
+            } else {
+              throw authError;
+            }
+          } else {
+            uid = authData.user!.id;
+          }
         }
       }
 
@@ -293,13 +352,17 @@ export default function SignupPage() {
 
       // 2. Upload photos
       const uploadedUrls: string[] = [];
-      for (const file of form.photos) {
-        const ext = file.name.split('.').pop();
-        const path = `${uid}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, file);
-        if (upErr) throw upErr;
-        const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
-        uploadedUrls.push(urlData.publicUrl);
+      for (const item of form.photos) {
+        if (typeof item === 'string') {
+          uploadedUrls.push(item);
+        } else {
+          const ext = item.name.split('.').pop();
+          const path = `${uid}/${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, item);
+          if (upErr) throw upErr;
+          const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
+          uploadedUrls.push(urlData.publicUrl);
+        }
       }
 
       // 3. Insert profile
@@ -345,7 +408,9 @@ export default function SignupPage() {
           ...form.prompts.filter((p: any) => !p.question.startsWith('_metadata_')),
           { question: '_metadata_email', answer: form.email },
           { question: '_metadata_phone', answer: form.phone },
-          { question: '_metadata_interested_in', answer: form.interested_in }
+          { question: '_metadata_interested_in', answer: form.interested_in },
+          { question: '_metadata_college', answer: form.college_name },
+          { question: '_metadata_instagram', answer: form.instagram_id }
         ],
         photos: uploadedUrls,
         status: 'pending',
@@ -544,6 +609,17 @@ export default function SignupPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">College Name</label>
+                  <input value={form.college_name} onChange={e => set('college_name', e.target.value)} placeholder="IIT, DU, etc." className="cupid-input" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Instagram ID</label>
+                  <input value={form.instagram_id} onChange={e => set('instagram_id', e.target.value)} placeholder="@username" className="cupid-input" />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Looking For</label>
                 <div className="flex flex-wrap gap-2">
@@ -637,27 +713,38 @@ export default function SignupPage() {
           {step === 5 && (
             <div>
               <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Photos</h2>
-              <p className="text-sm font-medium text-[#1C1917]/50 mb-6">Upload 2–6 photos. First one will be your cover photo.</p>
+              <p className="text-sm font-medium text-[#1C1917]/50 mb-4">Upload 2–6 photos. First one will be your cover photo.</p>
               
+              <div className="mb-6 bg-red-50 border border-red-200/60 rounded-xl p-3.5 flex items-start gap-2.5">
+                <span className="text-lg leading-none">⚠️</span>
+                <p className="text-xs font-bold text-red-800 leading-relaxed">
+                  Fake photos ya random photos na daale verna profile reject ho jaaegi. Please upload your real photos.
+                </p>
+              </div>
+
               <div className="grid grid-cols-3 gap-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="aspect-[3/4] rounded-2xl overflow-hidden border-2 border-dashed border-[#FF6A39]/20 bg-white/20 relative cursor-pointer hover:border-[#FF6A39]/40 transition-colors"
-                    onClick={() => { if (!form.photoUrls[i]) document.getElementById('photo-upload')?.click(); }}>
-                    {form.photoUrls[i] ? (
-                      <>
-                        <img src={form.photoUrls[i]} alt="" className="w-full h-full object-cover" />
-                        <button type="button" onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                          className="absolute top-2 right-2 bg-black/75 hover:bg-black/90 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs transition-colors">✕</button>
-                        {i === 0 && <div className="absolute bottom-2 left-2 bg-[#FF6A39] text-white text-[9px] font-black px-2 py-0.5 rounded">MAIN</div>}
-                      </>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center h-full gap-2 p-2 text-center">
-                        <Camera size={20} className="text-[#FF6A39]/50" />
-                        <span className="text-[10px] font-bold text-[#1C1917]/40">Add photo</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                {Array.from({ length: 6 }).map((_, i) => {
+                  const item = form.photos[i];
+                  const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
+                  return (
+                    <div key={i} className="aspect-[3/4] rounded-2xl overflow-hidden border-2 border-dashed border-[#FF6A39]/20 bg-white/20 relative cursor-pointer hover:border-[#FF6A39]/40 transition-colors"
+                      onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}>
+                      {url ? (
+                        <>
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                          <button type="button" onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                            className="absolute top-2 right-2 bg-black/75 hover:bg-black/90 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs transition-colors">✕</button>
+                          {i === 0 && <div className="absolute bottom-2 left-2 bg-[#FF6A39] text-white text-[9px] font-black px-2 py-0.5 rounded">MAIN</div>}
+                        </>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center h-full gap-2 p-2 text-center">
+                          <Camera size={20} className="text-[#FF6A39]/50" />
+                          <span className="text-[10px] font-bold text-[#1C1917]/40">Add photo</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
               <button type="button" onClick={() => document.getElementById('photo-upload')?.click()} className="btn-secondary w-full mt-5">
@@ -683,9 +770,13 @@ export default function SignupPage() {
                 )}
               </p>
               
-              {form.photoUrls[0] && (
+              {form.photos[0] && (
                 <div className="w-[120px] h-[160px] rounded-3xl overflow-hidden mx-auto mb-6 border-4 border-[#FF6A39]/30 shadow-xl">
-                  <img src={form.photoUrls[0]} alt="" className="w-full h-full object-cover" />
+                  <img
+                    src={typeof form.photos[0] === 'string' ? form.photos[0] : URL.createObjectURL(form.photos[0])}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               )}
 

@@ -135,26 +135,35 @@ export async function POST(req: NextRequest) {
     if (action === 'ban') {
       if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
 
-      // 1. Update status to rejected
+      // 1. Fetch existing prompts so we can add suspended metadata
+      const { data: profileData } = await adminClient
+        .from('profiles')
+        .select('prompts')
+        .eq('id', userId)
+        .single();
+      const existingPrompts = (profileData?.prompts || []).filter((p: any) => p.question !== '_metadata_suspended');
+      existingPrompts.push({ question: '_metadata_suspended', answer: 'true' });
+
+      // 2. Update status to rejected + mark as suspended
       const { error: updateErr } = await adminClient
         .from('profiles')
-        .update({ status: 'rejected' })
+        .update({ status: 'rejected', prompts: existingPrompts })
         .eq('id', userId);
       if (updateErr) throw updateErr;
 
-      // 2. Delete matches
+      // 3. Delete matches
       await adminClient
         .from('matches')
         .delete()
         .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
 
-      // 3. Delete likes
+      // 4. Delete likes
       await adminClient
         .from('likes')
         .delete()
         .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
 
-      // 4. Delete reports against this user
+      // 5. Delete reports against this user
       await adminClient
         .from('reports')
         .delete()

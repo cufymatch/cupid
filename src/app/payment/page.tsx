@@ -55,8 +55,8 @@ export default function PaymentPage() {
           // Expired paid user → falls through to show /payment for renewal
         }
 
-        // Rejected / archived → pending screen
-        else if (profile.status === 'rejected' || profile.status === 'archived') {
+        // Archived → pending screen (rejected users can stay to re-upload payment proof)
+        else if (profile.status === 'archived') {
           router.replace('/pending');
           return;
         }

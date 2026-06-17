@@ -4,19 +4,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
-import { Heart, Clock, CheckCircle, Mail, AlertOctagon } from 'lucide-react';
+import { Heart, Clock, CheckCircle, Mail, AlertOctagon, RefreshCw } from 'lucide-react';
 
 export default function PendingPage() {
   const router = useRouter();
   const [isFree, setIsFree] = useState(false);
   const [status, setStatus] = useState<string>('pending');
+  const [isSuspended, setIsSuspended] = useState(false);
 
   useEffect(() => {
     const checkUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const config = await fetchAppConfig();
-        const { data: profile } = await supabase.from('profiles').select('gender, status, expires_at, payment_screenshot').eq('id', user.id).maybeSingle();
+        const { data: profile } = await supabase.from('profiles').select('gender, status, expires_at, payment_screenshot, prompts').eq('id', user.id).maybeSingle();
         if (profile) {
           if (profile.status === 'approved') {
             const isMale = (g: string) => {
@@ -33,6 +34,10 @@ export default function PendingPage() {
             return;
           }
           setStatus(profile.status);
+          if (profile.status === 'rejected') {
+            const suspended = profile.prompts?.find((p: any) => p.question === '_metadata_suspended')?.answer === 'true';
+            setIsSuspended(suspended);
+          }
           const isMale = (g: string) => {
             if (!g) return false;
             const lower = g.toLowerCase();
@@ -63,29 +68,52 @@ export default function PendingPage() {
         {status === 'rejected' ? (
           <>
             <div className="relative inline-flex items-center justify-center mb-8">
-              <div className="w-20 h-20 rounded-[28px] bg-red-100 border border-red-200 flex items-center justify-center shadow-xl">
-                <AlertOctagon size={36} className="text-red-500" />
+              <div className={`w-20 h-20 rounded-[28px] flex items-center justify-center shadow-xl ${isSuspended ? 'bg-red-100 border border-red-200' : 'bg-orange-100 border border-orange-200'}`}>
+                {isSuspended ? <AlertOctagon size={36} className="text-red-500" /> : <RefreshCw size={36} className="text-orange-500" />}
               </div>
             </div>
 
-            <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-3">
-              Account Suspended 🚫
-            </h1>
-            
-            <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-8 max-w-[380px] mx-auto">
-              Your profile has been suspended or rejected by the administrator for violating our community guidelines.
-            </p>
-
-            <div className="glass p-8 text-left mb-8 border border-red-100 bg-red-50/20">
-              <h3 className="text-base font-extrabold text-red-700 mb-2">Access Restricted</h3>
-              <p className="text-xs font-semibold text-red-600/70 leading-relaxed">
-                If you believe this is a mistake or would like to submit an appeal, please contact our support team.
-              </p>
-            </div>
-
-            <Link href="/" className="inline-block text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors">
-              ← Back to Home
-            </Link>
+            {isSuspended ? (
+              <>
+                <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-3">Account Suspended 🚫</h1>
+                <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-8 max-w-[380px] mx-auto">
+                  Your account has been permanently suspended by the administrator for violating our community guidelines.
+                </p>
+                <div className="glass p-8 text-left mb-8 border border-red-100 bg-red-50/20">
+                  <h3 className="text-base font-extrabold text-red-700 mb-2">Access Restricted</h3>
+                  <p className="text-xs font-semibold text-red-600/70 leading-relaxed">
+                    If you believe this is a mistake, please contact our support team with valid identity proof.
+                  </p>
+                </div>
+                <Link href="/" className="inline-block text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors">← Back to Home</Link>
+              </>
+            ) : (
+              <>
+                <h1 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-3">Profile Rejected ❌</h1>
+                <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-6 max-w-[380px] mx-auto">
+                  Your profile was not approved. Please update your details, photos, or payment proof and resubmit. You can log back in and make changes at any time.
+                </p>
+                <div className="glass p-6 text-left mb-6 border border-orange-100 bg-orange-50/20">
+                  <h3 className="text-sm font-extrabold text-orange-700 mb-3">Common rejection reasons:</h3>
+                  <ul className="text-xs font-semibold text-orange-600/70 leading-relaxed space-y-1.5 list-disc pl-4">
+                    <li>Fake, blurry, or random photos (not your real photo)</li>
+                    <li>Missing or invalid payment proof / screenshot</li>
+                    <li>Incomplete profile details (bio, city, etc.)</li>
+                    <li>Suspicious or misleading information</li>
+                  </ul>
+                  <p className="text-xs font-bold text-orange-600 mt-3">✏️ You can log back in and fix the issues — your account is not permanently deleted!</p>
+                </div>
+                <div className="flex flex-col gap-3 w-full mb-6">
+                  <Link href="/signup" className="btn-primary w-full py-3 text-center block text-sm font-extrabold">
+                    ✍️ Edit Profile &amp; Resubmit
+                  </Link>
+                  <Link href="/payment" className="btn-secondary w-full py-3 text-center block text-sm font-extrabold">
+                    💳 Re-upload Payment Proof
+                  </Link>
+                </div>
+                <Link href="/" className="inline-block text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors">← Back to Home</Link>
+              </>
+            )}
           </>
         ) : (
           <>
