@@ -83,6 +83,16 @@ export default function AdminDashboard() {
     return p.phone || p.prompts?.find((pr: any) => pr.question === '_metadata_phone')?.answer || '';
   };
 
+  const getProfileCollege = (p: any) => {
+    if (!p) return '';
+    return p.prompts?.find((pr: any) => pr.question === '_metadata_college')?.answer || '';
+  };
+
+  const getProfileInstagram = (p: any) => {
+    if (!p) return '';
+    return p.prompts?.find((pr: any) => pr.question === '_metadata_instagram')?.answer || '';
+  };
+
   useEffect(() => {
     if (filter === 'reports') {
       fetchReports();
@@ -1391,9 +1401,22 @@ export default function AdminDashboard() {
                             {displayStatus}
                           </span>
                         </div>
-                        <p style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <p style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: 4 }}>
                           {p.city} · {p.gender} · {p.occupation || 'No occupation'} · Joined {new Date(p.created_at).toLocaleDateString('en-IN')}
                         </p>
+                        {/* College + Instagram badges — admin only */}
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {getProfileCollege(p) && (
+                            <span style={{ fontSize: 11, fontWeight: 600, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', borderRadius: 999, padding: '2px 8px' }}>
+                              🎓 {getProfileCollege(p)}
+                            </span>
+                          )}
+                          {getProfileInstagram(p) && (
+                            <span style={{ fontSize: 11, fontWeight: 600, background: '#FDF4FF', color: '#9333EA', border: '1px solid #E9D5FF', borderRadius: 999, padding: '2px 8px' }}>
+                              📸 @{getProfileInstagram(p).replace(/^@/, '')}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Action buttons */}

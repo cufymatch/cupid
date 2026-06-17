@@ -718,7 +718,7 @@ export default function SignupPage() {
               <div className="mb-6 bg-red-50 border border-red-200/60 rounded-xl p-3.5 flex items-start gap-2.5">
                 <span className="text-lg leading-none">⚠️</span>
                 <p className="text-xs font-bold text-red-800 leading-relaxed">
-                  Fake photos ya random photos na daale verna profile reject ho jaaegi. Please upload your real photos.
+                  Do NOT upload fake, random, or stock photos. Upload your real, clear face photos only — fake photos will lead to profile rejection.
                 </p>
               </div>
 

@@ -143,6 +143,7 @@ export default function ProfileViewPage() {
             {[
               { label: 'Occupation', value: profile.occupation, key: 'occupation', icon: <Briefcase size={14} /> },
               { label: 'Education', value: profile.education, key: 'education', icon: <GraduationCap size={14} /> },
+              { label: 'College', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_college')?.answer, key: 'college', icon: <GraduationCap size={14} /> },
               { label: 'Height', value: profile.height, key: 'height' },
               { label: 'Religion', value: profile.religion, key: 'religion' },
               { label: 'Drinking', value: profile.drinking, key: 'drinking' },
