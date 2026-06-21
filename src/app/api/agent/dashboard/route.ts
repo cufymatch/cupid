@@ -5,7 +5,7 @@ export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization') || '';
     const token = authHeader.replace('Bearer ', '').trim();
-    
+
     if (!token) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -15,19 +15,28 @@ export async function GET(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // Verify session
+    // Verify session token
     const { data: session, error: sessionErr } = await supabaseAdmin
       .from('agent_sessions')
-      .select('agent_id, agents(*)')
+      .select('agent_id, expires_at')
       .eq('token', token)
       .gt('expires_at', new Date().toISOString())
       .maybeSingle();
 
-    if (sessionErr || !session || !session.agents) {
+    if (sessionErr || !session) {
       return NextResponse.json({ error: 'Unauthorized/Session Expired' }, { status: 401 });
     }
 
-    const agent = session.agents;
+    // Fetch agent details separately to avoid type issues with joins
+    const { data: agent, error: agentErr } = await supabaseAdmin
+      .from('agents')
+      .select('id, name, username, referral_code, profit_percentage')
+      .eq('id', session.agent_id)
+      .maybeSingle();
+
+    if (agentErr || !agent) {
+      return NextResponse.json({ error: 'Agent not found' }, { status: 401 });
+    }
 
     // Fetch users referred by this agent
     const { data: users, error: usersErr } = await supabaseAdmin
@@ -41,21 +50,24 @@ export async function GET(req: NextRequest) {
     // Parse, calculate earnings, and generate signed URLs for payment screenshots
     const referredUsers = [];
     for (const u of (users || [])) {
-      const collegePrompt = u.prompts?.find((p: any) => p.question === '_metadata_college');
+      const collegePrompt = (u.prompts || []).find((p: any) => p.question === '_metadata_college');
       const collegeName = collegePrompt ? collegePrompt.answer : 'Unknown College';
 
-      const amountPaidPrompt = u.prompts?.find((p: any) => p.question === '_metadata_amount_paid');
-      // Assume default price 99 for males if amount_paid is missing, but for simplicity we rely on prompts
-      const amountPaid = amountPaidPrompt ? Number(amountPaidPrompt.answer) || 0 : (u.gender === 'male' || u.gender === 'man' ? 99 : 0);
-      
-      const earnings = u.status === 'approved' ? (amountPaid * Number(agent.profit_percentage)) / 100 : 0;
+      const amountPaidPrompt = (u.prompts || []).find((p: any) => p.question === '_metadata_amount_paid');
+      const amountPaid = amountPaidPrompt
+        ? Number(amountPaidPrompt.answer) || 0
+        : (u.gender === 'male' || u.gender === 'man' ? 99 : 0);
+
+      const earnings = u.status === 'approved'
+        ? (amountPaid * Number(agent.profit_percentage)) / 100
+        : 0;
 
       let paymentUrl = u.payment_screenshot;
       if (paymentUrl && !paymentUrl.startsWith('http')) {
         try {
           const { data: signedData } = await supabaseAdmin.storage
             .from('payment-screenshots')
-            .createSignedUrl(paymentUrl, 60 * 15); // 15 mins expiry
+            .createSignedUrl(paymentUrl, 60 * 15);
           paymentUrl = signedData?.signedUrl || paymentUrl;
         } catch (storageErr) {
           console.error('Error signing URL for user', u.id, storageErr);
@@ -74,7 +86,6 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Compute stats
     const totalReferrals = referredUsers.length;
     const approvedReferrals = referredUsers.filter(u => u.status === 'approved').length;
     const pendingReferrals = referredUsers.filter(u => u.status === 'pending').length;
