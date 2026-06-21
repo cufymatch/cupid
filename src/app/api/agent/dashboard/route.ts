@@ -41,10 +41,8 @@ export async function GET(req: NextRequest) {
     // Parse, calculate earnings, and generate signed URLs for payment screenshots
     const referredUsers = [];
     for (const u of (users || [])) {
-      const amountPaidPrompt = u.prompts?.find((p: any) => p.question === '_metadata_amount_paid');
-      const amountPaid = amountPaidPrompt ? Number(amountPaidPrompt.answer) || 0 : 0;
-      
-      const earnings = u.status === 'approved' ? (amountPaid * Number(agent.profit_percentage)) / 100 : 0;
+      const collegePrompt = u.prompts?.find((p: any) => p.question === '_metadata_college');
+      const collegeName = collegePrompt ? collegePrompt.answer : 'Unknown College';
 
       let paymentUrl = u.payment_screenshot;
       if (paymentUrl && !paymentUrl.startsWith('http')) {
@@ -61,31 +59,16 @@ export async function GET(req: NextRequest) {
       referredUsers.push({
         id: u.id,
         full_name: u.full_name,
-        status: u.status,
-        created_at: u.created_at,
-        payment_screenshot: paymentUrl,
-        amount_paid: amountPaid,
-        earnings: Number(earnings.toFixed(2))
+        college_name: collegeName,
+        payment_screenshot: paymentUrl
       });
     }
-
-    // Compute stats
-    const totalReferrals = referredUsers.length;
-    const approvedReferrals = referredUsers.filter(u => u.status === 'approved').length;
-    const pendingReferrals = referredUsers.filter(u => u.status === 'pending').length;
-    const totalEarnings = referredUsers.reduce((sum, u) => sum + u.earnings, 0);
 
     return NextResponse.json({
       agent: {
         username: agent.username,
-        referral_code: agent.referral_code,
-        profit_percentage: agent.profit_percentage
-      },
-      stats: {
-        totalReferrals,
-        approvedReferrals,
-        pendingReferrals,
-        totalEarnings: Number(totalEarnings.toFixed(2))
+        name: agent.name || agent.username,
+        referral_code: agent.referral_code
       },
       referredUsers
     });

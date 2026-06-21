@@ -79,8 +79,8 @@ export async function POST(req: NextRequest) {
     );
 
     if (action === 'create') {
-      const { username, password, referral_code, profit_percentage } = agentData;
-      if (!username || !password || !referral_code || profit_percentage === undefined) {
+      const { name, username, password, college_name, referral_code, profit_percentage } = agentData;
+      if (!name || !username || !password || !college_name || !referral_code || profit_percentage === undefined) {
         return NextResponse.json({ error: 'Missing agent parameters' }, { status: 400 });
       }
 
@@ -109,8 +109,10 @@ export async function POST(req: NextRequest) {
       const { data, error } = await adminClient
         .from('agents')
         .insert({
+          name,
           username,
           password,
+          college_name,
           referral_code,
           profit_percentage: Number(profit_percentage)
         })
