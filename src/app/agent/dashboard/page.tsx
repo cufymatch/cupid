@@ -9,19 +9,31 @@ interface ReferredUser {
   id: string;
   full_name: string;
   college_name: string;
+  status: string;
+  created_at: string;
   payment_screenshot: string | null;
+  amount_paid: number;
+  earnings: number;
+}
+
+interface AgentStats {
+  totalReferrals: number;
+  approvedReferrals: number;
+  pendingReferrals: number;
+  totalEarnings: number;
 }
 
 interface AgentInfo {
   name: string;
   username: string;
   referral_code: string;
+  profit_percentage: number;
 }
 
 export default function AgentDashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<AgentStats | null>(null);
   const [agent, setAgent] = useState<AgentInfo | null>(null);
   const [users, setUsers] = useState<ReferredUser[]>([]);
   const [selectedScreenshot, setSelectedScreenshot] = useState<string | null>(null);
@@ -49,6 +61,7 @@ export default function AgentDashboardPage() {
       }
 
       setAgent(data.agent);
+      setStats(data.stats);
       setUsers(data.referredUsers);
     } catch (err: any) {
       toast.error(err.message || 'Session expired. Please log in again.');
@@ -101,6 +114,8 @@ export default function AgentDashboardPage() {
               <h1 className="font-serif text-2xl font-extrabold text-[#1C1917]">Welcome back, {agent?.name || agent?.username}!</h1>
               <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs font-bold text-[#1C1917]/60">
                 <span>Referral Code: <strong className="text-[#FF6A39] select-all">{agent?.referral_code}</strong></span>
+                <span className="hidden sm:inline">•</span>
+                <span>Your Commission: <strong className="text-[#581C3F]">{agent?.profit_percentage}%</strong></span>
               </div>
             </div>
           </div>
@@ -113,6 +128,49 @@ export default function AgentDashboardPage() {
         </div>
 
 
+
+        {/* Metrics Section */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          <div className="bg-white border border-[#1C1917]/5 rounded-3xl p-6 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-500">
+              <Users size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#1C1917]/40 uppercase tracking-wider">Total Joins</p>
+              <h3 className="text-2xl font-black mt-0.5">{stats?.totalReferrals || 0}</h3>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#1C1917]/5 rounded-3xl p-6 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-500">
+              <CheckCircle size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#1C1917]/40 uppercase tracking-wider">Approved Paid</p>
+              <h3 className="text-2xl font-black mt-0.5">{stats?.approvedReferrals || 0}</h3>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#1C1917]/5 rounded-3xl p-6 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-500">
+              <Clock size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#1C1917]/40 uppercase tracking-wider">Pending Review</p>
+              <h3 className="text-2xl font-black mt-0.5">{stats?.pendingReferrals || 0}</h3>
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] rounded-3xl p-6 shadow-lg flex items-center gap-4 text-white transform hover:scale-[1.02] transition-transform">
+            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center backdrop-blur-md">
+              <DollarSign size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-white/70 uppercase tracking-wider">Total Earnings</p>
+              <h3 className="text-2xl font-black mt-0.5">₹{stats?.totalEarnings || 0}</h3>
+            </div>
+          </div>
+        </div>
 
         {/* Referred Users Table */}
         <div className="bg-white border border-[#1C1917]/5 rounded-3xl shadow-sm overflow-hidden">
@@ -131,7 +189,11 @@ export default function AgentDashboardPage() {
                 <thead>
                   <tr className="bg-slate-50 border-b border-[#1C1917]/5 text-xs font-bold text-[#1C1917]/50 uppercase tracking-wider">
                     <th className="px-6 py-4">User Name</th>
-                    <th className="px-6 py-4">College Name</th>
+                    <th className="px-6 py-4">Registration Date</th>
+                    <th className="px-6 py-4">College</th>
+                    <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4">Amt Paid</th>
+                    <th className="px-6 py-4">Your Earnings</th>
                     <th className="px-6 py-4 text-center">Payment Proof</th>
                   </tr>
                 </thead>
@@ -139,7 +201,21 @@ export default function AgentDashboardPage() {
                   {users.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="px-6 py-4 text-[#1C1917]">{u.full_name || 'Guest'}</td>
-                      <td className="px-6 py-4 text-[#1C1917]/70">{u.college_name || 'Unknown College'}</td>
+                      <td className="px-6 py-4 text-[#1C1917]/60">
+                        {u.created_at ? format(new Date(u.created_at), 'dd MMM yyyy, hh:mm a') : 'N/A'}
+                      </td>
+                      <td className="px-6 py-4 text-[#1C1917]/70">{u.college_name || 'Unknown'}</td>
+                      <td className="px-6 py-4">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
+                          u.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
+                          u.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                          'bg-rose-100 text-rose-800'
+                        }`}>
+                          {u.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-[#1C1917]/70">₹{u.amount_paid}</td>
+                      <td className="px-6 py-4 text-[#FF6A39]">₹{u.earnings}</td>
                       <td className="px-6 py-4 text-center">
                         {u.payment_screenshot ? (
                           <button

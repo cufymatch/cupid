@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     // Fetch users referred by this agent
     const { data: users, error: usersErr } = await supabaseAdmin
       .from('profiles')
-      .select('id, full_name, status, created_at, payment_screenshot, prompts')
+      .select('id, full_name, status, created_at, payment_screenshot, prompts, gender')
       .eq('referred_by', agent.referral_code)
       .order('created_at', { ascending: false });
 
@@ -43,6 +43,12 @@ export async function GET(req: NextRequest) {
     for (const u of (users || [])) {
       const collegePrompt = u.prompts?.find((p: any) => p.question === '_metadata_college');
       const collegeName = collegePrompt ? collegePrompt.answer : 'Unknown College';
+
+      const amountPaidPrompt = u.prompts?.find((p: any) => p.question === '_metadata_amount_paid');
+      // Assume default price 99 for males if amount_paid is missing, but for simplicity we rely on prompts
+      const amountPaid = amountPaidPrompt ? Number(amountPaidPrompt.answer) || 0 : (u.gender === 'male' || u.gender === 'man' ? 99 : 0);
+      
+      const earnings = u.status === 'approved' ? (amountPaid * Number(agent.profit_percentage)) / 100 : 0;
 
       let paymentUrl = u.payment_screenshot;
       if (paymentUrl && !paymentUrl.startsWith('http')) {
@@ -60,15 +66,32 @@ export async function GET(req: NextRequest) {
         id: u.id,
         full_name: u.full_name,
         college_name: collegeName,
-        payment_screenshot: paymentUrl
+        status: u.status,
+        created_at: u.created_at,
+        payment_screenshot: paymentUrl,
+        amount_paid: amountPaid,
+        earnings: Number(earnings.toFixed(2))
       });
     }
+
+    // Compute stats
+    const totalReferrals = referredUsers.length;
+    const approvedReferrals = referredUsers.filter(u => u.status === 'approved').length;
+    const pendingReferrals = referredUsers.filter(u => u.status === 'pending').length;
+    const totalEarnings = referredUsers.reduce((sum, u) => sum + u.earnings, 0);
 
     return NextResponse.json({
       agent: {
         username: agent.username,
         name: agent.name || agent.username,
-        referral_code: agent.referral_code
+        referral_code: agent.referral_code,
+        profit_percentage: agent.profit_percentage
+      },
+      stats: {
+        totalReferrals,
+        approvedReferrals,
+        pendingReferrals,
+        totalEarnings: Number(totalEarnings.toFixed(2))
       },
       referredUsers
     });
