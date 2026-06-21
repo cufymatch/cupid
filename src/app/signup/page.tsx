@@ -202,7 +202,33 @@ export default function SignupPage() {
     photos: [] as (File | string)[],
     college_name: '',
     instagram_id: '',
+    referral_code: '',
   });
+
+  const [logoClickCount, setLogoClickCount] = useState(0);
+  const handleLogoClick = () => {
+    setLogoClickCount(prev => {
+      const next = prev + 1;
+      if (next >= 3) {
+        router.push('/agent/login');
+        return 0;
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (logoClickCount > 0) {
+      const timer = setTimeout(() => {
+        if (logoClickCount === 1) {
+          router.push('/');
+        }
+        setLogoClickCount(0);
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [logoClickCount, router]);
+
 
   const set = (key: string, val: any) => setForm(p => ({ ...p, [key]: val }));
 
@@ -414,6 +440,7 @@ export default function SignupPage() {
         ],
         photos: uploadedUrls,
         status: 'pending',
+        referred_by: form.referral_code.trim() || null,
       };
 
       if (hasEmailColumn) profilePayload.email = form.email;
@@ -441,6 +468,30 @@ export default function SignupPage() {
     }
   };
 
+  const handleNextStep = async () => {
+    if (step === 0) {
+      if (form.referral_code && form.referral_code.trim()) {
+        setLoading(true);
+        try {
+          const res = await fetch(`/api/validate-referral?code=${encodeURIComponent(form.referral_code.trim())}`);
+          const data = await res.json();
+          if (!res.ok || !data.valid) {
+            toast.error('Invalid Referral Code');
+            setLoading(false);
+            return;
+          }
+        } catch {
+          toast.error('Failed to validate referral code');
+          setLoading(false);
+          return;
+        } finally {
+          setLoading(false);
+        }
+      }
+    }
+    setStep(s => s + 1);
+  };
+
   const canNext = () => {
     if (step === 0) return form.email && form.password.length >= 6 && form.password === form.confirmPassword && form.phone;
     if (step === 1) return form.full_name && form.age && form.gender && form.city;
@@ -462,14 +513,14 @@ export default function SignupPage() {
         
         {/* Header */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
+          <div onClick={handleLogoClick} className="inline-flex items-center gap-2 mb-4 group cursor-pointer">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" className="text-white">
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
             <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
-          </Link>
+          </div>
           <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest">
             Step {step + 1} of {STEPS.length} — {STEPS[step]}
           </p>
@@ -510,6 +561,10 @@ export default function SignupPage() {
                 {form.confirmPassword && form.password !== form.confirmPassword && (
                   <p className="text-[#FF5A26] text-xs font-semibold mt-2">Passwords do not match</p>
                 )}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Referral Code (Optional)</label>
+                <input type="text" value={form.referral_code} onChange={e => set('referral_code', e.target.value)} placeholder="Enter agent referral code" className="cupid-input" />
               </div>
             </div>
           )}
@@ -809,8 +864,8 @@ export default function SignupPage() {
               </Link>
             )}
             {step < STEPS.length - 1 ? (
-              <button type="button" onClick={() => setStep(s => s + 1)} disabled={!canNext()} className="btn-primary flex items-center gap-1.5">
-                Continue <ArrowRight size={16} />
+              <button type="button" onClick={handleNextStep} disabled={!canNext() || loading} className="btn-primary flex items-center gap-1.5">
+                {loading ? 'Validating...' : <>Continue <ArrowRight size={16} /></>}
               </button>
             ) : (
               <button type="button" onClick={handleSubmit} disabled={loading} className="btn-primary flex items-center gap-1.5">

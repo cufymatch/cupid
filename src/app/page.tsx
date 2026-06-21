@@ -16,6 +16,30 @@ export default function LandingPage() {
   const [likePulse, setLikePulse] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
+  const [logoClicks, setLogoClicks] = useState(0);
+
+  const handleLogoClick = () => {
+    setLogoClicks(prev => {
+      const next = prev + 1;
+      if (next === 3) {
+        router.push('/agent/login');
+        return 0;
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (logoClicks > 0) {
+      const timer = setTimeout(() => {
+        if (logoClicks === 2) {
+          router.push('/admin');
+        }
+        setLogoClicks(0);
+      }, 400);
+      return () => clearTimeout(timer);
+    }
+  }, [logoClicks, router]);
 
   useEffect(() => {
     fetchAppConfig().then(setPrices);
@@ -116,11 +140,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/60 backdrop-blur-md border-b border-[#1C1917]/5 shadow-[0_2px_20px_-5px_rgba(28,25,23,0.03)] transition-all hero-animate-1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 h-24 flex items-center justify-between">
           
-          {/* Brand Logo - Secret Double Click for Admin Access */}
+          {/* Brand Logo - Secret Double/Triple Click for Admin/Agent Access */}
           <div 
-            onDoubleClick={() => router.push('/admin')} 
+            onClick={handleLogoClick} 
             className="flex items-center gap-2 sm:gap-3 cursor-pointer group"
-            title="Double-click for Admin Access"
+            title="Double-click for Admin, Triple-click for Agent Access"
           >
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-white sm:w-[22px] sm:h-[22px]">

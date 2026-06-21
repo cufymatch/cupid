@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+
+export async function POST(req: NextRequest) {
+  try {
+    const { username, password } = await req.json();
+    if (!username || !password) {
+      return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
+    }
+
+    const supabaseAdmin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    // Query agent by username and password
+    const { data: agent, error } = await supabaseAdmin
+      .from('agents')
+      .select('*')
+      .eq('username', username)
+      .eq('password', password)
+      .maybeSingle();
+
+    if (error || !agent) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
+    // Generate session token
+    const token = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    const { error: sessionErr } = await supabaseAdmin
+      .from('agent_sessions')
+      .insert({
+        agent_id: agent.id,
+        token: token,
+        expires_at: expiresAt.toISOString()
+      });
+
+    if (sessionErr) throw sessionErr;
+
+    return NextResponse.json({
+      success: true,
+      token,
+      agent: {
+        id: agent.id,
+        username: agent.username,
+        referral_code: agent.referral_code,
+        profit_percentage: agent.profit_percentage
+      }
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

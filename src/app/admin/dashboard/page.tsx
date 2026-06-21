@@ -6,7 +6,15 @@ import toast from 'react-hot-toast';
 import { fetchAppConfig } from '@/lib/config';
 import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban } from 'lucide-react';
 
-type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports';
+type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents';
+
+interface Agent {
+  id: string;
+  username: string;
+  referral_code: string;
+  profit_percentage: number;
+  created_at: string;
+}
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -42,6 +50,13 @@ export default function AdminDashboard() {
   const [malePrice, setMalePrice] = useState(99);
   const [femalePrice, setFemalePrice] = useState(0);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Agents tab state
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [newAgent, setNewAgent] = useState({ username: '', password: '', referral_code: '', profit_percentage: 40 });
+  const [creatingAgent, setCreatingAgent] = useState(false);
+  const [deletingAgent, setDeletingAgent] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !sessionStorage.getItem('cupid_admin')) {
@@ -96,10 +111,91 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (filter === 'reports') {
       fetchReports();
+    } else if (filter === 'agents') {
+      fetchAgents();
     } else {
       fetchProfiles();
     }
   }, [filter]);
+
+  const getAdminToken = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      sessionStorage.removeItem('cupid_admin');
+      router.push('/admin');
+      throw new Error('Not authenticated');
+    }
+    return session.access_token;
+  };
+
+  const fetchAgents = async () => {
+    setAgentsLoading(true);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch('/api/admin-agents', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok) setAgents(data.agents || []);
+      else toast.error(data.error || 'Failed to fetch agents');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setAgentsLoading(false);
+    }
+  };
+
+  const createAgent = async () => {
+    if (!newAgent.username || !newAgent.password || !newAgent.referral_code) {
+      toast.error('Fill in username, password, and referral code');
+      return;
+    }
+    setCreatingAgent(true);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch('/api/admin-agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ action: 'create', ...newAgent })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(`Agent "${newAgent.username}" created!`);
+        setNewAgent({ username: '', password: '', referral_code: '', profit_percentage: 40 });
+        fetchAgents();
+      } else {
+        toast.error(data.error || 'Failed to create agent');
+      }
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setCreatingAgent(false);
+    }
+  };
+
+  const deleteAgent = async (agentId: string, username: string) => {
+    if (!window.confirm(`Delete agent "${username}"? This cannot be undone.`)) return;
+    setDeletingAgent(agentId);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch('/api/admin-agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ action: 'delete', agentId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(`Agent "${username}" deleted.`);
+        fetchAgents();
+      } else {
+        toast.error(data.error || 'Failed to delete agent');
+      }
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setDeletingAgent(null);
+    }
+  };
 
   const callAdminApi = async (body: any) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -1014,7 +1110,7 @@ export default function AdminDashboard() {
 
         {/* Filter tabs */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: '#F3F4F6', borderRadius: 12, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
-          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
+          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'agents', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
               style={{
                 padding: '8px 22px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600,
@@ -1024,7 +1120,7 @@ export default function AdminDashboard() {
                 transition: 'all 0.18s',
                 display: 'flex', alignItems: 'center', gap: 6
               }}>
-              {f === 'overview' ? '📊 Overview' : f === 'archive' ? '📁 Archive' : f === 'verification' ? '✨ Verification' : f === 'settings' ? '⚙️ Settings' : f === 'reports' ? '🚨 Reports' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'overview' ? '📊 Overview' : f === 'archive' ? '📁 Archive' : f === 'verification' ? '✨ Verification' : f === 'settings' ? '⚙️ Settings' : f === 'reports' ? '🚨 Reports' : f === 'agents' ? '🤝 Agents' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
                 <span style={{ background: '#FF6A39', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.pending}</span>
               )}
@@ -1125,6 +1221,120 @@ export default function AdminDashboard() {
               >
                 <Send size={14} /> {sendingEmail ? 'Sending...' : 'Send Campaign'}
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Agents Management view */}
+        {filter === 'agents' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+
+            {/* Create New Agent Form */}
+            <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 28, boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
+              <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Create New Agent</h2>
+              <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 20 }}>Set up an agent account with referral code and commission rate.</p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14, marginBottom: 20 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Username</label>
+                  <input
+                    value={newAgent.username}
+                    onChange={e => setNewAgent(p => ({ ...p, username: e.target.value }))}
+                    placeholder="e.g. agent_mumbai"
+                    style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Password</label>
+                  <input
+                    type="password"
+                    value={newAgent.password}
+                    onChange={e => setNewAgent(p => ({ ...p, password: e.target.value }))}
+                    placeholder="Minimum 8 characters"
+                    style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Referral Code</label>
+                  <input
+                    value={newAgent.referral_code}
+                    onChange={e => setNewAgent(p => ({ ...p, referral_code: e.target.value.toUpperCase() }))}
+                    placeholder="e.g. AGENT001"
+                    style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontWeight: 700, letterSpacing: '0.08em' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Commission % (of payment)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={newAgent.profit_percentage}
+                    onChange={e => setNewAgent(p => ({ ...p, profit_percentage: Number(e.target.value) }))}
+                    style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+                  />
+                  <p style={{ fontSize: 11, color: '#9CA3AF', marginTop: 4 }}>e.g. 40 means agent gets ₹39.6 from a ₹99 payment</p>
+                </div>
+              </div>
+
+              <button
+                onClick={createAgent}
+                disabled={creatingAgent}
+                style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 12, padding: '12px 28px', color: 'white', cursor: 'pointer', fontSize: 14, fontWeight: 700, boxShadow: '0 4px 14px rgba(255,106,57,0.3)', opacity: creatingAgent ? 0.7 : 1 }}
+              >
+                {creatingAgent ? 'Creating...' : '+ Create Agent'}
+              </button>
+            </div>
+
+            {/* Agents List */}
+            <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: '#111827', margin: 0 }}>Active Agents</h2>
+                  <p style={{ fontSize: 12, color: '#9CA3AF', margin: '4px 0 0' }}>All registered agents and their referral codes</p>
+                </div>
+                <span style={{ background: '#F3F4F6', color: '#374151', borderRadius: 999, padding: '4px 14px', fontSize: 12, fontWeight: 700 }}>{agents.length} agents</span>
+              </div>
+
+              {agentsLoading ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF', fontSize: 14 }}>Loading agents...</div>
+              ) : agents.length === 0 ? (
+                <div style={{ padding: 48, textAlign: 'center' }}>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}>🤝</div>
+                  <p style={{ color: '#9CA3AF', fontSize: 14 }}>No agents created yet. Add your first agent above!</p>
+                </div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
+                      {['Username', 'Referral Code', 'Commission %', 'Created On', 'Actions'].map(h => (
+                        <th key={h} style={{ padding: '12px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {agents.map((ag) => (
+                      <tr key={ag.id} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                        <td style={{ padding: '14px 20px', fontWeight: 700, color: '#111827', fontSize: 14 }}>{ag.username}</td>
+                        <td style={{ padding: '14px 20px' }}>
+                          <span style={{ background: '#FFF3E0', color: '#E65100', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800, letterSpacing: '0.06em' }}>{ag.referral_code}</span>
+                        </td>
+                        <td style={{ padding: '14px 20px', fontWeight: 700, color: '#059669', fontSize: 14 }}>{ag.profit_percentage}%</td>
+                        <td style={{ padding: '14px 20px', fontSize: 12, color: '#6B7280' }}>{new Date(ag.created_at).toLocaleDateString('en-IN')}</td>
+                        <td style={{ padding: '14px 20px' }}>
+                          <button
+                            onClick={() => deleteAgent(ag.id, ag.username)}
+                            disabled={deletingAgent === ag.id}
+                            style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                          >
+                            🗑 {deletingAgent === ag.id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         )}
@@ -1363,7 +1573,7 @@ export default function AdminDashboard() {
         )}
 
         {/* Profile list */}
-        {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && (
+        {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && filter !== 'agents' && (
           loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[1, 2, 3].map(i => <div key={i} style={{ height: 88, borderRadius: 16, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}

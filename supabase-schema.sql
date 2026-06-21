@@ -210,5 +210,38 @@ CREATE POLICY "likes: participant delete" ON public.likes
   FOR DELETE USING (auth.uid() = from_user_id OR auth.uid() = to_user_id);
 
 -- ============================================================
+-- 10. REFERRAL & AGENT SYSTEM
+-- ============================================================
+
+-- Create Agents Table
+CREATE TABLE IF NOT EXISTS public.agents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT NOT NULL UNIQUE,
+  password TEXT NOT NULL,
+  referral_code TEXT NOT NULL UNIQUE,
+  profit_percentage NUMERIC NOT NULL CHECK (profit_percentage >= 0 AND profit_percentage <= 100),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Enable RLS for agents table (restrict direct client access)
+ALTER TABLE public.agents ENABLE ROW LEVEL SECURITY;
+
+-- Create Agent Sessions Table
+CREATE TABLE IF NOT EXISTS public.agent_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id UUID NOT NULL REFERENCES public.agents(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- Enable RLS for agent sessions table
+ALTER TABLE public.agent_sessions ENABLE ROW LEVEL SECURITY;
+
+-- Add referred_by column to profiles
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS referred_by TEXT REFERENCES public.agents(referral_code) ON DELETE SET NULL;
+
+-- ============================================================
 -- DONE! Your Cupid database is ready 🌹
 -- ============================================================
+

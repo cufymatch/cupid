@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,31 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [logoClicks, setLogoClicks] = useState(0);
+
+  const handleLogoClick = () => {
+    setLogoClicks(prev => {
+      const next = prev + 1;
+      if (next === 3) {
+        router.push('/agent/login');
+        return 0;
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (logoClicks > 0) {
+      const timer = setTimeout(() => {
+        if (logoClicks === 1) {
+          router.push('/');
+        }
+        setLogoClicks(0);
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [logoClicks, router]);
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,14 +95,14 @@ export default function LoginPage() {
         
         {/* Logo */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex flex-col items-center gap-3 group">
+          <div onClick={handleLogoClick} className="inline-flex flex-col items-center gap-3 group cursor-pointer">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" className="text-white">
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
             <span className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
-          </Link>
+          </div>
           <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Welcome back ✨</p>
         </div>
 
