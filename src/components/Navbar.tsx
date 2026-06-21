@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Heart, Search, MessageCircle, User, LogOut, Menu, X } from 'lucide-react';
@@ -10,6 +10,99 @@ type NavProps = { active?: 'browse' | 'matches' | 'profile' };
 export default function Navbar({ active }: NavProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [hasNotification, setHasNotification] = useState(false);
+
+  useEffect(() => {
+    let msgSub: any;
+    let likeSub: any;
+    let presenceChannel: any;
+
+    const setupNotificationsAndPresence = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Track presence
+      presenceChannel = supabase.channel('online-users', {
+        config: {
+          presence: {
+            key: user.id,
+          },
+        },
+      });
+
+      presenceChannel.subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({ online_at: new Date().toISOString() });
+        }
+      });
+
+      // Check notifications function
+      const checkNotifications = async () => {
+        // Check unread messages count
+        const { count: unreadMsgs } = await supabase
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .neq('sender_id', user.id)
+          .eq('read', false);
+
+        // Check incoming likes
+        const { data: incomingLikes } = await supabase
+          .from('likes')
+          .select('from_user_id')
+          .eq('to_user_id', user.id);
+
+        // Check active matches
+        const { data: matches } = await supabase
+          .from('matches')
+          .select('user1_id, user2_id')
+          .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`);
+
+        const matchedIds = new Set(
+          (matches || []).map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id)
+        );
+
+        const pendingLikesCount = (incomingLikes || []).filter(
+          (l: any) => !matchedIds.has(l.from_user_id)
+        ).length;
+
+        setHasNotification((unreadMsgs || 0) > 0 || pendingLikesCount > 0);
+      };
+
+      await checkNotifications();
+
+      // Subscribe to real-time message changes
+      msgSub = supabase
+        .channel('nav-messages')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'messages' },
+          () => {
+            checkNotifications();
+          }
+        )
+        .subscribe();
+
+      // Subscribe to real-time likes changes
+      likeSub = supabase
+        .channel('nav-likes')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'likes' },
+          () => {
+            checkNotifications();
+          }
+        )
+        .subscribe();
+    };
+
+    setupNotificationsAndPresence();
+
+    return () => {
+      if (msgSub) supabase.removeChannel(msgSub);
+      if (likeSub) supabase.removeChannel(likeSub);
+      if (presenceChannel) supabase.removeChannel(presenceChannel);
+    };
+  }, []);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -89,7 +182,21 @@ export default function Navbar({ active }: NavProps) {
               border: active === key ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
               transition: 'all 0.18s',
             }}>
-              <Icon size={16} />
+              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon size={16} />
+                {key === 'matches' && hasNotification && (
+                  <span style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: '#EF4444',
+                    border: '1.5px solid white'
+                  }} />
+                )}
+              </div>
               <span>{label}</span>
             </Link>
           ))}
@@ -110,8 +217,20 @@ export default function Navbar({ active }: NavProps) {
         </div>
 
         {/* Mobile menu trigger */}
-        <button className="nav-mobile-btn" onClick={() => setIsOpen(!isOpen)}>
+        <button className="nav-mobile-btn" onClick={() => setIsOpen(!isOpen)} style={{ position: 'relative' }}>
           {isOpen ? <X size={20} /> : <Menu size={20} />}
+          {!isOpen && hasNotification && (
+            <span style={{
+              position: 'absolute',
+              top: 5,
+              right: 5,
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: '#EF4444',
+              border: '1.5px solid white'
+            }} />
+          )}
         </button>
       </nav>
 
@@ -135,7 +254,21 @@ export default function Navbar({ active }: NavProps) {
               border: active === key ? '1px solid rgba(255,106,57,0.2)' : '1px solid rgba(28,25,23,0.05)',
               transition: 'all 0.15s',
             }}>
-              <Icon size={18} />
+              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon size={18} />
+                {key === 'matches' && hasNotification && (
+                  <span style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: '#EF4444',
+                    border: '1.5px solid white'
+                  }} />
+                )}
+              </div>
               <span>{label}</span>
             </Link>
           ))}

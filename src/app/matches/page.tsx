@@ -13,6 +13,7 @@ export default function MatchesPage() {
   const [likesYou, setLikesYou] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [myId, setMyId] = useState('');
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
 
   const loadData = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -41,6 +42,18 @@ export default function MatchesPage() {
       .eq('to_user_id', user.id)
       .order('created_at', { ascending: false });
 
+    // Fetch unread messages count
+    const { data: unreadMessages } = await supabase
+      .from('messages')
+      .select('match_id, id')
+      .neq('sender_id', user.id)
+      .eq('read', false);
+
+    const unreadCounts: { [key: string]: number } = {};
+    (unreadMessages || []).forEach((msg: any) => {
+      unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
+    });
+
     const rawMatches = matchesData || [];
     const rawLikes = likesData || [];
 
@@ -66,6 +79,7 @@ export default function MatchesPage() {
       return {
         ...m,
         other: profilesMap[otherId] || null,
+        unreadCount: unreadCounts[m.id] || 0,
       };
     }).filter((m: any) => m.other !== null);
 
@@ -92,6 +106,54 @@ export default function MatchesPage() {
 
   useEffect(() => {
     loadData();
+
+    // Set up real-time postgres listeners
+    const dbSub = supabase
+      .channel('matches-db-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
+        loadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => {
+        loadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+        loadData();
+      })
+      .subscribe();
+
+    // Set up presence
+    let presenceChannel: any;
+    const setupPresence = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      presenceChannel = supabase.channel('online-users', {
+        config: {
+          presence: {
+            key: user.id,
+          },
+        },
+      });
+
+      presenceChannel.on('presence', { event: 'sync' }, () => {
+        const state = presenceChannel.presenceState();
+        setOnlineUsers(Object.keys(state));
+      });
+
+      presenceChannel.subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({ online_at: new Date().toISOString() });
+        }
+      });
+    };
+    setupPresence();
+
+    return () => {
+      supabase.removeChannel(dbSub);
+      if (presenceChannel) {
+        supabase.removeChannel(presenceChannel);
+      }
+    };
   }, []);
 
   const handleLikeBack = async (profile: any) => {
@@ -183,7 +245,9 @@ export default function MatchesPage() {
                       onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
                       <div style={{ position: 'relative', flexShrink: 0 }}>
                         <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
-                        <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
+                        {onlineUsers.includes(match.other?.id) && (
+                          <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
+                        )}
                       </div>
                       <div style={{ flex: 1 }}>
                         <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -194,8 +258,29 @@ export default function MatchesPage() {
                         </p>
                         <p style={{ fontSize: 12, color: '#9CA3AF', marginTop: 3 }}>{match.other?.city}{match.other?.occupation ? ` · ${match.other.occupation}` : ''}</p>
                       </div>
-                      <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(255,106,57,0.3)' }}>
-                        <MessageCircle size={18} color="white" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {match.unreadCount > 0 && (
+                          <div style={{
+                            background: 'linear-gradient(135deg, #FF6A39, #E91E63)',
+                            color: 'white',
+                            fontSize: 10,
+                            fontWeight: 'bold',
+                            minWidth: 20,
+                            height: 20,
+                            borderRadius: 10,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '0 6px',
+                            boxShadow: '0 4px 10px rgba(255,106,57,0.3)',
+                            boxSizing: 'border-box'
+                          }}>
+                            {match.unreadCount > 4 ? '4+' : match.unreadCount}
+                          </div>
+                        )}
+                        <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(255,106,57,0.3)' }}>
+                          <MessageCircle size={18} color="white" />
+                        </div>
                       </div>
                     </div>
                   ))}

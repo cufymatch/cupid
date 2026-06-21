@@ -15,6 +15,7 @@ export default function ChatPage() {
   const [otherUser, setOtherUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Unmatch / Report UI states
@@ -158,6 +159,42 @@ export default function ChatPage() {
   }, [matchId]);
 
   useEffect(() => {
+    let presenceChannel: any;
+
+    const setupPresence = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      presenceChannel = supabase.channel('online-users', {
+        config: {
+          presence: {
+            key: user.id,
+          },
+        },
+      });
+
+      presenceChannel.on('presence', { event: 'sync' }, () => {
+        const state = presenceChannel.presenceState();
+        setOnlineUsers(Object.keys(state));
+      });
+
+      presenceChannel.subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({ online_at: new Date().toISOString() });
+        }
+      });
+    };
+
+    setupPresence();
+
+    return () => {
+      if (presenceChannel) {
+        supabase.removeChannel(presenceChannel);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
@@ -190,6 +227,7 @@ export default function ChatPage() {
   };
 
   const formatTime = (ts: string) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  const isOnline = otherUser && onlineUsers.includes(otherUser.id);
 
   const BG = `
     @keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
@@ -222,12 +260,17 @@ export default function ChatPage() {
           onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.color = '#6B7280'; }}>
           <ArrowLeft size={18} />
         </button>
-        <img src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FF6A39', boxShadow: '0 2px 10px rgba(255,106,57,0.15)' }} />
-        <div style={{ flex: 1 }}>
-          <p style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: 0 }}>{otherUser?.full_name}</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
-            <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E' }} />
-            <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 500 }}>Active now</span>
+        <div 
+          onClick={() => { if (otherUser?.id) router.push(`/profile/${otherUser.id}`); }} 
+          style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, cursor: 'pointer' }}
+        >
+          <img src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FF6A39', boxShadow: '0 2px 10px rgba(255,106,57,0.15)', transition: 'transform 0.2s' }} onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'} onMouseLeave={e => e.currentTarget.style.transform = 'none'} />
+          <div>
+            <p style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: 0 }} onMouseEnter={e => e.currentTarget.style.color = '#FF6A39'} onMouseLeave={e => e.currentTarget.style.color = '#111827'}>{otherUser?.full_name}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: isOnline ? '#22C55E' : '#9CA3AF' }} />
+              <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 500 }}>{isOnline ? 'Active now' : 'Offline'}</span>
+            </div>
           </div>
         </div>
         <div style={{ position: 'relative' }}>
