@@ -49,13 +49,27 @@ export async function GET(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
+    const type = req.nextUrl.searchParams.get('type');
+
+    if (type === 'withdrawals') {
+      // Fetch all pending withdrawal requests with agent info
+      const { data, error } = await adminClient
+        .from('agent_withdrawals')
+        .select('id, amount, status, created_at, paid_at, agent_id, agents(id, name, username, upi_id, referral_code)')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      return NextResponse.json({ withdrawals: data || [] });
+    }
+
+    // Default: list all agents
     const { data, error } = await adminClient
       .from('agents')
       .select('*')
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-
     return NextResponse.json({ agents: data || [] });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -70,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { action, agentId, agentData } = body;
+    const { action, agentId, agentData, withdrawalId } = body;
 
     const { createClient } = await import('@supabase/supabase-js');
     const adminClient = createClient(
@@ -79,29 +93,25 @@ export async function POST(req: NextRequest) {
     );
 
     if (action === 'create') {
-      const { name, username, password, college_name, referral_code, profit_percentage } = agentData;
-      if (!name || !username || !password || !college_name || !referral_code || profit_percentage === undefined) {
-        return NextResponse.json({ error: 'Missing agent parameters' }, { status: 400 });
+      const { name, username, password, college_name, referral_code, upi_id, profit_percentage } = agentData;
+      if (!name || !username || !password || !college_name || !referral_code) {
+        return NextResponse.json({ error: 'Missing required agent parameters' }, { status: 400 });
       }
 
-      // Check if username already exists
       const { data: existingUser } = await adminClient
         .from('agents')
         .select('id')
         .eq('username', username)
         .maybeSingle();
-
       if (existingUser) {
         return NextResponse.json({ error: 'Agent username already exists' }, { status: 400 });
       }
 
-      // Check if referral code already exists
       const { data: existingCode } = await adminClient
         .from('agents')
         .select('id')
         .eq('referral_code', referral_code)
         .maybeSingle();
-
       if (existingCode) {
         return NextResponse.json({ error: 'Referral code already exists' }, { status: 400 });
       }
@@ -114,27 +124,74 @@ export async function POST(req: NextRequest) {
           password,
           college_name,
           referral_code,
-          profit_percentage: Number(profit_percentage)
+          upi_id: upi_id || null,
+          profit_percentage: Number(profit_percentage) || 20,
+          total_withdrawn: 0
         })
         .select()
         .single();
 
       if (error) throw error;
-
       return NextResponse.json({ success: true, agent: data });
+
     } else if (action === 'delete') {
       if (!agentId) {
         return NextResponse.json({ error: 'Missing agentId' }, { status: 400 });
       }
-
       const { error } = await adminClient
         .from('agents')
         .delete()
         .eq('id', agentId);
-
       if (error) throw error;
+      return NextResponse.json({ success: true });
+
+    } else if (action === 'pay_withdrawal') {
+      // Admin marks a withdrawal as paid → update total_withdrawn on agent
+      if (!withdrawalId) {
+        return NextResponse.json({ error: 'Missing withdrawalId' }, { status: 400 });
+      }
+
+      // Get withdrawal details
+      const { data: withdrawal, error: wErr } = await adminClient
+        .from('agent_withdrawals')
+        .select('id, agent_id, amount, status')
+        .eq('id', withdrawalId)
+        .maybeSingle();
+
+      if (wErr || !withdrawal) {
+        return NextResponse.json({ error: 'Withdrawal not found' }, { status: 404 });
+      }
+      if (withdrawal.status !== 'pending') {
+        return NextResponse.json({ error: 'Withdrawal already processed' }, { status: 400 });
+      }
+
+      // Get agent's current total_withdrawn
+      const { data: agent, error: agErr } = await adminClient
+        .from('agents')
+        .select('total_withdrawn')
+        .eq('id', withdrawal.agent_id)
+        .single();
+      if (agErr || !agent) {
+        return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
+      }
+
+      // Mark withdrawal as paid
+      const { error: updateWErr } = await adminClient
+        .from('agent_withdrawals')
+        .update({ status: 'paid', paid_at: new Date().toISOString() })
+        .eq('id', withdrawalId);
+      if (updateWErr) throw updateWErr;
+
+      // Increase agent's total_withdrawn
+      const newTotalWithdrawn = Number(agent.total_withdrawn || 0) + Number(withdrawal.amount);
+      const { error: updateAgentErr } = await adminClient
+        .from('agents')
+        .update({ total_withdrawn: newTotalWithdrawn })
+        .eq('id', withdrawal.agent_id);
+      if (updateAgentErr) throw updateAgentErr;
 
       return NextResponse.json({ success: true });
+
     } else {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }

@@ -14,7 +14,9 @@ interface Agent {
   username: string;
   college_name: string;
   referral_code: string;
+  upi_id: string;
   profit_percentage: number;
+  total_withdrawn: number;
   created_at: string;
 }
 
@@ -56,12 +58,16 @@ export default function AdminDashboard() {
   // Agents tab state
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentsLoading, setAgentsLoading] = useState(false);
-  const [newAgent, setNewAgent] = useState({ name: '', username: '', password: '', college_name: '', referral_code: '', profit_percentage: 40 });
+  const [newAgent, setNewAgent] = useState({ name: '', username: '', password: '', college_name: '', referral_code: '', upi_id: '', profit_percentage: 20 });
   const [creatingAgent, setCreatingAgent] = useState(false);
   const [deletingAgent, setDeletingAgent] = useState<string | null>(null);
   const [viewingAgentUsers, setViewingAgentUsers] = useState<any[] | null>(null);
   const [viewingAgentLoading, setViewingAgentLoading] = useState(false);
   const [viewingAgentName, setViewingAgentName] = useState<string | null>(null);
+  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [withdrawalsLoading, setWithdrawalsLoading] = useState(false);
+  const [payingWithdrawal, setPayingWithdrawal] = useState<string | null>(null);
+  const [viewingUpiFor, setViewingUpiFor] = useState<any | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !sessionStorage.getItem('cupid_admin')) {
@@ -118,6 +124,7 @@ export default function AdminDashboard() {
       fetchReports();
     } else if (filter === 'agents') {
       fetchAgents();
+      fetchWithdrawals();
     } else {
       fetchProfiles();
     }
@@ -166,7 +173,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         toast.success(`Agent "${newAgent.username}" created!`);
-        setNewAgent({ name: '', username: '', password: '', college_name: '', referral_code: '', profit_percentage: 40 });
+        setNewAgent({ name: '', username: '', password: '', college_name: '', referral_code: '', upi_id: '', profit_percentage: 20 });
         fetchAgents();
       } else {
         toast.error(data.error || 'Failed to create agent');
@@ -212,6 +219,45 @@ export default function AdminDashboard() {
       toast.error('Failed to load users');
     } finally {
       setViewingAgentLoading(false);
+    }
+  };
+
+  const fetchWithdrawals = async () => {
+    setWithdrawalsLoading(true);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch('/api/admin-agents?type=withdrawals', { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      if (res.ok) setWithdrawals(data.withdrawals || []);
+      else toast.error(data.error || 'Failed to fetch withdrawals');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setWithdrawalsLoading(false);
+    }
+  };
+
+  const payWithdrawal = async (withdrawalId: string) => {
+    setPayingWithdrawal(withdrawalId);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch('/api/admin-agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ action: 'pay_withdrawal', withdrawalId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Withdrawal marked as paid! Agent balance updated.');
+        setViewingUpiFor(null);
+        fetchWithdrawals();
+      } else {
+        toast.error(data.error || 'Failed to mark as paid');
+      }
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setPayingWithdrawal(null);
     }
   };
 
@@ -1343,17 +1389,17 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Commission % (of payment)</label>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>UPI ID (for payouts)</label>
                   <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={newAgent.profit_percentage}
-                    onChange={e => setNewAgent(p => ({ ...p, profit_percentage: Number(e.target.value) }))}
+                    value={newAgent.upi_id}
+                    onChange={e => setNewAgent(p => ({ ...p, upi_id: e.target.value }))}
+                    placeholder="e.g. rahul@upi"
                     style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
                   />
-                  <p style={{ fontSize: 11, color: '#9CA3AF', marginTop: 4 }}>e.g. 40 means agent gets ₹39.6 from a ₹99 payment</p>
                 </div>
+              </div>
+              <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#166534', fontWeight: 600 }}>
+                💡 Commission starts at <strong>20%</strong> and auto-increases: 30% (20+ approved females), 40% (40+ females & 100+ total), 50% (60+ females & 150+ total)
               </div>
 
               <button
@@ -1386,7 +1432,7 @@ export default function AdminDashboard() {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
-                      {['Name', 'Username', 'College', 'Referral Code', 'Commission %', 'Created On', 'Actions'].map(h => (
+                      {['Name', 'Username', 'College', 'Referral Code', 'UPI ID', 'Commission Tier', 'Actions'].map(h => (
                         <th key={h} style={{ padding: '12px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
                       ))}
                     </tr>
@@ -1400,8 +1446,10 @@ export default function AdminDashboard() {
                         <td style={{ padding: '14px 20px' }}>
                           <span style={{ background: '#FFF3E0', color: '#E65100', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800, letterSpacing: '0.06em' }}>{ag.referral_code}</span>
                         </td>
-                        <td style={{ padding: '14px 20px', fontWeight: 700, color: '#059669', fontSize: 14 }}>{ag.profit_percentage}%</td>
-                        <td style={{ padding: '14px 20px', fontSize: 12, color: '#6B7280' }}>{new Date(ag.created_at).toLocaleDateString('en-IN')}</td>
+                        <td style={{ padding: '14px 20px', fontSize: 12, color: ag.upi_id ? '#111827' : '#9CA3AF', fontStyle: ag.upi_id ? 'normal' : 'italic' }}>{ag.upi_id || 'Not set'}</td>
+                        <td style={{ padding: '14px 20px' }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: '#F0FDF4', color: '#166534' }}>20–50% (Auto)</span>
+                        </td>
                         <td style={{ padding: '14px 20px' }}>
                           <div style={{ display: 'flex', gap: 8 }}>
                             <button
@@ -1425,8 +1473,90 @@ export default function AdminDashboard() {
                 </table>
               )}
             </div>
+
+            {/* Withdrawal Requests */}
+            <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: '#111827', margin: 0 }}>💸 Pending Withdrawal Requests</h2>
+                  <p style={{ fontSize: 12, color: '#9CA3AF', margin: '4px 0 0' }}>Review agent payout requests and mark as paid after UPI transfer</p>
+                </div>
+                <button onClick={fetchWithdrawals} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#374151' }}>🔄 Refresh</button>
+              </div>
+              {withdrawalsLoading ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF' }}>Loading...</div>
+              ) : withdrawals.length === 0 ? (
+                <div style={{ padding: 48, textAlign: 'center' }}>
+                  <div style={{ fontSize: 36, marginBottom: 10 }}>✅</div>
+                  <p style={{ color: '#9CA3AF', fontSize: 14 }}>No pending withdrawals. All agents are paid up!</p>
+                </div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
+                      {['Agent', 'Amount', 'Requested On', 'UPI ID', 'Action'].map(h => (
+                        <th key={h} style={{ padding: '12px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {withdrawals.map((w: any) => {
+                      const agentInfo = Array.isArray(w.agents) ? w.agents[0] : w.agents;
+                      return (
+                        <tr key={w.id} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                          <td style={{ padding: '16px 20px' }}>
+                            <div style={{ fontWeight: 700, fontSize: 14, color: '#111827' }}>{agentInfo?.name || 'Unknown'}</div>
+                            <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>@{agentInfo?.username} · {agentInfo?.referral_code}</div>
+                          </td>
+                          <td style={{ padding: '16px 20px' }}>
+                            <span style={{ fontSize: 18, fontWeight: 900, color: '#059669' }}>₹{w.amount}</span>
+                          </td>
+                          <td style={{ padding: '16px 20px', fontSize: 12, color: '#6B7280' }}>
+                            {new Date(w.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                          </td>
+                          <td style={{ padding: '16px 20px' }}>
+                            <span style={{ background: '#EEF2FF', color: '#4F46E5', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800 }}>
+                              {agentInfo?.upi_id || '⚠️ Not set'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '16px 20px' }}>
+                            {viewingUpiFor?.id === w.id ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 14px' }}>
+                                  <div style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>Pay via UPI →</div>
+                                  <div style={{ fontSize: 16, fontWeight: 900, color: '#111827' }}>{agentInfo?.upi_id || 'NO UPI ON FILE'}</div>
+                                  <div style={{ fontSize: 13, fontWeight: 800, color: '#059669', marginTop: 4 }}>Amount: ₹{w.amount}</div>
+                                </div>
+                                <div style={{ display: 'flex', gap: 8 }}>
+                                  <button
+                                    onClick={() => payWithdrawal(w.id)}
+                                    disabled={payingWithdrawal === w.id}
+                                    style={{ flex: 1, background: 'linear-gradient(135deg, #059669, #10B981)', border: 'none', borderRadius: 8, padding: '10px', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 800 }}
+                                  >
+                                    {payingWithdrawal === w.id ? 'Processing...' : '✅ Done — Mark Paid'}
+                                  </button>
+                                  <button onClick={() => setViewingUpiFor(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '10px 14px', cursor: 'pointer', fontSize: 12, color: '#374151', fontWeight: 700 }}>Cancel</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setViewingUpiFor(w)}
+                                style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 8, padding: '8px 18px', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 800, boxShadow: '0 2px 8px rgba(255,106,57,0.3)' }}
+                              >
+                                💳 Pay
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         )}
+
 
         {/* Settings view */}
         {filter === 'settings' && (

@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
+// Dynamic commission tiers based on agent's performance
+function computeEffectiveCommission(approvedFemaleCount: number, totalReferredCount: number): number {
+  if (approvedFemaleCount >= 60 && totalReferredCount >= 150) return 50;
+  if (approvedFemaleCount >= 40 && totalReferredCount >= 100) return 40;
+  if (approvedFemaleCount >= 20) return 30;
+  return 20;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization') || '';
@@ -27,10 +35,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized/Session Expired' }, { status: 401 });
     }
 
-    // Fetch agent details separately to avoid type issues with joins
+    // Fetch agent details
     const { data: agent, error: agentErr } = await supabaseAdmin
       .from('agents')
-      .select('id, name, username, referral_code, profit_percentage')
+      .select('id, name, username, referral_code, total_withdrawn, upi_id')
       .eq('id', session.agent_id)
       .maybeSingle();
 
@@ -38,7 +46,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Agent not found' }, { status: 401 });
     }
 
-    // Fetch users referred by this agent
+    // Fetch all referred users
     const { data: users, error: usersErr } = await supabaseAdmin
       .from('profiles')
       .select('id, full_name, status, created_at, payment_screenshot, prompts, gender')
@@ -47,9 +55,24 @@ export async function GET(req: NextRequest) {
 
     if (usersErr) throw usersErr;
 
-    // Parse, calculate earnings, and generate signed URLs for payment screenshots
+    const allUsers = users || [];
+
+    // Compute performance stats for dynamic commission
+    const totalReferredCount = allUsers.length;
+    const isFemale = (g: string) => {
+      const lower = (g || '').toLowerCase();
+      return lower === 'female' || lower === 'woman' || lower === 'girl' || lower === 'f';
+    };
+    const approvedFemaleCount = allUsers.filter(u => u.status === 'approved' && isFemale(u.gender)).length;
+
+    // Compute effective commission rate based on current performance
+    const effectiveCommission = computeEffectiveCommission(approvedFemaleCount, totalReferredCount);
+
+    // Build referred users list with earnings
     const referredUsers = [];
-    for (const u of (users || [])) {
+    let lifetimeEarnings = 0;
+
+    for (const u of allUsers) {
       const collegePrompt = (u.prompts || []).find((p: any) => p.question === '_metadata_college');
       const collegeName = collegePrompt ? collegePrompt.answer : 'Unknown College';
 
@@ -58,9 +81,9 @@ export async function GET(req: NextRequest) {
         ? Number(amountPaidPrompt.answer) || 0
         : (u.gender === 'male' || u.gender === 'man' ? 99 : 0);
 
-      const earnings = u.status === 'approved'
-        ? (amountPaid * Number(agent.profit_percentage)) / 100
-        : 0;
+      // Use effective (current) commission rate
+      const earnings = u.status === 'approved' ? (amountPaid * effectiveCommission) / 100 : 0;
+      lifetimeEarnings += earnings;
 
       let paymentUrl = u.payment_screenshot;
       if (paymentUrl && !paymentUrl.startsWith('http')) {
@@ -69,8 +92,8 @@ export async function GET(req: NextRequest) {
             .from('payment-screenshots')
             .createSignedUrl(paymentUrl, 60 * 15);
           paymentUrl = signedData?.signedUrl || paymentUrl;
-        } catch (storageErr) {
-          console.error('Error signing URL for user', u.id, storageErr);
+        } catch {
+          // keep original url
         }
       }
 
@@ -86,24 +109,58 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const totalReferrals = referredUsers.length;
-    const approvedReferrals = referredUsers.filter(u => u.status === 'approved').length;
-    const pendingReferrals = referredUsers.filter(u => u.status === 'pending').length;
-    const totalEarnings = referredUsers.reduce((sum, u) => sum + u.earnings, 0);
+    lifetimeEarnings = Number(lifetimeEarnings.toFixed(2));
+    const totalWithdrawn = Number(agent.total_withdrawn || 0);
+    const withdrawableBalance = Number(Math.max(0, lifetimeEarnings - totalWithdrawn).toFixed(2));
+
+    // Check if agent has a pending withdrawal request
+    const { data: pendingWithdrawal } = await supabaseAdmin
+      .from('agent_withdrawals')
+      .select('id, amount, status, created_at')
+      .eq('agent_id', agent.id)
+      .eq('status', 'pending')
+      .maybeSingle();
+
+    // Determine next commission tier info
+    let nextTierInfo = null;
+    if (approvedFemaleCount < 20) {
+      nextTierInfo = { nextRate: 30, needFemales: 20 - approvedFemaleCount, needTotal: null };
+    } else if (approvedFemaleCount < 40 || totalReferredCount < 100) {
+      nextTierInfo = {
+        nextRate: 40,
+        needFemales: Math.max(0, 40 - approvedFemaleCount),
+        needTotal: Math.max(0, 100 - totalReferredCount)
+      };
+    } else if (approvedFemaleCount < 60 || totalReferredCount < 150) {
+      nextTierInfo = {
+        nextRate: 50,
+        needFemales: Math.max(0, 60 - approvedFemaleCount),
+        needTotal: Math.max(0, 150 - totalReferredCount)
+      };
+    }
+
+    const totalApproved = allUsers.filter(u => u.status === 'approved').length;
+    const totalPending = allUsers.filter(u => u.status === 'pending').length;
 
     return NextResponse.json({
       agent: {
         username: agent.username,
         name: agent.name || agent.username,
         referral_code: agent.referral_code,
-        profit_percentage: agent.profit_percentage
+        upi_id: agent.upi_id || ''
       },
       stats: {
-        totalReferrals,
-        approvedReferrals,
-        pendingReferrals,
-        totalEarnings: Number(totalEarnings.toFixed(2))
+        totalReferrals: totalReferredCount,
+        approvedReferrals: totalApproved,
+        pendingReferrals: totalPending,
+        approvedFemaleCount,
+        effectiveCommission,
+        lifetimeEarnings,
+        totalWithdrawn,
+        withdrawableBalance,
+        nextTierInfo
       },
+      pendingWithdrawal: pendingWithdrawal || null,
       referredUsers
     });
   } catch (err: any) {
