@@ -51,7 +51,6 @@ export default function AgentDashboardPage() {
   const [selectedScreenshot, setSelectedScreenshot] = useState<string | null>(null);
   const [pendingWithdrawal, setPendingWithdrawal] = useState<PendingWithdrawal | null>(null);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState('');
   const [submittingWithdraw, setSubmittingWithdraw] = useState(false);
 
   useEffect(() => { fetchDashboardData(); }, []);
@@ -77,25 +76,18 @@ export default function AgentDashboardPage() {
   };
 
   const handleWithdrawSubmit = async () => {
-    const amount = Number(withdrawAmount);
-    if (!amount || amount <= 0) { toast.error('Enter a valid amount'); return; }
-    if (stats && amount > stats.withdrawableBalance) {
-      toast.error(`Cannot withdraw more than ₹${stats.withdrawableBalance}`);
-      return;
-    }
     setSubmittingWithdraw(true);
     try {
       const token = localStorage.getItem('cupid_agent_token');
       const res = await fetch('/api/agent/withdraw', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ amount })
+        body: JSON.stringify({})
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast.success('Withdrawal request submitted! Admin will process it shortly.');
+      toast.success(`Withdrawal request of ₹${data.amount} submitted! Admin will process it shortly.`);
       setShowWithdrawModal(false);
-      setWithdrawAmount('');
       fetchDashboardData();
     } catch (err: any) {
       toast.error(err.message || 'Failed to submit withdrawal');
@@ -295,41 +287,29 @@ export default function AgentDashboardPage() {
       {/* Withdraw Modal */}
       {showWithdrawModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1a1a20] border border-white/10 rounded-3xl p-8 w-full max-w-md shadow-2xl">
+          <div className="bg-[#1a1a20] border border-white/10 rounded-3xl p-8 w-full max-w-sm shadow-2xl">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h3 className="text-lg font-black">Request Withdrawal</h3>
-                <p className="text-xs text-white/40 mt-1">Admin will transfer to your UPI</p>
+                <p className="text-xs text-white/40 mt-1">Admin will transfer the full balance to your UPI</p>
               </div>
               <button onClick={() => setShowWithdrawModal(false)} className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all">
                 <X size={16} />
               </button>
             </div>
 
-            <div className="bg-white/5 border border-white/5 rounded-2xl p-4 mb-4">
-              <div className="text-xs text-white/40 font-bold mb-1">AVAILABLE BALANCE</div>
-              <div className="text-2xl font-black text-emerald-400">₹{stats?.withdrawableBalance || 0}</div>
+            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-5 mb-6 text-center">
+              <div className="text-xs font-bold text-emerald-400/60 uppercase tracking-widest mb-1">Amount to be Withdrawn</div>
+              <div className="text-4xl font-black text-emerald-400">₹{stats?.withdrawableBalance || 0}</div>
+              <div className="text-xs text-white/30 mt-2">Full withdrawable balance will be requested</div>
             </div>
 
             {agent?.upi_id && (
-              <div className="bg-white/5 border border-white/5 rounded-xl px-4 py-3 mb-4 text-xs">
-                <span className="text-white/40 font-bold">UPI on file: </span>
+              <div className="bg-white/5 border border-white/5 rounded-xl px-4 py-3 mb-5 text-xs text-center">
+                <span className="text-white/40 font-bold">Payment will go to: </span>
                 <span className="text-white font-black">{agent.upi_id}</span>
               </div>
             )}
-
-            <div className="mb-5">
-              <label className="block text-xs font-black text-white/40 uppercase tracking-widest mb-2">Amount to Withdraw (₹)</label>
-              <input
-                type="number"
-                value={withdrawAmount}
-                onChange={e => setWithdrawAmount(e.target.value)}
-                max={stats?.withdrawableBalance || 0}
-                min={1}
-                placeholder="Enter amount"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm font-bold outline-none focus:border-emerald-500/50 transition-all"
-              />
-            </div>
 
             <div className="flex gap-3">
               <button onClick={() => setShowWithdrawModal(false)} className="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 font-bold text-sm transition-all">
@@ -340,7 +320,7 @@ export default function AgentDashboardPage() {
                 disabled={submittingWithdraw}
                 className="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm transition-all disabled:opacity-50"
               >
-                {submittingWithdraw ? 'Submitting...' : 'Submit Request'}
+                {submittingWithdraw ? 'Submitting...' : 'Confirm Request'}
               </button>
             </div>
           </div>
