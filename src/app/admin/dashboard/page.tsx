@@ -70,16 +70,26 @@ export default function AdminDashboard() {
   const [viewingUpiFor, setViewingUpiFor] = useState<any | null>(null);
 
   useEffect(() => {
+    // Layer 1: Quick client-side sessionStorage check
     if (typeof window !== 'undefined' && !sessionStorage.getItem('cupid_admin')) {
       router.push('/admin');
+      return;
     }
+    // Layer 2: Verify real Supabase session + email match
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+      if (!session || session.user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
+        sessionStorage.removeItem('cupid_admin');
+        router.push('/admin');
+        return;
+      }
+    });
     if (typeof window !== 'undefined') {
       setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || 'service_p8y3agz');
       setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || 'template_4s1jrqo');
       setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '8kNhwHhYF9j9EGpzy');
       setEmailJsPrivateKey(localStorage.getItem('cupid_ejs_private') || '');
     }
-    
     // Load config on mount
     fetchAppConfig().then(config => {
       setMalePrice(config.malePrice);

@@ -13,10 +13,10 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // Query agent by username and password
+    // Query agent by username and password - only select non-sensitive fields
     const { data: agent, error } = await supabaseAdmin
       .from('agents')
-      .select('*')
+      .select('id, name, username, referral_code, profit_percentage, upi_id, total_withdrawn, college_name, created_at')
       .eq('username', username)
       .eq('password', password)
       .maybeSingle();

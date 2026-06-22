@@ -63,10 +63,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ withdrawals: data || [] });
     }
 
-    // Default: list all agents
+    // Default: list all agents — NEVER include password field
     const { data, error } = await adminClient
       .from('agents')
-      .select('*')
+      .select('id, name, username, college_name, referral_code, upi_id, profit_percentage, total_withdrawn, created_at')
       .order('created_at', { ascending: false });
 
     if (error) throw error;
