@@ -353,7 +353,7 @@ export default function BrowsePage() {
       <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 0px 16px' }}>
 
         {/* Top bar */}
-        <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
+        <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20, padding:'0 16px', boxSizing:'border-box' }}>
           <div>
             <h2 style={{ fontFamily:'Georgia,serif', fontSize:24, fontWeight:700, color:'#111827', margin:0 }}>Discover</h2>
             <p style={{ fontSize:12, color:'#9CA3AF', margin:'3px 0 0' }}>{p ? 'Discover new connections' : 'No profiles'}</p>

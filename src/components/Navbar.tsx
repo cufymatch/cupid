@@ -133,8 +133,19 @@ export default function Navbar({ active }: NavProps) {
     
     /* Premium Standalone PWA View (Mobile App) */
     .app-bottom-nav { display: none; }
+    .app-top-brand { display: none; }
     @media (display-mode: standalone) and (max-width: 768px) {
       .top-navbar-container { display: none !important; }
+      .app-top-brand {
+        display: flex;
+        position: fixed; top: 0; left: 0; right: 0; z-index: 999997;
+        background: rgba(255,255,255,0.92); backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+        padding: 14px 20px 10px;
+        align-items: center; gap: 10px;
+        box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+      }
       .app-bottom-nav {
         display: flex;
         position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
@@ -145,8 +156,8 @@ export default function Navbar({ active }: NavProps) {
         justify-content: space-between; align-items: center;
         box-shadow: 0 -4px 24px rgba(0,0,0,0.04);
       }
-      /* Adjust global body padding to prevent content from hiding behind bottom nav */
-      body { padding-top: 20px !important; padding-bottom: 90px !important; }
+      /* Adjust global body padding to prevent content from hiding behind top brand bar and bottom nav */
+      body { padding-top: 56px !important; padding-bottom: 90px !important; }
     }
   `;
 
@@ -284,6 +295,14 @@ export default function Navbar({ active }: NavProps) {
           </button>
         </div>
       )}
+
+      {/* ─── Premium App Top Brand Header (Only visible in PWA mode) ─── */}
+      <div className="app-top-brand">
+        <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
+          <Heart size={15} color="white" fill="white" />
+        </div>
+        <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#1C1917' }}>Cupid</span>
+      </div>
 
       {/* ─── Premium App Bottom Tab Bar (Only visible in PWA mode) ─── */}
       <div className="app-bottom-nav">
