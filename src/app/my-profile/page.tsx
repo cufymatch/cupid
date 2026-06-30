@@ -15,6 +15,8 @@ export default function MyProfilePage() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'info' | 'lifestyle' | 'prompts' | 'settings'>('info');
   const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deletionReason, setDeletionReason] = useState('');
+  const [otherReason, setOtherReason] = useState('');
   const [showDeleteZone, setShowDeleteZone] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cropQueue, setCropQueue] = useState<File[]>([]);
@@ -87,6 +89,8 @@ export default function MyProfilePage() {
   };
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== 'CONFIRM') { toast.error('Type CONFIRM exactly'); return; }
+    if (!deletionReason) { toast.error('Please select a reason'); return; }
+    const finalReason = deletionReason === 'Other' ? otherReason : deletionReason;
     setDeleting(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -101,6 +105,7 @@ export default function MyProfilePage() {
           userId: user?.id,
           email: user?.email || profile.email,
           phone: user?.phone || profile.phone,
+          reason: finalReason
         }),
       });
       
@@ -617,6 +622,30 @@ export default function MyProfilePage() {
                 <p style={{ fontSize:13, color:'#6B7280', marginBottom:6, lineHeight:1.6 }}>
                   Deleting your account is <strong>permanent</strong>. All your matches and chat history will be lost.
                 </p>
+
+                <p style={{ fontSize:12, color:'#DC2626', fontWeight:700, margin: '12px 0 6px 0' }}>Why are you deleting your account?</p>
+                <select
+                  value={deletionReason}
+                  onChange={e=>setDeletionReason(e.target.value)}
+                  style={{ width:'100%', border:'1px solid #FCA5A5', borderRadius:10, padding:'9px 12px', fontSize:13, outline:'none', marginBottom:12, boxSizing:'border-box', background:'white', color: '#374151' }}
+                >
+                  <option value="">-- Select a reason --</option>
+                  <option value="I found a match on Cupid">I found a match on Cupid 💖</option>
+                  <option value="I am not getting enough matches">I am not getting enough matches 💔</option>
+                  <option value="The app is not working properly">The app is not working properly ⚙️</option>
+                  <option value="Privacy concerns">Privacy concerns 🔒</option>
+                  <option value="Other">Other reason</option>
+                </select>
+
+                {deletionReason === 'Other' && (
+                  <input
+                    value={otherReason}
+                    onChange={e=>setOtherReason(e.target.value)}
+                    placeholder="Please write your reason..."
+                    style={{ width:'100%', border:'1px solid #FCA5A5', borderRadius:10, padding:'9px 12px', fontSize:13, outline:'none', marginBottom:12, boxSizing:'border-box', background:'white' }}
+                  />
+                )}
+
                 <p style={{ fontSize:12, color:'#9CA3AF', marginBottom:14 }}>Type <strong>CONFIRM</strong> below to proceed:</p>
                 <input
                   value={deleteConfirm}
@@ -626,8 +655,24 @@ export default function MyProfilePage() {
                 />
                 <button
                   onClick={handleDeleteAccount}
-                  disabled={deleteConfirm!=='CONFIRM'||deleting}
-                  style={{ width:'100%', background: deleteConfirm==='CONFIRM'?'#DC2626':'#E5E7EB', border:'none', borderRadius:10, padding:'11px', color: deleteConfirm==='CONFIRM'?'white':'#9CA3AF', fontWeight:700, fontSize:13, cursor: deleteConfirm==='CONFIRM'?'pointer':'default', display:'flex', alignItems:'center', justifyContent:'center', gap:7, transition:'all 0.2s' }}>
+                  disabled={deleteConfirm!=='CONFIRM'||!deletionReason||(deletionReason==='Other'&&!otherReason)||deleting}
+                  style={{
+                    width:'100%',
+                    background: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? '#DC2626' : '#E5E7EB',
+                    border:'none',
+                    borderRadius:10,
+                    padding:'11px',
+                    color: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? 'white' : '#9CA3AF',
+                    fontWeight:700,
+                    fontSize:13,
+                    cursor: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? 'pointer' : 'default',
+                    display:'flex',
+                    alignItems:'center',
+                    justifyContent:'center',
+                    gap:7,
+                    transition:'all 0.2s'
+                  }}
+                >
                   <Trash2 size={15} /> {deleting ? 'Deleting…' : 'Delete My Account Permanently'}
                 </button>
               </div>

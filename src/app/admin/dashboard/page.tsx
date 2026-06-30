@@ -868,21 +868,17 @@ export default function AdminDashboard() {
     setLoadingMatches(true);
     setMatches([]);
     try {
-      const { data, error } = await supabase
-        .from('matches')
-        .select('*')
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        const partnerIds = data.map((m: any) => m.user1_id === userId ? m.user2_id : m.user1_id);
-        const { data: partners } = await supabase
-          .from('profiles')
-          .select('id, full_name, age, city, gender, email, phone')
-          .in('id', partnerIds);
-        setMatches(partners || []);
-      }
-    } catch {
+      const token = await getAdminToken();
+      const res = await fetch(`/api/admin-profiles?type=matches&userId=${userId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch matches');
+      setMatches(data.matches || []);
+    } catch (err: any) {
+      console.error(err);
       toast.error('Could not load match statistics');
     } finally {
       setLoadingMatches(false);
@@ -2017,7 +2013,7 @@ export default function AdminDashboard() {
                           <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
                             <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Archived Reason</span>
                             <span style={{ fontSize: 13, color: '#111827', fontWeight: 700 }}>
-                              {isArchived ? 'Deleted own account' : 'Male Plan Expired'}
+                              {isArchived ? (p.prompts?.find((x: any) => x.question === '_metadata_deletion_reason')?.answer || 'Deleted own account') : 'Male Plan Expired'}
                             </span>
                           </div>
                         </div>

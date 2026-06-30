@@ -73,6 +73,28 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ reports: enrichedReports });
       }
       return NextResponse.json({ reports: [] });
+    } else if (type === 'matches') {
+      const userId = req.nextUrl.searchParams.get('userId');
+      if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+
+      const { data: matchesData, error: matchesError } = await adminClient
+        .from('matches')
+        .select('*')
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+
+      if (matchesError) throw matchesError;
+
+      if (matchesData && matchesData.length > 0) {
+        const partnerIds = matchesData.map((m: any) => m.user1_id === userId ? m.user2_id : m.user1_id);
+        const { data: partners, error: partnersError } = await adminClient
+          .from('profiles')
+          .select('id, full_name, age, city, gender, email, phone')
+          .in('id', partnerIds);
+
+        if (partnersError) throw partnersError;
+        return NextResponse.json({ matches: partners || [] });
+      }
+      return NextResponse.json({ matches: [] });
     } else {
       const { data, error } = await adminClient
         .from('profiles')

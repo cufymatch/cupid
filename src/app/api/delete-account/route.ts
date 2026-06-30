@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await req.json();
+    const { userId, reason } = await req.json();
     if (!userId) {
       return NextResponse.json({ error: 'No userId provided' }, { status: 400 });
     }
@@ -90,10 +90,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Fetch user's current prompts to append deletion reason metadata
+    const { data: currentProfile } = await dbClient
+      .from('profiles')
+      .select('prompts')
+      .eq('id', userId)
+      .maybeSingle();
+
+    const existingPrompts = currentProfile?.prompts || [];
+    const cleanPrompts = (existingPrompts as any[]).filter(
+      (p: any) => p.question !== '_metadata_deletion_reason'
+    );
+    if (reason) {
+      cleanPrompts.push({ question: '_metadata_deletion_reason', answer: reason });
+    }
+
     // Update profile status and fetch result to confirm rows were affected
     const { data, error } = await dbClient
       .from('profiles')
-      .update({ status: 'archived' })
+      .update({ status: 'archived', prompts: cleanPrompts })
       .eq('id', userId)
       .select('status');
 
@@ -109,11 +124,7 @@ export async function POST(req: NextRequest) {
       }, { status: 403 });
     }
 
-    // Clean up matches and likes involving the soft-deleted user
-    await dbClient.from('matches')
-      .delete()
-      .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
-
+    // Clean up likes involving the soft-deleted user, but KEEP matches history so admin can see who they matched with
     await dbClient.from('likes')
       .delete()
       .or(`from_user_id.eq.${userId},to_user_id.eq.${userId}`);
