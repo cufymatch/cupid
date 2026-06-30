@@ -350,7 +350,7 @@ export default function BrowsePage() {
       )}
       <Navbar active="browse" />
 
-      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 16px 40px' }}>
+      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 16px 16px' }}>
 
         {/* Top bar */}
         <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
@@ -550,7 +550,7 @@ export default function BrowsePage() {
 
             {/* ── MOBILE layout (<900px) ── */}
             <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:420, position:'relative' }}>
-              <div style={{ borderRadius:28,overflow:'hidden',position:'relative',height:580,boxShadow:'0 20px 60px rgba(28,25,23,0.18)' }}>
+              <div style={{ borderRadius:28,overflow:'hidden',position:'relative',height:'calc(100dvh - 168px)',maxHeight:620,boxShadow:'0 20px 60px rgba(28,25,23,0.18)' }}>
                 
                 {/* Stamp Overlays - Mobile */}
                 {swipeDirection === 'right' && (

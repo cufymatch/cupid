@@ -107,63 +107,39 @@ export default function MatchesPage() {
   useEffect(() => {
     loadData();
 
-    // Set up real-time postgres listeners
     const dbSub = supabase
       .channel('matches-db-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-        loadData();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => loadData())
       .subscribe();
 
-    // Set up presence
     let presenceChannel: any;
     const setupPresence = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-
-      presenceChannel = supabase.channel('online-users', {
-        config: {
-          presence: {
-            key: user.id,
-          },
-        },
-      });
-
+      presenceChannel = supabase.channel('online-users', { config: { presence: { key: user.id } } });
       presenceChannel.on('presence', { event: 'sync' }, () => {
         const state = presenceChannel.presenceState();
         setOnlineUsers(Object.keys(state));
       });
-
       presenceChannel.subscribe(async (status: string) => {
-        if (status === 'SUBSCRIBED') {
-          await presenceChannel.track({ online_at: new Date().toISOString() });
-        }
+        if (status === 'SUBSCRIBED') await presenceChannel.track({ online_at: new Date().toISOString() });
       });
     };
     setupPresence();
 
     return () => {
       supabase.removeChannel(dbSub);
-      if (presenceChannel) {
-        supabase.removeChannel(presenceChannel);
-      }
+      if (presenceChannel) supabase.removeChannel(presenceChannel);
     };
   }, []);
 
   const handleLikeBack = async (profile: any) => {
     try {
-      // Create reciprocal like
       await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
-      // Create match entry
       const { error: matchError } = await supabase.from('matches').insert({ user1_id: myId, user2_id: profile.id });
       if (matchError) throw matchError;
-
       toast.success(`💕 Match created with ${profile.full_name}!`);
       await loadData();
     } catch (err: any) {
@@ -176,7 +152,7 @@ export default function MatchesPage() {
       await supabase.from('likes').delete().eq('from_user_id', profileId).eq('to_user_id', myId);
       toast.success('Passed');
       await loadData();
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to skip');
     }
   };
@@ -200,7 +176,8 @@ export default function MatchesPage() {
             <button 
               onClick={() => setActiveTab('matches')} 
               style={{
-                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s',
+                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                transition: 'background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease',
                 background: activeTab === 'matches' ? 'white' : 'transparent',
                 color: activeTab === 'matches' ? '#FF6A39' : '#6B7280',
                 boxShadow: activeTab === 'matches' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
@@ -211,7 +188,8 @@ export default function MatchesPage() {
             <button 
               onClick={() => setActiveTab('likes')} 
               style={{
-                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s',
+                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                transition: 'background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease',
                 background: activeTab === 'likes' ? 'white' : 'transparent',
                 color: activeTab === 'likes' ? '#FF6A39' : '#6B7280',
                 boxShadow: activeTab === 'likes' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
@@ -228,9 +206,9 @@ export default function MatchesPage() {
           </div>
         ) : (
           <div>
-            {/* MUTUAL MATCHES TAB */}
-            {activeTab === 'matches' && (
-              matches.length === 0 ? (
+            {/* MUTUAL MATCHES TAB — always mounted, visibility toggled instantly via CSS */}
+            <div style={{ display: activeTab === 'matches' ? 'block' : 'none' }}>
+              {matches.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
                   <div style={{ fontSize: 50, marginBottom: 16 }}>💔</div>
                   <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No active matches</h3>
@@ -240,7 +218,8 @@ export default function MatchesPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {matches.map((match) => (
-                    <div key={match.id} onClick={() => router.push(`/chat/${match.id}`)} style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'all 0.2s' }}
+                    <div key={match.id} onClick={() => router.push(`/chat/${match.id}`)}
+                      style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'box-shadow 0.2s' }}
                       onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
                       onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
                       <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -260,21 +239,7 @@ export default function MatchesPage() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         {match.unreadCount > 0 && (
-                          <div style={{
-                            background: 'linear-gradient(135deg, #FF6A39, #E91E63)',
-                            color: 'white',
-                            fontSize: 10,
-                            fontWeight: 'bold',
-                            minWidth: 20,
-                            height: 20,
-                            borderRadius: 10,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: '0 6px',
-                            boxShadow: '0 4px 10px rgba(255,106,57,0.3)',
-                            boxSizing: 'border-box'
-                          }}>
+                          <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
                             {match.unreadCount > 4 ? '4+' : match.unreadCount}
                           </div>
                         )}
@@ -285,12 +250,12 @@ export default function MatchesPage() {
                     </div>
                   ))}
                 </div>
-              )
-            )}
+              )}
+            </div>
 
-            {/* LIKES YOU TAB */}
-            {activeTab === 'likes' && (
-              likesYou.length === 0 ? (
+            {/* LIKES YOU TAB — always mounted, visibility toggled instantly via CSS */}
+            <div style={{ display: activeTab === 'likes' ? 'block' : 'none' }}>
+              {likesYou.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
                   <div style={{ fontSize: 50, marginBottom: 16 }}>✨</div>
                   <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No likes yet</h3>
@@ -302,7 +267,6 @@ export default function MatchesPage() {
                     const firstPrompt = profile.prompts?.find((p: any) => p.answer && !p.question.startsWith('_metadata_'));
                     return (
                       <div key={profile.id} style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(16px)', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 24, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
-                        {/* Photo container */}
                         <div style={{ position: 'relative', height: 260 }}>
                           <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.8) 100%)' }} />
@@ -318,8 +282,6 @@ export default function MatchesPage() {
                             </p>
                           </div>
                         </div>
-
-                        {/* Prompt & details */}
                         <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                           <div style={{ marginBottom: 16 }}>
                             {profile.occupation && (
@@ -327,7 +289,6 @@ export default function MatchesPage() {
                                 <Briefcase size={14} color="#FF6A39" /> {profile.occupation}
                               </p>
                             )}
-                            
                             {firstPrompt && (
                               <div style={{ background: '#FDF8F5', borderLeft: '3px solid #FF6A39', borderRadius: 12, padding: '10px 14px', margin: '8px 0' }}>
                                 <p style={{ fontSize: 10, fontWeight: 700, color: '#FF6A39', textTransform: 'uppercase', marginBottom: 2 }}>{firstPrompt.question}</p>
@@ -335,23 +296,17 @@ export default function MatchesPage() {
                               </div>
                             )}
                           </div>
-
-                          {/* Action Buttons */}
                           <div style={{ display: 'flex', gap: 10 }}>
-                            <button 
-                              onClick={() => handleSkipLike(profile.id)}
+                            <button onClick={() => handleSkipLike(profile.id)}
                               style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: '2px solid #E5E7EB', background: 'white', color: '#9CA3AF', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, transition: 'all 0.2s' }}
                               onMouseEnter={e => { e.currentTarget.style.borderColor = '#EF4444'; e.currentTarget.style.color = '#EF4444'; }}
-                              onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.color = '#9CA3AF'; }}
-                            >
+                              onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.color = '#9CA3AF'; }}>
                               <X size={15} /> Pass
                             </button>
-                            <button 
-                              onClick={() => handleLikeBack(profile)}
+                            <button onClick={() => handleLikeBack(profile)}
                               style={{ flex: 2, padding: '10px 0', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 14px rgba(255,106,57,0.3)', transition: 'all 0.2s' }}
                               onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.03)'; }}
-                              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}
-                            >
+                              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}>
                               <Heart size={15} fill="white" /> Match Back
                             </button>
                           </div>
@@ -360,8 +315,8 @@ export default function MatchesPage() {
                     );
                   })}
                 </div>
-              )
-            )}
+              )}
+            </div>
           </div>
         )}
       </div>
