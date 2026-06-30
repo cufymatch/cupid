@@ -599,7 +599,7 @@ export default function BrowsePage() {
                 )}
 
                 <img src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
-                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.04) 0%,transparent 30%,rgba(0,0,0,0.7) 65%,rgba(0,0,0,0.95) 100%)' }} />
+                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 25%,rgba(0,0,0,0.65) 55%,rgba(0,0,0,0.95) 100%)' }} />
                 {p.photos?.length>1&&(
                   <div style={{ position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',display:'flex',gap:5 }}>
                     {p.photos.map((_:any,i:number)=><button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:i===imgIdx?'#FF6A39':'rgba(255,255,255,0.4)',border:'none',cursor:'pointer',transition:'all 0.25s' }} />)}
@@ -607,16 +607,18 @@ export default function BrowsePage() {
                 )}
                 {imgIdx>0&&<button onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronLeft size={18}/></button>}
                 {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronRight size={18}/></button>}
-                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'20px 20px 16px' }}>
-                  <h3 style={{ fontSize:28,fontWeight:700,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                
+                {/* Content Overlay */}
+                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'24px 20px 24px' }}>
+                  <h3 style={{ fontSize:32,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
                     {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
                     {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
-                      <ShieldCheck size={20} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                      <ShieldCheck size={22} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                     )}
                   </h3>
-                  <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:10,flexWrap:'wrap' }}>
-                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:13,color:'rgba(255,255,255,0.7)' }}><MapPin size={13}/>{p.city}</span>}
-                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.3)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:13,color:'rgba(255,255,255,0.7)' }}><Briefcase size={13}/>{p.occupation}</span></>}
+                  <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap' }}>
+                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'rgba(255,255,255,0.85)',fontWeight:500 }}><MapPin size={14}/>{p.city}</span>}
+                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.4)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'rgba(255,255,255,0.85)',fontWeight:500 }}><Briefcase size={14}/>{p.occupation}</span></>}
                   </div>
 
                   {/* Mobile Lifestyle Details */}
@@ -629,31 +631,35 @@ export default function BrowsePage() {
                     ].filter(t => t.value && shouldShow(p, t.key));
                     
                     return tags.length > 0 ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
                         {tags.map(t => (
-                          <span key={t.key} style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: 'white', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                          <span key={t.key} style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 20, padding: '4px 10px', fontSize: 12, fontWeight: 600, color: 'white', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             {t.icon} {t.value}
                           </span>
                         ))}
                       </div>
                     ) : null;
                   })()}
+                  
                   {(() => {
                     const firstRegPrompt = p.prompts?.find((x: any) => x.answer && !x.question.startsWith('_metadata_'));
                     return firstRegPrompt ? (
-                      <div style={{ background:'rgba(255,255,255,0.12)',backdropFilter:'blur(12px)',borderRadius:12,padding:'10px 14px',marginBottom:10,border:'1px solid rgba(255,255,255,0.1)' }}>
-                        <p style={{ fontSize:11,color:'rgba(255,255,255,0.5)',marginBottom:3 }}>{firstRegPrompt.question}</p>
-                        <p style={{ fontSize:13,color:'white',fontStyle:'italic' }}>"{firstRegPrompt.answer}"</p>
+                      <div style={{ background:'rgba(0,0,0,0.3)',backdropFilter:'blur(16px)',WebkitBackdropFilter:'blur(16px)',borderRadius:14,padding:'12px 16px',marginBottom:16,border:'1px solid rgba(255,255,255,0.1)' }}>
+                        <p style={{ fontSize:11,fontWeight:700,color:'rgba(255,255,255,0.6)',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:4 }}>{firstRegPrompt.question}</p>
+                        <p style={{ fontSize:14,color:'white',fontStyle:'italic',fontWeight:500,margin:0 }}>"{firstRegPrompt.answer}"</p>
                       </div>
                     ) : null;
                   })()}
-                  {p.interests?.length>0 && shouldShow(p, 'interests') && <div style={{ display:'flex',gap:5,flexWrap:'wrap' }}>{p.interests.slice(0,4).map((t:string)=><span key={t} style={{ background:'rgba(255,255,255,0.15)',backdropFilter:'blur(8px)',borderRadius:20,padding:'3px 10px',fontSize:12,color:'white' }}>{t}</span>)}</div>}
+                  
+                  {p.interests?.length>0 && shouldShow(p, 'interests') && <div style={{ display:'flex',gap:6,flexWrap:'wrap',marginBottom:16 }}>{p.interests.slice(0,3).map((t:string)=><span key={t} style={{ background:'rgba(255,255,255,0.15)',backdropFilter:'blur(8px)',borderRadius:20,padding:'4px 12px',fontSize:12,fontWeight:500,color:'white' }}>{t}</span>)}</div>}
+                  
+                  {/* Embedded Action Buttons */}
+                  <div style={{ display:'flex',justifyContent:'center',gap:20,alignItems:'center',marginTop:6 }}>
+                    <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:56,height:56,borderRadius:'50%',background:'rgba(255,255,255,0.1)',backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',border:'1px solid rgba(255,255,255,0.2)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.15)' }}><X size={24} strokeWidth={2.5}/></button>
+                    <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:44,height:44,borderRadius:'50%',background:'rgba(255,255,255,0.1)',backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',border:'1px solid rgba(255,255,255,0.2)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.1)' }}><Star size={20} strokeWidth={2.5}/></button>
+                    <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 32px rgba(255,106,57,0.5)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
+                  </div>
                 </div>
-              </div>
-              <div style={{ display:'flex',justifyContent:'center',gap:18,marginTop:22,alignItems:'center' }}>
-                <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:60,height:60,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.08)' }}><X size={26}/></button>
-                <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:48,height:48,borderRadius:'50%',background:'rgba(255,255,255,0.8)',backdropFilter:'blur(8px)',border:'2px solid rgba(28,25,23,0.1)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.06)' }}><Star size={18}/></button>
-                <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:72,height:72,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 28px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
               </div>
             </div>
           </>
