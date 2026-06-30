@@ -552,7 +552,7 @@ export default function BrowsePage() {
             <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:480, position:'relative', display: 'flex', flexDirection: 'column', gap: 16 }}>
               
               {/* Photo 1 (Main) */}
-              <div style={{ position: 'relative', width: '100%', height: '65vh', maxHeight: 520, borderRadius: '0 0 32px 32px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+              <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: '60vh', maxHeight: 480, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
                 <img src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
                 <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
@@ -638,6 +638,39 @@ export default function BrowsePage() {
                   </div>
                 )}
 
+                {/* Prompt 3 */}
+                {(() => {
+                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+                  const pr = regPrompts?.[2];
+                  return pr ? (
+                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
+                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
+                    </div>
+                  ) : null;
+                })()}
+
+                {/* Photo 4 */}
+                {p.photos?.length > 3 && (
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
+                    <img src={getPhoto(p, 3)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  </div>
+                )}
+
+                {/* Photo 5 */}
+                {p.photos?.length > 4 && (
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
+                    <img src={getPhoto(p, 4)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  </div>
+                )}
+
+                {/* Photo 6 */}
+                {p.photos?.length > 5 && (
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
+                    <img src={getPhoto(p, 5)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  </div>
+                )}
+
                 {/* Interests */}
                 {p.interests?.length > 0 && shouldShow(p, 'interests') && (
                   <div style={{ padding: '0 8px', marginBottom: 20 }}>
@@ -648,8 +681,8 @@ export default function BrowsePage() {
                   </div>
                 )}
                 
-                {/* Spacer for bottom nav */}
-                <div style={{ height: 100 }} />
+                {/* Spacer for bottom nav & floating dock */}
+                <div style={{ height: 220 }} />
               </div>
               
               {/* Floating Action Dock (Hinge Style) */}
