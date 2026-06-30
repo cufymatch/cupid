@@ -342,15 +342,15 @@ export default function BrowsePage() {
   );
 
   return (
-    <div className="mesh-bg" style={{ minHeight:'100vh', fontFamily:'Inter,sans-serif', position:'relative' }}>
+    <div className="mesh-bg" style={{ minHeight:'100vh', fontFamily:'Inter,sans-serif', position:'relative', paddingBottom: 120 }}>
       <style>{BG}</style>
       {/* Full-screen flash overlay */}
       {flashBg && (
-        <div className={flashBg === 'green' ? 'flash-green' : 'flash-red'} style={{ position:'fixed', inset:0, zIndex:50, pointerEvents:'none', borderRadius:0 }} />
+        <div className={flashBg === 'green' ? 'flash-green' : 'flash-red'} style={{ position:'fixed', inset:0, zIndex:1000, pointerEvents:'none', borderRadius:0 }} />
       )}
       <Navbar active="browse" />
 
-      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 16px 16px' }}>
+      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 0px 16px' }}>
 
         {/* Top bar */}
         <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
@@ -548,118 +548,115 @@ export default function BrowsePage() {
               </div>
             </div>
 
-            {/* ── MOBILE layout (<900px) ── */}
-            <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:420, position:'relative' }}>
-              <div style={{ borderRadius:28,overflow:'hidden',position:'relative',height:'calc(100dvh - 168px)',maxHeight:620,boxShadow:'0 20px 60px rgba(28,25,23,0.18)' }}>
-                
-                {/* Stamp Overlays - Mobile */}
-                {swipeDirection === 'right' && (
-                  <div className="stamp-like" style={{
-                    position: 'absolute',
-                    top: '32px',
-                    left: '24px',
-                    border: '5px solid #10B981',
-                    color: '#10B981',
-                    fontSize: 30,
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    padding: '8px 18px',
-                    borderRadius: 10,
-                    zIndex: 100,
-                    letterSpacing: '0.15em',
-                    background: 'rgba(255,255,255,0.96)',
-                    boxShadow: '0 0 0 3px rgba(16,185,129,0.2), 0 8px 28px rgba(16,185,129,0.45)',
-                    fontFamily: 'system-ui, sans-serif',
-                    display: 'flex', alignItems: 'center', gap: 6
-                  }}>
-                    💚 LIKE
-                  </div>
-                )}
-                {swipeDirection === 'left' && (
-                  <div className="stamp-nope" style={{
-                    position: 'absolute',
-                    top: '32px',
-                    right: '24px',
-                    border: '5px solid #EF4444',
-                    color: '#EF4444',
-                    fontSize: 30,
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    padding: '8px 18px',
-                    borderRadius: 10,
-                    zIndex: 100,
-                    letterSpacing: '0.15em',
-                    background: 'rgba(255,255,255,0.96)',
-                    boxShadow: '0 0 0 3px rgba(239,68,68,0.2), 0 8px 28px rgba(239,68,68,0.45)',
-                    fontFamily: 'system-ui, sans-serif',
-                    display: 'flex', alignItems: 'center', gap: 6
-                  }}>
-                    💔 NOPE
-                  </div>
-                )}
-
-                <img src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
-                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 25%,rgba(0,0,0,0.65) 55%,rgba(0,0,0,0.95) 100%)' }} />
-                {p.photos?.length>1&&(
-                  <div style={{ position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',display:'flex',gap:5 }}>
-                    {p.photos.map((_:any,i:number)=><button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:i===imgIdx?'#FF6A39':'rgba(255,255,255,0.4)',border:'none',cursor:'pointer',transition:'all 0.25s' }} />)}
-                  </div>
-                )}
-                {imgIdx>0&&<button onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronLeft size={18}/></button>}
-                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'45%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.2)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronRight size={18}/></button>}
-                
-                {/* Content Overlay */}
-                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'24px 20px 24px' }}>
-                  <h3 style={{ fontSize:32,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
+            {/* ── MOBILE layout (<900px) Hinge Style Feed ── */}
+            <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:480, position:'relative', display: 'flex', flexDirection: 'column', gap: 16 }}>
+              
+              {/* Photo 1 (Main) */}
+              <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 120px)', maxHeight: 700, borderRadius: '0 0 32px 32px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+                <img src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
+                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
+                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
+                  <h3 style={{ fontSize:36,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
                     {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
                     {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
-                      <ShieldCheck size={22} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                      <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                     )}
                   </h3>
-                  <div style={{ display:'flex',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap' }}>
-                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'rgba(255,255,255,0.85)',fontWeight:500 }}><MapPin size={14}/>{p.city}</span>}
-                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.4)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'rgba(255,255,255,0.85)',fontWeight:500 }}><Briefcase size={14}/>{p.occupation}</span></>}
-                  </div>
-
-                  {/* Mobile Lifestyle Details */}
-                  {(() => {
-                    const tags = [
-                      { key: 'height', icon: '📏', value: p.height },
-                      { key: 'religion', icon: '🕉️', value: p.religion },
-                      { key: 'diet', icon: '🍲', value: p.diet },
-                      { key: 'zodiac', icon: '✨', value: p.zodiac },
-                    ].filter(t => t.value && shouldShow(p, t.key));
-                    
-                    return tags.length > 0 ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                        {tags.map(t => (
-                          <span key={t.key} style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 20, padding: '4px 10px', fontSize: 12, fontWeight: 600, color: 'white', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            {t.icon} {t.value}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null;
-                  })()}
-                  
-                  {(() => {
-                    const firstRegPrompt = p.prompts?.find((x: any) => x.answer && !x.question.startsWith('_metadata_'));
-                    return firstRegPrompt ? (
-                      <div style={{ background:'rgba(0,0,0,0.3)',backdropFilter:'blur(16px)',WebkitBackdropFilter:'blur(16px)',borderRadius:14,padding:'12px 16px',marginBottom:16,border:'1px solid rgba(255,255,255,0.1)' }}>
-                        <p style={{ fontSize:11,fontWeight:700,color:'rgba(255,255,255,0.6)',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:4 }}>{firstRegPrompt.question}</p>
-                        <p style={{ fontSize:14,color:'white',fontStyle:'italic',fontWeight:500,margin:0 }}>"{firstRegPrompt.answer}"</p>
-                      </div>
-                    ) : null;
-                  })()}
-                  
-                  {p.interests?.length>0 && shouldShow(p, 'interests') && <div style={{ display:'flex',gap:6,flexWrap:'wrap',marginBottom:16 }}>{p.interests.slice(0,3).map((t:string)=><span key={t} style={{ background:'rgba(255,255,255,0.15)',backdropFilter:'blur(8px)',borderRadius:20,padding:'4px 12px',fontSize:12,fontWeight:500,color:'white' }}>{t}</span>)}</div>}
-                  
-                  {/* Embedded Action Buttons */}
-                  <div style={{ display:'flex',justifyContent:'center',gap:20,alignItems:'center',marginTop:6 }}>
-                    <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:56,height:56,borderRadius:'50%',background:'rgba(255,255,255,0.1)',backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',border:'1px solid rgba(255,255,255,0.2)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.15)' }}><X size={24} strokeWidth={2.5}/></button>
-                    <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:44,height:44,borderRadius:'50%',background:'rgba(255,255,255,0.1)',backdropFilter:'blur(12px)',WebkitBackdropFilter:'blur(12px)',border:'1px solid rgba(255,255,255,0.2)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.1)' }}><Star size={20} strokeWidth={2.5}/></button>
-                    <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 32px rgba(255,106,57,0.5)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
+                  <div style={{ display:'flex',alignItems:'center',gap:8,flexWrap:'wrap' }}>
+                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:15,color:'rgba(255,255,255,0.9)',fontWeight:500 }}><MapPin size={15}/>{p.city}</span>}
+                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.5)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:15,color:'rgba(255,255,255,0.9)',fontWeight:500 }}><Briefcase size={15}/>{p.occupation}</span></>}
                   </div>
                 </div>
+              </div>
+
+              <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Lifestyle Details Pills */}
+                {(() => {
+                  const tags = [
+                    { key: 'height', icon: '📏', value: p.height },
+                    { key: 'religion', icon: '🕉️', value: p.religion },
+                    { key: 'diet', icon: '🍲', value: p.diet },
+                    { key: 'zodiac', icon: '✨', value: p.zodiac },
+                    { key: 'drinking', icon: '🍷', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                    { key: 'smoking', icon: '🚬', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+                  ].filter(t => t.value && shouldShow(p, t.key));
+                  
+                  return tags.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, background: 'rgba(255,255,255,0.5)', padding: '16px', borderRadius: 24, boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                      {tags.map(t => (
+                        <span key={t.key} style={{ background: 'white', border: '1px solid rgba(0,0,0,0.05)', borderRadius: 20, padding: '6px 12px', fontSize: 13, fontWeight: 600, color: '#374151', display: 'inline-flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+                          {t.icon} {t.value}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
+
+                {/* Prompt 1 */}
+                {(() => {
+                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+                  const pr = regPrompts?.[0];
+                  return pr ? (
+                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
+                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
+                    </div>
+                  ) : null;
+                })()}
+
+                {/* Photo 2 */}
+                {p.photos?.length > 1 && (
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
+                    <img src={getPhoto(p, 1)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  </div>
+                )}
+
+                {/* Bio / Looking for */}
+                {(p.bio || p.looking_for) && (
+                  <div style={{ background:'rgba(255,255,255,0.7)',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.03)' }}>
+                    {p.looking_for && <div style={{ display:'inline-block',background:'rgba(255,106,57,0.1)',color:'#FF6A39',borderRadius:999,padding:'6px 16px',fontSize:13,fontWeight:700,marginBottom:12 }}>Looking for {p.looking_for}</div>}
+                    {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize:15,color:'#4B5563',lineHeight:1.7,margin:0 }}>{p.bio}</p>}
+                  </div>
+                )}
+
+                {/* Prompt 2 */}
+                {(() => {
+                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+                  const pr = regPrompts?.[1];
+                  return pr ? (
+                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
+                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
+                    </div>
+                  ) : null;
+                })()}
+
+                {/* Photo 3 */}
+                {p.photos?.length > 2 && (
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
+                    <img src={getPhoto(p, 2)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  </div>
+                )}
+
+                {/* Interests */}
+                {p.interests?.length > 0 && shouldShow(p, 'interests') && (
+                  <div style={{ padding: '0 8px', marginBottom: 20 }}>
+                    <h4 style={{ fontSize: 13, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>Interests</h4>
+                    <div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
+                      {p.interests.map((t:string)=><span key={t} style={{ background:'white',boxShadow:'0 2px 10px rgba(0,0,0,0.03)', border: '1px solid rgba(0,0,0,0.04)', borderRadius:20,padding:'8px 16px',fontSize:14,fontWeight:600,color:'#4B5563' }}>{t}</span>)}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Spacer for bottom nav */}
+                <div style={{ height: 100 }} />
+              </div>
+              
+              {/* Floating Action Dock (Hinge Style) */}
+              <div style={{ position: 'fixed', bottom: 110, left: '50%', transform: 'translateX(-50%)', zIndex: 50, display:'flex',justifyContent:'center',gap:24,alignItems:'center', background: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', padding: '12px 24px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+                <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:56,height:56,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.05)' }}><X size={26} strokeWidth={2.5}/></button>
+                <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:44,height:44,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.05)' }}><Star size={20} strokeWidth={2.5}/></button>
+                <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 32px rgba(255,106,57,0.5)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
               </div>
             </div>
           </>

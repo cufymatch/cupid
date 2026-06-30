@@ -624,18 +624,41 @@ export default function MyProfilePage() {
                 </p>
 
                 <p style={{ fontSize:12, color:'#DC2626', fontWeight:700, margin: '12px 0 6px 0' }}>Why are you deleting your account?</p>
-                <select
-                  value={deletionReason}
-                  onChange={e=>setDeletionReason(e.target.value)}
-                  style={{ width:'100%', border:'1px solid #FCA5A5', borderRadius:10, padding:'9px 12px', fontSize:13, outline:'none', marginBottom:12, boxSizing:'border-box', background:'white', color: '#374151' }}
-                >
-                  <option value="">-- Select a reason --</option>
-                  <option value="I found a match on Cupid">I found a match on Cupid 💖</option>
-                  <option value="I am not getting enough matches">I am not getting enough matches 💔</option>
-                  <option value="The app is not working properly">The app is not working properly ⚙️</option>
-                  <option value="Privacy concerns">Privacy concerns 🔒</option>
-                  <option value="Other">Other reason</option>
-                </select>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+                  {[
+                    "I found a match on Cupid",
+                    "I am not getting enough matches",
+                    "The app is not working properly",
+                    "Privacy concerns",
+                    "Other"
+                  ].map((reason) => (
+                    <div
+                      key={reason}
+                      onClick={() => setDeletionReason(reason)}
+                      style={{
+                        padding: '12px 16px',
+                        borderRadius: 12,
+                        border: deletionReason === reason ? '2px solid #DC2626' : '1px solid #E5E7EB',
+                        background: deletionReason === reason ? '#FEF2F2' : 'white',
+                        color: deletionReason === reason ? '#DC2626' : '#4B5563',
+                        fontSize: 13,
+                        fontWeight: deletionReason === reason ? 600 : 500,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      {reason === 'Other' ? 'Other reason' : reason}
+                      <div style={{
+                        width: 18, height: 18, borderRadius: '50%',
+                        border: deletionReason === reason ? '5px solid #DC2626' : '2px solid #D1D5DB',
+                        boxSizing: 'border-box'
+                      }} />
+                    </div>
+                  ))}
+                </div>
 
                 {deletionReason === 'Other' && (
                   <input
