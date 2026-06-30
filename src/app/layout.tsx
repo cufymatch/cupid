@@ -1,11 +1,27 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: "#FF6A39",
+};
 
 export const metadata: Metadata = {
   title: "Cupid — Find Your Person",
   description: "India's most premium dating experience. Find meaningful connections, go on real dates.",
   keywords: "dating, india, premium dating, find love, relationships, Cupid",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Cupid",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   openGraph: {
     title: "Cupid — Find Your Person",
     description: "India's most premium dating experience.",
