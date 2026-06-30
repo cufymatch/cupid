@@ -137,7 +137,7 @@ export default function Navbar({ active }: NavProps) {
       .top-navbar-container { display: none !important; }
       .app-bottom-nav {
         display: flex;
-        position: fixed; bottom: 0; left: 0; right: 0; zIndex: 1000;
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
         background: rgba(255,255,255,0.85); backdrop-filter: blur(24px);
         -webkit-backdrop-filter: blur(24px);
         border-top: 1px solid rgba(0,0,0,0.05);

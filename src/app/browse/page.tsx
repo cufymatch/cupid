@@ -552,7 +552,7 @@ export default function BrowsePage() {
             <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:480, position:'relative', display: 'flex', flexDirection: 'column', gap: 16 }}>
               
               {/* Photo 1 (Main) */}
-              <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 120px)', maxHeight: 700, borderRadius: '0 0 32px 32px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+              <div style={{ position: 'relative', width: '100%', height: '65vh', maxHeight: 520, borderRadius: '0 0 32px 32px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
                 <img src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
                 <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
@@ -653,7 +653,7 @@ export default function BrowsePage() {
               </div>
               
               {/* Floating Action Dock (Hinge Style) */}
-              <div style={{ position: 'fixed', bottom: 110, left: '50%', transform: 'translateX(-50%)', zIndex: 50, display:'flex',justifyContent:'center',gap:24,alignItems:'center', background: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', padding: '12px 24px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+              <div style={{ position: 'fixed', bottom: 120, left: '50%', transform: 'translateX(-50%)', zIndex: 999998, display:'flex',justifyContent:'center',gap:24,alignItems:'center', background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)', padding: '12px 24px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.8)', boxShadow: '0 12px 48px rgba(0,0,0,0.15)' }}>
                 <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:56,height:56,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.05)' }}><X size={26} strokeWidth={2.5}/></button>
                 <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:44,height:44,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.05)' }}><Star size={20} strokeWidth={2.5}/></button>
                 <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 32px rgba(255,106,57,0.5)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
