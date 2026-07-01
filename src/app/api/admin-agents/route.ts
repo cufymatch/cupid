@@ -63,14 +63,67 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ withdrawals: data || [] });
     }
 
-    // Default: list all agents — NEVER include password field
-    const { data, error } = await adminClient
+    // Default: list all agents with live withdrawable balances — NEVER include password field
+    const { data: agentRows, error } = await adminClient
       .from('agents')
       .select('id, name, username, college_name, referral_code, upi_id, profit_percentage, total_withdrawn, created_at')
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    return NextResponse.json({ agents: data || [] });
+
+    // Helper: compute commission rate
+    const computeEffectiveCommission = (approvedFemaleCount: number, totalReferredCount: number): number => {
+      if (approvedFemaleCount >= 60 && totalReferredCount >= 150) return 50;
+      if (approvedFemaleCount >= 40 && totalReferredCount >= 100) return 40;
+      if (approvedFemaleCount >= 20) return 30;
+      return 20;
+    };
+
+    const isFemale = (g: string) => {
+      const lower = (g || '').toLowerCase();
+      return lower === 'female' || lower === 'woman' || lower === 'girl' || lower === 'f';
+    };
+
+    // Fetch all profiles once and group by referral code
+    const { data: allProfiles } = await adminClient
+      .from('profiles')
+      .select('referred_by, status, gender, prompts');
+
+    const profilesByCode: Record<string, any[]> = {};
+    for (const p of allProfiles || []) {
+      if (!p.referred_by) continue;
+      if (!profilesByCode[p.referred_by]) profilesByCode[p.referred_by] = [];
+      profilesByCode[p.referred_by].push(p);
+    }
+
+    const agents = (agentRows || []).map(ag => {
+      const referred = profilesByCode[ag.referral_code] || [];
+      const approvedFemaleCount = referred.filter(u => u.status === 'approved' && isFemale(u.gender)).length;
+      const effectiveCommission = computeEffectiveCommission(approvedFemaleCount, referred.length);
+
+      let lifetimeEarnings = 0;
+      for (const u of referred) {
+        if (u.status !== 'approved') continue;
+        const amountPaidPrompt = (u.prompts || []).find((p: any) => p.question === '_metadata_amount_paid');
+        const amountPaid = amountPaidPrompt
+          ? Number(amountPaidPrompt.answer) || 0
+          : (u.gender === 'male' || u.gender === 'man' ? 99 : 0);
+        lifetimeEarnings += (amountPaid * effectiveCommission) / 100;
+      }
+      lifetimeEarnings = Number(lifetimeEarnings.toFixed(2));
+      const totalWithdrawn = Number(ag.total_withdrawn || 0);
+      const withdrawableBalance = Number(Math.max(0, lifetimeEarnings - totalWithdrawn).toFixed(2));
+
+      return {
+        ...ag,
+        lifetimeEarnings,
+        withdrawableBalance,
+        effectiveCommission,
+        totalReferrals: referred.length,
+      };
+    });
+
+    return NextResponse.json({ agents });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

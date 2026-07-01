@@ -1430,7 +1430,7 @@ export default function AdminDashboard() {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
-                      {['Name', 'Username', 'College', 'Referral Code', 'UPI ID', 'Commission Tier', 'Actions'].map(h => (
+                      {['Name', 'Username', 'College', 'Referral Code', 'UPI ID', 'Withdrawable Balance', 'Actions'].map(h => (
                         <th key={h} style={{ padding: '12px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
                       ))}
                     </tr>
@@ -1444,9 +1444,26 @@ export default function AdminDashboard() {
                         <td style={{ padding: '14px 20px' }}>
                           <span style={{ background: '#FFF3E0', color: '#E65100', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800, letterSpacing: '0.06em' }}>{ag.referral_code}</span>
                         </td>
-                        <td style={{ padding: '14px 20px', fontSize: 12, color: ag.upi_id ? '#111827' : '#9CA3AF', fontStyle: ag.upi_id ? 'normal' : 'italic' }}>{ag.upi_id || 'Not set'}</td>
                         <td style={{ padding: '14px 20px' }}>
-                          <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: '#F0FDF4', color: '#166534' }}>20–50% (Auto)</span>
+                          {ag.upi_id ? (
+                            <div>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#F0FDF4', color: '#059669', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800 }}>
+                                ✓ {ag.upi_id}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ color: '#F59E0B', fontSize: 12, fontWeight: 700, fontStyle: 'italic' }}>⚠️ Not saved yet</span>
+                          )}
+                        </td>
+                        <td style={{ padding: '14px 20px' }}>
+                          {(ag as any).withdrawableBalance > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                              <span style={{ fontSize: 18, fontWeight: 900, color: '#059669' }}>₹{(ag as any).withdrawableBalance}</span>
+                              <span style={{ fontSize: 10, color: '#9CA3AF', fontWeight: 600 }}>of ₹{(ag as any).lifetimeEarnings} earned</span>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 13, color: '#9CA3AF', fontWeight: 600 }}>₹0</span>
+                          )}
                         </td>
                         <td style={{ padding: '14px 20px' }}>
                           <div style={{ display: 'flex', gap: 8 }}>

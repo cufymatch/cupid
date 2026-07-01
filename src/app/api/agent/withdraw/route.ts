@@ -46,25 +46,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'You already have a pending withdrawal request. Wait for admin to process it.' }, { status: 400 });
     }
 
-    // Parse request body for UPI ID
+    // Parse optional UPI ID from body
     let upi_id = '';
     try {
       const body = await req.json();
       upi_id = (body.upi_id || '').trim();
     } catch {
-      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+      // body might be empty – that's fine, we'll fall back to saved UPI
+    }
+
+    // Fetch agent details (also get saved upi_id)
+    const { data: agent, error: agentErr } = await supabaseAdmin
+      .from('agents')
+      .select('id, referral_code, total_withdrawn, upi_id')
+      .eq('id', session.agent_id)
+      .maybeSingle();
+
+    // Fall back to agent's saved UPI ID if none was passed in
+    if (!upi_id && agent?.upi_id) {
+      upi_id = agent.upi_id;
     }
 
     if (!upi_id || !upi_id.includes('@')) {
-      return NextResponse.json({ error: 'A valid UPI ID is required (must contain @).' }, { status: 400 });
+      return NextResponse.json({ error: 'No UPI ID found. Please save your UPI ID in your dashboard first.' }, { status: 400 });
     }
-
-    // Fetch agent details
-    const { data: agent, error: agentErr } = await supabaseAdmin
-      .from('agents')
-      .select('id, referral_code, total_withdrawn')
-      .eq('id', session.agent_id)
-      .maybeSingle();
 
     if (agentErr || !agent) {
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
