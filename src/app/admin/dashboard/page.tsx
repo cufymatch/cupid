@@ -64,6 +64,7 @@ export default function AdminDashboard() {
   const [viewingAgentUsers, setViewingAgentUsers] = useState<any[] | null>(null);
   const [viewingAgentLoading, setViewingAgentLoading] = useState(false);
   const [viewingAgentName, setViewingAgentName] = useState<string | null>(null);
+  const [viewingAgentMeta, setViewingAgentMeta] = useState<any | null>(null);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [withdrawalsLoading, setWithdrawalsLoading] = useState(false);
   const [payingWithdrawal, setPayingWithdrawal] = useState<string | null>(null);
@@ -219,11 +220,12 @@ export default function AdminDashboard() {
     }
   };
 
-  const viewAgentUsers = (referralCode: string, agentName: string) => {
-    setViewingAgentName(agentName);
+  const viewAgentUsers = (ag: any) => {
+    setViewingAgentName(ag.name);
+    setViewingAgentMeta(ag);
     setViewingAgentLoading(true);
     try {
-      const users = allProfiles.filter(p => p.referred_by === referralCode);
+      const users = allProfiles.filter((p: any) => p.referred_by === ag.referral_code);
       setViewingAgentUsers(users);
     } catch (err: any) {
       toast.error('Failed to load users');
@@ -1148,33 +1150,56 @@ export default function AdminDashboard() {
       {/* Agent Users Modal */}
       {viewingAgentName !== null && (
         <div
-          onClick={() => setViewingAgentName(null)}
+          onClick={() => { setViewingAgentName(null); setViewingAgentMeta(null); }}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
         >
-          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', maxWidth: 640, width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 60px rgba(0,0,0,0.3)' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, color: '#111827', fontSize: 16 }}>Users referred by {viewingAgentName}</span>
-              <button onClick={() => setViewingAgentName(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, color: '#374151' }}>✕ Close</button>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', maxWidth: 660, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 60px rgba(0,0,0,0.3)' }}>
+            {/* Modal Header */}
+            <div style={{ padding: '18px 22px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontWeight: 800, color: '#111827', fontSize: 16 }}>👤 {viewingAgentName}</div>
+                <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Referral Code: <span style={{ fontWeight: 700, color: '#E65100' }}>{viewingAgentMeta?.referral_code}</span></div>
+              </div>
+              <button onClick={() => { setViewingAgentName(null); setViewingAgentMeta(null); }} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, color: '#374151' }}>✕ Close</button>
             </div>
-            <div style={{ overflowY: 'auto', padding: 20, background: '#F9FAFB', flex: 1 }}>
+            {/* Balance + UPI Banner */}
+            {viewingAgentMeta && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: '14px 22px', background: '#F9FAFB', borderBottom: '1px solid #F3F4F6' }}>
+                <div style={{ background: 'white', border: '1px solid #BBF7D0', borderRadius: 12, padding: '12px 16px' }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Withdrawable Balance</div>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: viewingAgentMeta.withdrawableBalance > 0 ? '#059669' : '#9CA3AF' }}>₹{viewingAgentMeta.withdrawableBalance ?? 0}</div>
+                  <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 2 }}>of ₹{viewingAgentMeta.lifetimeEarnings ?? 0} total earned</div>
+                </div>
+                <div style={{ background: 'white', border: viewingAgentMeta.upi_id ? '1px solid #BBF7D0' : '1px solid #FDE68A', borderRadius: 12, padding: '12px 16px' }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>UPI ID</div>
+                  {viewingAgentMeta.upi_id ? (
+                    <div style={{ fontSize: 14, fontWeight: 800, color: '#059669' }}>✓ {viewingAgentMeta.upi_id}</div>
+                  ) : (
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#D97706', fontStyle: 'italic' }}>⚠️ Not saved yet</div>
+                  )}
+                  <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 2 }}>{viewingAgentMeta.upi_id ? 'Ready for payout' : 'Agent must save UPI first'}</div>
+                </div>
+              </div>
+            )}
+            <div style={{ overflowY: 'auto', padding: '16px 22px', background: '#F9FAFB', flex: 1 }}>
               {viewingAgentLoading ? (
                 <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF' }}>Loading...</div>
               ) : viewingAgentUsers?.length === 0 ? (
                 <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF', fontWeight: 600 }}>No users referred yet.</div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {viewingAgentUsers?.map((u: any) => (
-                    <div key={u.id} style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 12, padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div key={u.id} style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 12, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: 14, color: '#111827' }}>{u.full_name || 'Unknown'}</div>
                         <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{getProfileCollege(u) || 'No College'}</div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: u.status === 'approved' ? '#D1FAE5' : u.status === 'pending' ? '#FEF3C7' : '#FEE2E2', color: u.status === 'approved' ? '#065F46' : u.status === 'pending' ? '#92400E' : '#991B1B', textTransform: 'uppercase' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 999, background: u.status === 'approved' ? '#D1FAE5' : u.status === 'pending' ? '#FEF3C7' : '#FEE2E2', color: u.status === 'approved' ? '#065F46' : u.status === 'pending' ? '#92400E' : '#991B1B', textTransform: 'uppercase' }}>
                           {u.status}
                         </span>
                         {u.payment_screenshot && (
-                          <button onClick={() => viewScreenshot(u.payment_screenshot)} style={{ background: '#EEF2FF', color: '#4F46E5', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                          <button onClick={() => viewScreenshot(u.payment_screenshot)} style={{ background: '#EEF2FF', color: '#4F46E5', border: 'none', borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                             View Proof
                           </button>
                         )}
@@ -1427,56 +1452,62 @@ export default function AdminDashboard() {
                   <p style={{ color: '#9CA3AF', fontSize: 14 }}>No agents created yet. Add your first agent above!</p>
                 </div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
                   <thead>
                     <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
-                      {['Name', 'Username', 'College', 'Referral Code', 'UPI ID', 'Withdrawable Balance', 'Actions'].map(h => (
-                        <th key={h} style={{ padding: '12px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
+                      {['Agent', 'Referral Code', 'UPI ID', 'Balance', 'Actions'].map(h => (
+                        <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {agents.map((ag) => (
                       <tr key={ag.id} style={{ borderBottom: '1px solid #F3F4F6' }}>
-                        <td style={{ padding: '14px 20px', fontWeight: 700, color: '#111827', fontSize: 14 }}>{ag.name}</td>
-                        <td style={{ padding: '14px 20px', fontWeight: 700, color: '#6B7280', fontSize: 13 }}>{ag.username}</td>
-                        <td style={{ padding: '14px 20px', color: '#374151', fontSize: 13 }}>{ag.college_name}</td>
-                        <td style={{ padding: '14px 20px' }}>
-                          <span style={{ background: '#FFF3E0', color: '#E65100', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800, letterSpacing: '0.06em' }}>{ag.referral_code}</span>
+                        {/* Agent: Name + Username + College stacked */}
+                        <td style={{ padding: '12px 16px', minWidth: 160 }}>
+                          <div style={{ fontWeight: 700, color: '#111827', fontSize: 14 }}>{ag.name}</div>
+                          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 1 }}>@{ag.username}</div>
+                          <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 1 }}>{ag.college_name}</div>
                         </td>
-                        <td style={{ padding: '14px 20px' }}>
+                        {/* Referral Code */}
+                        <td style={{ padding: '12px 16px' }}>
+                          <span style={{ background: '#FFF3E0', color: '#E65100', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{ag.referral_code}</span>
+                        </td>
+                        {/* UPI ID */}
+                        <td style={{ padding: '12px 16px', maxWidth: 180 }}>
                           {ag.upi_id ? (
-                            <div>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#F0FDF4', color: '#059669', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800 }}>
-                                ✓ {ag.upi_id}
-                              </span>
-                            </div>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F0FDF4', color: '#059669', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 700, wordBreak: 'break-all' }}>
+                              ✓ {ag.upi_id}
+                            </span>
                           ) : (
-                            <span style={{ color: '#F59E0B', fontSize: 12, fontWeight: 700, fontStyle: 'italic' }}>⚠️ Not saved yet</span>
+                            <span style={{ color: '#D97706', fontSize: 12, fontWeight: 700 }}>⚠️ Not set</span>
                           )}
                         </td>
-                        <td style={{ padding: '14px 20px' }}>
+                        {/* Withdrawable Balance */}
+                        <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                           {(ag as any).withdrawableBalance > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <span style={{ fontSize: 18, fontWeight: 900, color: '#059669' }}>₹{(ag as any).withdrawableBalance}</span>
-                              <span style={{ fontSize: 10, color: '#9CA3AF', fontWeight: 600 }}>of ₹{(ag as any).lifetimeEarnings} earned</span>
+                            <div>
+                              <div style={{ fontSize: 17, fontWeight: 900, color: '#059669' }}>₹{(ag as any).withdrawableBalance}</div>
+                              <div style={{ fontSize: 10, color: '#9CA3AF' }}>of ₹{(ag as any).lifetimeEarnings} earned</div>
                             </div>
                           ) : (
-                            <span style={{ fontSize: 13, color: '#9CA3AF', fontWeight: 600 }}>₹0</span>
+                            <span style={{ fontSize: 13, color: '#D1D5DB', fontWeight: 600 }}>₹0</span>
                           )}
                         </td>
-                        <td style={{ padding: '14px 20px' }}>
-                          <div style={{ display: 'flex', gap: 8 }}>
+                        {/* Actions */}
+                        <td style={{ padding: '12px 16px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             <button
-                              onClick={() => viewAgentUsers(ag.referral_code, ag.name)}
-                              style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '6px 14px', color: '#3B82F6', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                              onClick={() => viewAgentUsers(ag)}
+                              style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '6px 14px', color: '#3B82F6', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
                             >
-                              <Users size={12} /> Users
+                              <Users size={12} /> View Users
                             </button>
                             <button
                               onClick={() => deleteAgent(ag.id, ag.username)}
                               disabled={deletingAgent === ag.id}
-                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
                             >
                               🗑 {deletingAgent === ag.id ? 'Deleting...' : 'Delete'}
                             </button>
@@ -1486,6 +1517,7 @@ export default function AdminDashboard() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
 
