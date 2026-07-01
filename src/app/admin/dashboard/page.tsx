@@ -58,7 +58,7 @@ export default function AdminDashboard() {
   // Agents tab state
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentsLoading, setAgentsLoading] = useState(false);
-  const [newAgent, setNewAgent] = useState({ name: '', username: '', password: '', college_name: '', referral_code: '', upi_id: '', profit_percentage: 20 });
+  const [newAgent, setNewAgent] = useState({ name: '', username: '', password: '', college_name: '', referral_code: '', profit_percentage: 20 });
   const [creatingAgent, setCreatingAgent] = useState(false);
   const [deletingAgent, setDeletingAgent] = useState<string | null>(null);
   const [viewingAgentUsers, setViewingAgentUsers] = useState<any[] | null>(null);
@@ -183,7 +183,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         toast.success(`Agent "${newAgent.username}" created!`);
-        setNewAgent({ name: '', username: '', password: '', college_name: '', referral_code: '', upi_id: '', profit_percentage: 20 });
+        setNewAgent({ name: '', username: '', password: '', college_name: '', referral_code: '', profit_percentage: 20 });
         fetchAgents();
       } else {
         toast.error(data.error || 'Failed to create agent');
@@ -1394,15 +1394,7 @@ export default function AdminDashboard() {
                     style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontWeight: 700, letterSpacing: '0.08em' }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>UPI ID (for payouts)</label>
-                  <input
-                    value={newAgent.upi_id}
-                    onChange={e => setNewAgent(p => ({ ...p, upi_id: e.target.value }))}
-                    placeholder="e.g. rahul@upi"
-                    style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 14px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-                  />
-                </div>
+
               </div>
               <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#166534', fontWeight: 600 }}>
                 💡 Commission starts at <strong>20%</strong> and auto-increases: 30% (20+ approved females), 40% (40+ females & 100+ total), 50% (60+ females & 150+ total)
@@ -1522,7 +1514,7 @@ export default function AdminDashboard() {
                           </td>
                           <td style={{ padding: '16px 20px' }}>
                             <span style={{ background: '#EEF2FF', color: '#4F46E5', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800 }}>
-                              {agentInfo?.upi_id || '⚠️ Not set'}
+                              {w.upi_id || agentInfo?.upi_id || '⚠️ Not set'}
                             </span>
                           </td>
                           <td style={{ padding: '16px 20px' }}>
@@ -1530,7 +1522,7 @@ export default function AdminDashboard() {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 14px' }}>
                                   <div style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>Pay via UPI →</div>
-                                  <div style={{ fontSize: 16, fontWeight: 900, color: '#111827' }}>{agentInfo?.upi_id || 'NO UPI ON FILE'}</div>
+                                  <div style={{ fontSize: 16, fontWeight: 900, color: '#111827' }}>{w.upi_id || agentInfo?.upi_id || 'NO UPI ON FILE'}</div>
                                   <div style={{ fontSize: 13, fontWeight: 800, color: '#059669', marginTop: 4 }}>Amount: ₹{w.amount}</div>
                                 </div>
                                 <div style={{ display: 'flex', gap: 8 }}>

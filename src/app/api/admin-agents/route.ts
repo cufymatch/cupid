@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       // Fetch all pending withdrawal requests with agent info
       const { data, error } = await adminClient
         .from('agent_withdrawals')
-        .select('id, amount, status, created_at, paid_at, agent_id, agents(id, name, username, upi_id, referral_code)')
+        .select('id, amount, status, created_at, paid_at, agent_id, upi_id, agents(id, name, username, upi_id, referral_code)')
         .eq('status', 'pending')
         .order('created_at', { ascending: true });
 

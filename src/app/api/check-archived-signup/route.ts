@@ -12,26 +12,41 @@ export async function POST(req: NextRequest) {
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const isServiceRoleConfigured = serviceRoleKey && serviceRoleKey !== 'your_service_role_key_here';
 
-    // 1. Find profile by email (case-insensitive search in memory)
+    // 1. Find profile by email (first try direct email column, fall back to JSONB search)
     const clientKey = isServiceRoleConfigured 
       ? serviceRoleKey 
       : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     
     const dbClient = createClient(supabaseUrl, clientKey);
 
-    const { data: allProfiles, error: profileErr } = await dbClient
+    let matchedProfile = null;
+    let { data: colProfile, error: profileErr } = await dbClient
       .from('profiles')
-      .select('id, status, prompts');
+      .select('id, status, prompts')
+      .eq('email', email.trim().toLowerCase())
+      .maybeSingle();
 
     if (profileErr) {
-      console.error('Error querying profiles:', profileErr);
+      console.error('Error querying profiles by email column:', profileErr);
       return NextResponse.json({ error: profileErr.message }, { status: 500 });
     }
 
-    const matchedProfile = allProfiles?.find(p => {
-      const emailPrompt = p.prompts?.find((pr: any) => pr.question === '_metadata_email');
-      return emailPrompt?.answer?.toLowerCase() === email.toLowerCase();
-    });
+    if (colProfile) {
+      matchedProfile = colProfile;
+    } else {
+      // Fallback: search within prompts JSONB array containment for older profiles
+      const { data: jsonProfile, error: jsonErr } = await dbClient
+        .from('profiles')
+        .select('id, status, prompts')
+        .contains('prompts', [{ question: '_metadata_email', answer: email.trim().toLowerCase() }])
+        .maybeSingle();
+
+      if (jsonErr) {
+        console.error('Error querying profiles by prompts JSONB:', jsonErr);
+        return NextResponse.json({ error: jsonErr.message }, { status: 500 });
+      }
+      matchedProfile = jsonProfile;
+    }
 
     // 2. Check if user exists in auth.users (requires service role key)
     let existsInAuth = false;

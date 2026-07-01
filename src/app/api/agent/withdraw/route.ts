@@ -46,6 +46,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'You already have a pending withdrawal request. Wait for admin to process it.' }, { status: 400 });
     }
 
+    // Parse request body for UPI ID
+    let upi_id = '';
+    try {
+      const body = await req.json();
+      upi_id = (body.upi_id || '').trim();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    if (!upi_id || !upi_id.includes('@')) {
+      return NextResponse.json({ error: 'A valid UPI ID is required (must contain @).' }, { status: 400 });
+    }
+
     // Fetch agent details
     const { data: agent, error: agentErr } = await supabaseAdmin
       .from('agents')
@@ -98,12 +111,19 @@ export async function POST(req: NextRequest) {
       .insert({
         agent_id: agent.id,
         amount: withdrawableBalance,
-        status: 'pending'
+        status: 'pending',
+        upi_id: upi_id
       })
       .select()
       .single();
 
     if (wErr) throw wErr;
+
+    // Also update the agent's UPI ID for future convenience/pre-fill
+    await supabaseAdmin
+      .from('agents')
+      .update({ upi_id: upi_id })
+      .eq('id', agent.id);
 
     return NextResponse.json({ success: true, withdrawal, amount: withdrawableBalance });
   } catch (err: any) {
