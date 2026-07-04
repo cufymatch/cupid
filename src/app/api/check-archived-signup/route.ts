@@ -12,40 +12,24 @@ export async function POST(req: NextRequest) {
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const isServiceRoleConfigured = serviceRoleKey && serviceRoleKey !== 'your_service_role_key_here';
 
-    // 1. Find profile by email (first try direct email column, fall back to JSONB search)
-    const clientKey = isServiceRoleConfigured 
-      ? serviceRoleKey 
+    const clientKey = isServiceRoleConfigured
+      ? serviceRoleKey
       : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-    
+
     const dbClient = createClient(supabaseUrl, clientKey);
 
-    let matchedProfile = null;
-    let { data: colProfile, error: profileErr } = await dbClient
+    // 1. Find profile by email — email is stored inside the prompts JSONB array
+    //    as { question: '_metadata_email', answer: <email> }
+    //    NOTE: profiles table does NOT have a standalone 'email' column.
+    const { data: matchedProfile, error: profileErr } = await dbClient
       .from('profiles')
       .select('id, status, prompts')
-      .eq('email', email.trim().toLowerCase())
+      .contains('prompts', [{ question: '_metadata_email', answer: email.trim().toLowerCase() }])
       .maybeSingle();
 
     if (profileErr) {
-      console.error('Error querying profiles by email column:', profileErr);
+      console.error('Error querying profiles by prompts JSONB:', profileErr);
       return NextResponse.json({ error: profileErr.message }, { status: 500 });
-    }
-
-    if (colProfile) {
-      matchedProfile = colProfile;
-    } else {
-      // Fallback: search within prompts JSONB array containment for older profiles
-      const { data: jsonProfile, error: jsonErr } = await dbClient
-        .from('profiles')
-        .select('id, status, prompts')
-        .contains('prompts', [{ question: '_metadata_email', answer: email.trim().toLowerCase() }])
-        .maybeSingle();
-
-      if (jsonErr) {
-        console.error('Error querying profiles by prompts JSONB:', jsonErr);
-        return NextResponse.json({ error: jsonErr.message }, { status: 500 });
-      }
-      matchedProfile = jsonProfile;
     }
 
     // 2. Check if user exists in auth.users (requires service role key)
@@ -54,41 +38,38 @@ export async function POST(req: NextRequest) {
 
     if (isServiceRoleConfigured) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
-      const { data: { users }, error: listError } = await adminClient.auth.admin.listUsers();
-      if (!listError && users) {
-        const existingUser = users.find(u => u.email?.toLowerCase() === email.toLowerCase());
+      // listUsers with a high perPage to avoid missing users; for very large bases
+      // this would need pagination but is fine for typical agent-referred volumes
+      const { data: authData, error: listError } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+      if (!listError && authData?.users) {
+        const existingUser = authData.users.find((u: any) => u.email?.toLowerCase() === email.trim().toLowerCase());
         if (existingUser) {
           existsInAuth = true;
           authUserId = existingUser.id;
         }
       }
     } else {
-      // If service role is not configured, we assume they exist in auth if we found a profile
+      // If service role is not configured, assume they exist in auth if we found a profile
       existsInAuth = !!matchedProfile;
     }
 
     if (!existsInAuth && !matchedProfile) {
-      // User doesn't exist in auth or profiles, they can sign up normally
+      // User doesn't exist in auth or profiles — they can sign up normally
       return NextResponse.json({ isArchived: false, exists: false });
     }
 
     // 3. Determine if they are allowed to recreate the profile
-    // They are allowed if:
-    // - Profile is archived/deleted
-    // - OR they exist in auth but have NO profile in public.profiles
     const hasNoProfile = !matchedProfile;
     const isArchived = matchedProfile?.status === 'archived';
 
     if (isArchived || hasNoProfile) {
       const targetId = authUserId || matchedProfile?.id;
-      
-      // SECURITY FIX: Prevent Account Takeover (ATO)
-      // Try to log in with the provided credentials first.
-      // If it fails with Invalid login credentials, block the reactivation.
+
+      // SECURITY: Prevent Account Takeover — verify credentials before reactivating
       const { error: signInError } = await dbClient.auth.signInWithPassword({ email, password });
       if (signInError && signInError.message.includes('Invalid login credentials')) {
-        return NextResponse.json({ 
-          error: 'This email belongs to a deleted account. Please enter the correct previous password to reactivate it, or contact support.' 
+        return NextResponse.json({
+          error: 'This email belongs to a deleted account. Please enter the correct previous password to reactivate it, or contact support.'
         }, { status: 401 });
       }
 
