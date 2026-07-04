@@ -18,28 +18,14 @@ export async function POST(req: NextRequest) {
 
     const dbClient = createClient(supabaseUrl, clientKey);
 
-    // 1. Find profile by email — email is stored inside the prompts JSONB array
-    //    as { question: '_metadata_email', answer: <email> }
-    //    NOTE: profiles table does NOT have a standalone 'email' column.
-    const { data: matchedProfile, error: profileErr } = await dbClient
-      .from('profiles')
-      .select('id, status, prompts')
-      .contains('prompts', [{ question: '_metadata_email', answer: email.trim().toLowerCase() }])
-      .maybeSingle();
-
-    if (profileErr) {
-      console.error('Error querying profiles by prompts JSONB:', profileErr);
-      return NextResponse.json({ error: profileErr.message }, { status: 500 });
-    }
-
-    // 2. Check if user exists in auth.users (requires service role key)
     let existsInAuth = false;
-    let authUserId = matchedProfile?.id || null;
+    let authUserId = null;
+    let matchedProfile = null;
 
     if (isServiceRoleConfigured) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
-      // listUsers with a high perPage to avoid missing users; for very large bases
-      // this would need pagination but is fine for typical agent-referred volumes
+      
+      // 1. Find the user in auth.users
       const { data: authData, error: listError } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
       if (!listError && authData?.users) {
         const existingUser = authData.users.find((u: any) => u.email?.toLowerCase() === email.trim().toLowerCase());
@@ -48,9 +34,24 @@ export async function POST(req: NextRequest) {
           authUserId = existingUser.id;
         }
       }
+      
+      // 2. If user exists in Auth, fetch their profile by ID (safest method)
+      if (authUserId) {
+        const { data: profile } = await dbClient
+          .from('profiles')
+          .select('id, status')
+          .eq('id', authUserId)
+          .maybeSingle();
+          
+        if (profile) {
+          matchedProfile = profile;
+        }
+      }
     } else {
-      // If service role is not configured, assume they exist in auth if we found a profile
-      existsInAuth = !!matchedProfile;
+      // Fallback if no service role (cannot list users securely)
+      // This is a rare edge case, we assume they don't exist to allow standard signup flow failure 
+      // which Supabase Auth will natively reject with "User already registered" if true.
+      existsInAuth = false;
     }
 
     if (!existsInAuth && !matchedProfile) {
