@@ -432,11 +432,11 @@ export default function SignupPage() {
         interests: form.interests,
         prompts: [
           ...form.prompts.filter((p: any) => !p.question.startsWith('_metadata_')),
-          { question: '_metadata_email', answer: form.email },
-          { question: '_metadata_phone', answer: form.phone },
-          { question: '_metadata_interested_in', answer: form.interested_in },
-          { question: '_metadata_college', answer: form.college_name },
-          { question: '_metadata_instagram', answer: form.instagram_id }
+          { question: '_metadata_email', answer: form.email || '' },
+          { question: '_metadata_phone', answer: form.phone || '' },
+          { question: '_metadata_interested_in', answer: form.interested_in || '' },
+          { question: '_metadata_college', answer: (form as any).college_name || '' },
+          { question: '_metadata_instagram', answer: (form as any).instagram_id || '' }
         ],
         photos: uploadedUrls,
         status: 'pending',
