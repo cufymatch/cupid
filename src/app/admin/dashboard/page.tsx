@@ -61,6 +61,7 @@ export default function AdminDashboard() {
   const [newAgent, setNewAgent] = useState({ name: '', username: '', password: '', college_name: '', referral_code: '', profit_percentage: 20 });
   const [creatingAgent, setCreatingAgent] = useState(false);
   const [deletingAgent, setDeletingAgent] = useState<string | null>(null);
+  const [overridePlans, setOverridePlans] = useState<{[userId: string]: string}>({});
   const [viewingAgentUsers, setViewingAgentUsers] = useState<any[] | null>(null);
   const [viewingAgentLoading, setViewingAgentLoading] = useState(false);
   const [viewingAgentName, setViewingAgentName] = useState<string | null>(null);
@@ -567,7 +568,7 @@ export default function AdminDashboard() {
     }
   };
 
-  const approve = async (id: string, name: string) => {
+  const approve = async (id: string, name: string, selectedPlanOverride?: string) => {
     setActionLoading(id + '_approve');
     try {
       const { data: pData } = await supabase.from('profiles').select('gender, prompts').eq('id', id).single();
@@ -580,7 +581,7 @@ export default function AdminDashboard() {
       let planAmount = 249;
 
       const planPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
-      const selectedPlan = planPrompt?.answer || '30days';
+      const selectedPlan = selectedPlanOverride || planPrompt?.answer || '30days';
 
       if (selectedPlan === '1day') {
         planDays = 1;
@@ -719,7 +720,7 @@ export default function AdminDashboard() {
     }
   };
 
-  const renewPlan = async (id: string, name: string) => {
+  const renewPlan = async (id: string, name: string, selectedPlanOverride?: string) => {
     setActionLoading(id + '_renew');
     try {
       const { data: pData } = await supabase.from('profiles').select('gender, prompts').eq('id', id).single();
@@ -732,7 +733,7 @@ export default function AdminDashboard() {
       let planAmount = 249;
 
       const planPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
-      const selectedPlan = planPrompt?.answer || '30days';
+      const selectedPlan = selectedPlanOverride || planPrompt?.answer || '30days';
 
       if (selectedPlan === '1day') {
         planDays = 1;
@@ -2000,10 +2001,34 @@ export default function AdminDashboard() {
                           </button>
                         )}
 
+                        {/* Plan Duration Selector (For boys) */}
+                        {isMale(p.gender) && (p.status === 'pending' || isExpiredMale) && (
+                          <select
+                            value={overridePlans[p.id] || p.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan')?.answer || '30days'}
+                            onChange={(e) => setOverridePlans(prev => ({ ...prev, [p.id]: e.target.value }))}
+                            style={{
+                              background: '#FFF7ED',
+                              border: '1px solid #FED7AA',
+                              borderRadius: 10,
+                              padding: '7px 10px',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              outline: 'none',
+                              color: '#C2410C',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <option value="1day">1 Day (₹49)</option>
+                            <option value="7days">7 Days (₹99)</option>
+                            <option value="15days">15 Days (₹149)</option>
+                            <option value="30days">30 Days (₹249)</option>
+                          </select>
+                        )}
+
                         {/* Renew button for expired males */}
                         {isExpiredMale && (
                           <button
-                            onClick={() => renewPlan(p.id, p.full_name)}
+                            onClick={() => renewPlan(p.id, p.full_name, overridePlans[p.id])}
                             disabled={actionLoading === p.id + '_renew'}
                             style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '7px 14px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
                           >
@@ -2037,7 +2062,7 @@ export default function AdminDashboard() {
                               {actionLoading === p.id + '_reject' ? 'Rejecting...' : '✕ Reject'}
                             </button>
                             <button
-                              onClick={() => approve(p.id, p.full_name)}
+                              onClick={() => approve(p.id, p.full_name, overridePlans[p.id])}
                               disabled={actionLoading === p.id + '_approve'}
                               style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 10, padding: '7px 18px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
                               {actionLoading === p.id + '_approve' ? 'Approving...' : '✓ Approve'}
