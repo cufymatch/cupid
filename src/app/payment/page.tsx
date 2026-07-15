@@ -211,9 +211,30 @@ export default function PaymentPage() {
                 </p>
               </div>
 
+              {/* Quick Pay Button for Mobile */}
+              <div className="mb-6 text-center">
+                <a
+                  href={`upi://pay?pa=${UPI_ID}&pn=Cupid%20App&am=${myPrice}&cu=INR`}
+                  className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 text-white rounded-2xl py-4 px-6 font-bold text-sm shadow-lg transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98]"
+                >
+                  <span className="text-lg">⚡</span>
+                  <span>Pay Instantly via UPI App</span>
+                </a>
+                <p className="text-[10px] font-bold text-[#1C1917]/40 uppercase tracking-wider mt-2">
+                  (Launches PhonePe, Paytm, GPay, etc.)
+                </p>
+              </div>
+
+              {/* Or manual entry separator */}
+              <div className="flex items-center gap-3 mb-6">
+                <div className="flex-1 h-[1px] bg-[#1C1917]/10" />
+                <span className="text-[10px] font-bold text-[#1C1917]/30 uppercase tracking-widest">OR PAY MANUALLY</span>
+                <div className="flex-1 h-[1px] bg-[#1C1917]/10" />
+              </div>
+
               {/* UPI Destination */}
               <div className="mb-6">
-                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2.5">Pay via UPI to:</label>
+                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2.5">Pay via UPI ID to:</label>
                 <div className="flex items-center gap-3 bg-white/40 border border-[#FF6A39]/20 rounded-2xl p-4 shadow-sm">
                   <span className="flex-1 font-mono text-sm font-bold text-[#1C1917] select-all">{UPI_ID}</span>
                   <button
