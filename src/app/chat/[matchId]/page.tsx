@@ -16,6 +16,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
+  const [myName, setMyName] = useState('Someone');
   const msgAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [showMenu, setShowMenu] = useState(false);
@@ -53,6 +54,7 @@ export default function ChatPage() {
       setMyId(user.id);
       const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (!me) { router.push('/signup'); return; }
+      setMyName(me.full_name || 'Someone');
       if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) { router.push('/payment'); return; }
       if (me.status !== 'approved') { router.push('/pending'); return; }
 
@@ -123,6 +125,22 @@ export default function ChatPage() {
     const { data: match } = await supabase.from('matches').select('id').eq('id', matchId).maybeSingle();
     if (!match) { toast.error('Match no longer active.'); router.push('/matches'); setSending(false); return; }
     await supabase.from('messages').insert({ match_id: matchId, sender_id: myId, content, read: false });
+    
+    // Trigger push notification to otherUser
+    if (otherUser?.id) {
+      fetch('/api/push-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipientId: otherUser.id,
+          type: 'message',
+          senderName: myName,
+          content: content,
+          url: `/chat/${matchId}`
+        })
+      }).catch(err => console.error('Error triggering message push:', err));
+    }
+
     setSending(false);
   };
 

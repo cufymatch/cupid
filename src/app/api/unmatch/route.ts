@@ -46,11 +46,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: matchErr.message }, { status: 500 });
     }
 
+    // Get user's name for notification
+    let myName = 'Someone';
+    try {
+      const { data: meProfile } = await dbClient
+        .from('profiles')
+        .select('full_name')
+        .eq('id', myId)
+        .single();
+      if (meProfile?.full_name) {
+        myName = meProfile.full_name;
+      }
+    } catch (dbErr) {
+      console.error('Error fetching unmatching profile name:', dbErr);
+    }
+
     // 2. Delete the mutual likes
     await dbClient
       .from('likes')
       .delete()
       .or(`and(from_user_id.eq.${myId},to_user_id.eq.${otherId}),and(from_user_id.eq.${otherId},to_user_id.eq.${myId})`);
+
+    // Trigger unmatch push notification
+    try {
+      const { sendPushToUser } = await import('@/lib/push');
+      await sendPushToUser(otherId, {
+        title: 'Connection Closed 💔',
+        body: `${myName} unmatched with you.`,
+        url: '/matches'
+      });
+    } catch (pushErr) {
+      console.error('Error sending unmatch push:', pushErr);
+    }
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

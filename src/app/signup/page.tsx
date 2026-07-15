@@ -123,50 +123,75 @@ export default function SignupPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-        if (profile && profile.status === 'rejected') {
-          const emailPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_email')?.answer || user.email || '';
-          const phonePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_phone')?.answer || '';
-          const interestPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_interested_in')?.answer || 'everyone';
-          const collegePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_college')?.answer || '';
-          const instagramPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_instagram')?.answer || '';
+        if (profile) {
+          if (profile.status === 'approved') {
+            router.push('/browse');
+            return;
+          }
+          if (profile.status === 'expired') {
+            router.push('/payment');
+            return;
+          }
+          if (profile.status === 'pending') {
+            const config = await fetchAppConfig();
+            const isMale = (g: string) => {
+              if (!g) return false;
+              const lower = g.toLowerCase();
+              return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+            };
+            const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
+            if (price > 0 && !profile.payment_screenshot) {
+              router.push('/payment');
+              return;
+            }
+            router.push('/pending');
+            return;
+          }
+          if (profile.status === 'rejected') {
+            const emailPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_email')?.answer || user.email || '';
+            const phonePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_phone')?.answer || '';
+            const interestPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_interested_in')?.answer || 'everyone';
+            const collegePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_college')?.answer || '';
+            const instagramPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_instagram')?.answer || '';
 
-          const standardPrompts = profile.prompts?.filter((p: any) => !p.question.startsWith('_metadata_')) || [];
-          const promptsState = [
-            { question: standardPrompts[0]?.question || PROMPTS_LIST[0], answer: standardPrompts[0]?.answer || '' },
-            { question: standardPrompts[1]?.question || PROMPTS_LIST[1], answer: standardPrompts[1]?.answer || '' },
-            { question: standardPrompts[2]?.question || PROMPTS_LIST[2], answer: standardPrompts[2]?.answer || '' },
-          ];
+            const standardPrompts = profile.prompts?.filter((p: any) => !p.question.startsWith('_metadata_')) || [];
+            const promptsState = [
+              { question: standardPrompts[0]?.question || PROMPTS_LIST[0], answer: standardPrompts[0]?.answer || '' },
+              { question: standardPrompts[1]?.question || PROMPTS_LIST[1], answer: standardPrompts[1]?.answer || '' },
+              { question: standardPrompts[2]?.question || PROMPTS_LIST[2], answer: standardPrompts[2]?.answer || '' },
+            ];
 
-          setForm(p => ({
-            ...p,
-            email: emailPrompt,
-            phone: phonePrompt,
-            full_name: profile.full_name || '',
-            age: String(profile.age || ''),
-            gender: profile.gender || '',
-            interested_in: interestPrompt,
-            city: profile.city || '',
-            bio: profile.bio || '',
-            height: profile.height || '',
-            occupation: profile.occupation || '',
-            education: profile.education || '',
-            religion: profile.religion || '',
-            drinking: profile.drinking || '',
-            smoking: profile.smoking || '',
-            diet: profile.diet || '',
-            zodiac: profile.zodiac || '',
-            pets: profile.pets || '',
-            political_views: profile.political_views || '',
-            looking_for: profile.looking_for || '',
-            mother_tongue: profile.mother_tongue || '',
-            interests: profile.interests || [],
-            prompts: promptsState,
-            photos: profile.photos || [],
-            college_name: collegePrompt,
-            instagram_id: instagramPrompt
-          }));
+            setForm(p => ({
+              ...p,
+              email: emailPrompt,
+              phone: phonePrompt,
+              full_name: profile.full_name || '',
+              age: String(profile.age || ''),
+              gender: profile.gender || '',
+              interested_in: interestPrompt,
+              city: profile.city || '',
+              bio: profile.bio || '',
+              height: profile.height || '',
+              occupation: profile.occupation || '',
+              education: profile.education || '',
+              religion: profile.religion || '',
+              drinking: profile.drinking || '',
+              smoking: profile.smoking || '',
+              diet: profile.diet || '',
+              zodiac: profile.zodiac || '',
+              pets: profile.pets || '',
+              political_views: profile.political_views || '',
+              looking_for: profile.looking_for || '',
+              mother_tongue: profile.mother_tongue || '',
+              interests: profile.interests || [],
+              prompts: promptsState,
+              photos: profile.photos || [],
+              college_name: collegePrompt,
+              instagram_id: instagramPrompt
+            }));
 
-          setStep(1);
+            setStep(1);
+          }
         }
       }
     };
@@ -470,9 +495,9 @@ export default function SignupPage() {
 
   const handleNextStep = async () => {
     if (step === 0) {
-      if (form.referral_code && form.referral_code.trim()) {
-        setLoading(true);
-        try {
+      setLoading(true);
+      try {
+        if (form.referral_code && form.referral_code.trim()) {
           const res = await fetch(`/api/validate-referral?code=${encodeURIComponent(form.referral_code.trim())}`);
           const data = await res.json();
           if (!res.ok || !data.valid) {
@@ -480,13 +505,38 @@ export default function SignupPage() {
             setLoading(false);
             return;
           }
-        } catch {
-          toast.error('Failed to validate referral code');
+        }
+
+        // Validate email existence in auth.users and profiles
+        const checkRes = await fetch('/api/check-archived-signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: form.email, password: form.password })
+        });
+        const checkData = await checkRes.json();
+        
+        if (checkRes.status === 401 && checkData.error && checkData.error.includes('deleted')) {
+          toast.error(checkData.error);
           setLoading(false);
           return;
-        } finally {
-          setLoading(false);
         }
+
+        if (checkData.exists) {
+          if (checkData.isArchived) {
+            // User exists and is archived, reactivate
+          } else {
+            toast.error('This email is already registered. Please log in instead.');
+            router.push('/login');
+            setLoading(false);
+            return;
+          }
+        }
+      } catch (err: any) {
+        toast.error(err.message || 'Validation failed');
+        setLoading(false);
+        return;
+      } finally {
+        setLoading(false);
       }
     }
     setStep(s => s + 1);

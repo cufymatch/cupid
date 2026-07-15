@@ -112,6 +112,7 @@ export default function BrowsePage() {
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   const [flashBg, setFlashBg] = useState<'green' | 'red' | null>(null);
   const [btnPop, setBtnPop] = useState<'like' | 'pass' | null>(null);
+  const [myProfile, setMyProfile] = useState<any>(null);
   const cardKey = useRef(0);
 
   const isMale = (g: string) => {
@@ -145,6 +146,7 @@ export default function BrowsePage() {
       setMyId(user.id);
       const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (!me) { router.push('/signup'); return; }
+      setMyProfile(me);
       if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
         router.push('/payment');
         return;
@@ -265,6 +267,8 @@ export default function BrowsePage() {
         console.error('Check like error:', checkErr);
       }
 
+      const myName = myProfile?.full_name || 'Someone';
+
       if (m?.length) {
         const { error: matchErr } = await supabase.from('matches').insert({ user1_id: myId, user2_id: p.id });
         if (matchErr) {
@@ -272,9 +276,29 @@ export default function BrowsePage() {
           toast.error(`Match failed: ${matchErr.message}`);
         } else {
           toast.success(`💕 Match with ${p.full_name}!`);
+          // Trigger Match notification to the other user
+          fetch('/api/push-notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipientId: p.id,
+              type: 'match',
+              senderName: myName,
+            })
+          }).catch(err => console.error('Error triggering match push:', err));
         }
       } else {
         toast.success('Liked! 💖', { duration: 1200 });
+        // Trigger Like notification to the other user
+        fetch('/api/push-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientId: p.id,
+            type: 'like',
+            senderName: myName,
+          })
+        }).catch(err => console.error('Error triggering like push:', err));
       }
     } catch (err: any) {
       toast.error(err.message || 'Something went wrong');

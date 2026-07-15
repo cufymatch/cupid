@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
+import PushInitializer from "@/components/PushInitializer";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,6 +46,7 @@ export default function RootLayout({
         />
       </head>
       <body>
+        <PushInitializer />
         {children}
         <Toaster
           position="top-center"
