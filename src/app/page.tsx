@@ -551,7 +551,7 @@ export default function LandingPage() {
       {/* Exquisite Pricing Section */}
       <section id="pricing" className="py-24 px-6 md:px-12 max-w-4xl mx-auto relative z-10">
         <div className="text-center mb-12 reveal-up reveal-on-scroll">
-          <p className="text-xs font-bold text-[#FF6A39] uppercase tracking-widest mb-3">Single Pricing</p>
+          <p className="text-xs font-bold text-[#FF6A39] uppercase tracking-widest mb-3">Subscription Plans</p>
           <h2 className="font-serif text-4xl md:text-5xl font-bold">
             Simple, Transparent Entry.
           </h2>
@@ -559,27 +559,32 @@ export default function LandingPage() {
 
         <div className="p-10 md:p-14 rounded-[40px] glass-card text-center shadow-2xl max-w-xl mx-auto reveal-scale reveal-on-scroll">
           <span className="px-4 py-1.5 rounded-full text-[10px] font-black bg-[#FF6A39]/5 text-[#FF6A39] uppercase tracking-wider mb-6 inline-block">
-            Verified Monthly Access
+            Verified Access Options
           </span>
 
-          <div className="flex flex-col items-center justify-center gap-2 mb-6">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-bold text-gray-500">Boys:</span>
-              <span className="text-xl font-bold text-[#FF6A39]">₹</span>
-              <span className="font-serif text-5xl font-extrabold text-[#1E1E1E]">{prices.malePrice}</span>
-              <span className="text-xs text-gray-400">/ month</span>
+          <div className="mb-8 max-w-sm mx-auto text-left flex flex-col gap-3">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <span className="text-sm font-extrabold text-gray-500">Girls:</span>
+              <span className="font-serif text-2xl font-black text-[#FF6A39]">FREE</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-bold text-gray-500">Girls:</span>
-              {prices.femalePrice > 0 ? (
-                <>
-                  <span className="text-xl font-bold text-[#FF6A39]">₹</span>
-                  <span className="font-serif text-5xl font-extrabold text-[#1E1E1E]">{prices.femalePrice}</span>
-                  <span className="text-xs text-gray-400">/ month</span>
-                </>
-              ) : (
-                <span className="font-serif text-4xl font-black text-[#FF6A39]">FREE</span>
-              )}
+            
+            <div className="text-sm font-extrabold text-gray-500 mb-1 pt-2">Boys Verification Plans:</div>
+            
+            <div className="flex justify-between items-center py-2.5 px-4 rounded-2xl bg-gray-50/50 border border-gray-100">
+              <span className="text-xs font-extrabold text-gray-600">1 Day Access</span>
+              <span className="font-serif text-base font-black text-gray-800">₹49</span>
+            </div>
+            <div className="flex justify-between items-center py-2.5 px-4 rounded-2xl bg-[#FF6A39]/5 border border-[#FF6A39]/10">
+              <span className="text-xs font-extrabold text-gray-700">7 Days Access (1 Week)</span>
+              <span className="font-serif text-base font-black text-[#FF6A39]">₹99</span>
+            </div>
+            <div className="flex justify-between items-center py-2.5 px-4 rounded-2xl bg-gray-50/50 border border-gray-100">
+              <span className="text-xs font-extrabold text-gray-600">15 Days Access</span>
+              <span className="font-serif text-base font-black text-gray-800">₹149</span>
+            </div>
+            <div className="flex justify-between items-center py-2.5 px-4 rounded-2xl bg-gray-50/50 border border-gray-100">
+              <span className="text-xs font-extrabold text-gray-600">30 Days (1 Month)</span>
+              <span className="font-serif text-base font-black text-gray-800">₹249</span>
             </div>
           </div>
 
