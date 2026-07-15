@@ -57,6 +57,23 @@ export default function MatchesPage() {
     const rawMatches = matchesData || [];
     const rawLikes = likesData || [];
 
+    // Fetch the latest message for each match
+    const matchIds = rawMatches.map((m: any) => m.id);
+    const latestMessagesMap: { [key: string]: any } = {};
+    if (matchIds.length > 0) {
+      const { data: latestMsgs } = await supabase
+        .from('messages')
+        .select('id, match_id, created_at, content, sender_id')
+        .in('match_id', matchIds)
+        .order('created_at', { ascending: false });
+
+      (latestMsgs || []).forEach((msg: any) => {
+        if (!latestMessagesMap[msg.match_id]) {
+          latestMessagesMap[msg.match_id] = msg;
+        }
+      });
+    }
+
     // Gather all partner and liker IDs
     const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
     const likerIds = rawLikes.map((l: any) => l.from_user_id);
@@ -76,12 +93,18 @@ export default function MatchesPage() {
 
     const enrichedMatches = rawMatches.map((m: any) => {
       const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
+      const latestMsg = latestMessagesMap[m.id] || null;
       return {
         ...m,
         other: profilesMap[otherId] || null,
         unreadCount: unreadCounts[m.id] || 0,
+        latestMessage: latestMsg,
+        sortTime: latestMsg ? new Date(latestMsg.created_at).getTime() : new Date(m.created_at).getTime(),
       };
     }).filter((m: any) => m.other !== null);
+
+    // Sort by sortTime descending
+    enrichedMatches.sort((a: any, b: any) => b.sortTime - a.sortTime);
 
     setMatches(enrichedMatches);
 
@@ -157,6 +180,28 @@ export default function MatchesPage() {
     }
   };
 
+  const formatTime = (dateString: string) => {
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) {
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+      if (diffDays === 1) {
+        return 'Yesterday';
+      }
+      if (diffDays < 7) {
+        return date.toLocaleDateString([], { weekday: 'short' });
+      }
+      return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    } catch {
+      return '';
+    }
+  };
+
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
 
   return (
@@ -228,23 +273,38 @@ export default function MatchesPage() {
                           <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
                         )}
                       </div>
-                      <div style={{ flex: 1 }}>
-                        <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5, margin: 0 }}>
                           {match.other?.full_name}
                           {match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
                             <ShieldCheck size={15} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                           )}
                         </p>
-                        <p style={{ fontSize: 12, color: '#9CA3AF', marginTop: 3 }}>{match.other?.city}{match.other?.occupation ? ` · ${match.other.occupation}` : ''}</p>
+                        <p style={{ fontSize: 13, color: match.unreadCount > 0 ? '#111827' : '#6B7280', fontWeight: match.unreadCount > 0 ? '600' : '400', marginTop: 3, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {match.latestMessage ? (
+                            match.latestMessage.sender_id === myId 
+                              ? `You: ${match.latestMessage.content}` 
+                              : match.latestMessage.content
+                          ) : (
+                            `${match.other?.city}${match.other?.occupation ? ` · ${match.other.occupation}` : ''}`
+                          )}
+                        </p>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        {match.unreadCount > 0 && (
-                          <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
-                            {match.unreadCount > 4 ? '4+' : match.unreadCount}
-                          </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+                        {match.latestMessage && (
+                          <span style={{ fontSize: 11, color: '#9CA3AF' }}>
+                            {formatTime(match.latestMessage.created_at)}
+                          </span>
                         )}
-                        <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(255,106,57,0.3)' }}>
-                          <MessageCircle size={18} color="white" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {match.unreadCount > 0 && (
+                            <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
+                              {match.unreadCount > 4 ? '4+' : match.unreadCount}
+                            </div>
+                          )}
+                          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,106,57,0.2)' }}>
+                            <MessageCircle size={16} color="white" />
+                          </div>
                         </div>
                       </div>
                     </div>
