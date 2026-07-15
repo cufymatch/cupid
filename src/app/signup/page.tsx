@@ -480,7 +480,7 @@ export default function SignupPage() {
       }
 
       if (getMyPrice() > 0) {
-        toast.success(`Profile created! Proceed to pay ₹${getMyPrice()}.`);
+        toast.success('Profile created! Choose a subscription plan.');
         router.push('/payment');
       } else {
         toast.success('Profile created! Under review.');
@@ -866,7 +866,7 @@ export default function SignupPage() {
               <p className="text-sm font-medium text-[#1C1917]/60 mb-6 leading-relaxed">
                 {getMyPrice() > 0 ? (
                   <>
-                    Your profile looks great. Now complete the payment of <strong className="text-[#FF6A39]">₹{getMyPrice()}</strong> to go live. We'll manually review your profile within 24 hours.
+                    Your profile looks great. Now choose a subscription plan to go live. We'll manually review your profile within 24 hours.
                   </>
                 ) : (
                   <>

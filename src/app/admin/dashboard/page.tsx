@@ -576,12 +576,32 @@ export default function AdminDashboard() {
       
       const now = new Date();
       let expires_at = null;
+      let planDays = 30;
+      let planAmount = 249;
+
+      const planPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
+      const selectedPlan = planPrompt?.answer || '30days';
+
+      if (selectedPlan === '1day') {
+        planDays = 1;
+        planAmount = 49;
+      } else if (selectedPlan === '7days') {
+        planDays = 7;
+        planAmount = 99;
+      } else if (selectedPlan === '15days') {
+        planDays = 15;
+        planAmount = 149;
+      } else {
+        planDays = 30;
+        planAmount = 249;
+      }
+
       if (isMale(gender)) {
-        const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        const expires = new Date(now.getTime() + planDays * 24 * 60 * 60 * 1000);
         expires_at = expires.toISOString();
       }
 
-      const pricePaid = isMale(gender) ? malePrice : femalePrice;
+      const pricePaid = isMale(gender) ? planAmount : 0;
       const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
       updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(pricePaid) });
 
@@ -595,7 +615,7 @@ export default function AdminDashboard() {
         }
       });
       
-      const planMsg = isMale(gender) ? 'live for 30 days!' : 'live with Lifetime plan!';
+      const planMsg = isMale(gender) ? `live for ${planDays} days!` : 'live with Lifetime plan!';
       toast.success(`✅ ${name}'s profile is now ${planMsg}`);
       
       if (email) {
@@ -708,14 +728,34 @@ export default function AdminDashboard() {
       
       const now = new Date();
       let expires_at = null;
+      let planDays = 30;
+      let planAmount = 249;
+
+      const planPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
+      const selectedPlan = planPrompt?.answer || '30days';
+
+      if (selectedPlan === '1day') {
+        planDays = 1;
+        planAmount = 49;
+      } else if (selectedPlan === '7days') {
+        planDays = 7;
+        planAmount = 99;
+      } else if (selectedPlan === '15days') {
+        planDays = 15;
+        planAmount = 149;
+      } else {
+        planDays = 30;
+        planAmount = 249;
+      }
+
       if (isMale(gender)) {
-        const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        const expires = new Date(now.getTime() + planDays * 24 * 60 * 60 * 1000);
         expires_at = expires.toISOString();
       }
 
       const existingAmountPaidPrompt = pData?.prompts?.find((pr: any) => pr.question === '_metadata_amount_paid');
-      const existingAmount = existingAmountPaidPrompt ? Number(existingAmountPaidPrompt.answer) || 0 : (isMale(gender) ? 99 : 0);
-      const newAmount = existingAmount + (isMale(gender) ? malePrice : femalePrice);
+      const existingAmount = existingAmountPaidPrompt ? Number(existingAmountPaidPrompt.answer) || 0 : 0;
+      const newAmount = existingAmount + (isMale(gender) ? planAmount : 0);
 
       const updatedPrompts = (pData?.prompts || []).filter((pr: any) => pr.question !== '_metadata_amount_paid');
       updatedPrompts.push({ question: '_metadata_amount_paid', answer: String(newAmount) });
@@ -730,7 +770,7 @@ export default function AdminDashboard() {
         }
       });
       
-      const planMsg = isMale(gender) ? 'renewed for 30 days!' : 'renewed with Lifetime plan!';
+      const planMsg = isMale(gender) ? `renewed for ${planDays} days!` : 'renewed with Lifetime plan!';
       toast.success(`✅ Plan for ${name} ${planMsg}`);
       
       if (email) {
@@ -1609,7 +1649,7 @@ export default function AdminDashboard() {
         {filter === 'settings' && (
           <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 32, boxShadow: '0 4px 20px rgba(0,0,0,0.05)', maxWidth: 480, margin: '20px auto' }}>
             <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 22, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Global App Settings</h2>
-            <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Set the verification fees for boys and girls across the platform.</p>
+            <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Set legacy fallback verification fees. The active subscription plans are: ₹49/day, ₹99/week, ₹149/15 days, and ₹249/month.</p>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 28 }}>
               <div>
@@ -1892,6 +1932,21 @@ export default function AdminDashboard() {
                               📸 @{getProfileInstagram(p).replace(/^@/, '')}
                             </span>
                           )}
+                          {(() => {
+                            const planPrompt = p.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
+                            if (!planPrompt) return null;
+                            const planLabelMap: { [key: string]: string } = {
+                              '1day': '1 Day (₹49)',
+                              '7days': '7 Days (₹99)',
+                              '15days': '15 Days (₹149)',
+                              '30days': '30 Days (₹249)'
+                            };
+                            return (
+                              <span style={{ fontSize: 11, fontWeight: 700, background: '#FFF7ED', color: '#C2410C', border: '1px solid #FED7AA', borderRadius: 999, padding: '2px 8px' }}>
+                                💎 Plan: {planLabelMap[planPrompt.answer] || planPrompt.answer}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
 
