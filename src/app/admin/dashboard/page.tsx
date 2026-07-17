@@ -1953,13 +1953,13 @@ export default function AdminDashboard() {
 
                       {/* Action buttons */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                        {/* Archive Details Toggle */}
-                        {filter === 'archive' && (
+                        {/* Archive / Approved Details Toggle */}
+                        {(filter === 'archive' || filter === 'approved') && (
                           <button
                             onClick={() => handleExpandProfile(p.id)}
                             style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 10, padding: '7px 14px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
                           >
-                            {expandedProfileId === p.id ? '✕ Close Details' : '📁 Show Details'}
+                            {expandedProfileId === p.id ? '✕ Close Details' : filter === 'approved' ? '❤️ Show Matches' : '📁 Show Details'}
                           </button>
                         )}
 
@@ -2131,12 +2131,14 @@ export default function AdminDashboard() {
                               <Phone size={13} color="#9CA3AF" /> {getProfilePhone(p) || 'No phone saved'}
                             </span>
                           </div>
-                          <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
-                            <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Archived Reason</span>
-                            <span style={{ fontSize: 13, color: '#111827', fontWeight: 700 }}>
-                              {isArchived ? (p.prompts?.find((x: any) => x.question === '_metadata_deletion_reason')?.answer || 'Deleted own account') : 'Male Plan Expired'}
-                            </span>
-                          </div>
+                          {filter === 'archive' && (
+                            <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
+                              <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Archived Reason</span>
+                              <span style={{ fontSize: 13, color: '#111827', fontWeight: 700 }}>
+                                {isArchived ? (p.prompts?.find((x: any) => x.question === '_metadata_deletion_reason')?.answer || 'Deleted own account') : 'Male Plan Expired'}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Matches Statistics */}
