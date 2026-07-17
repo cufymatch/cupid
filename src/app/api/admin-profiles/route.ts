@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
         const partnerIds = matchesData.map((m: any) => m.user1_id === userId ? m.user2_id : m.user1_id);
         const { data: partners, error: partnersError } = await adminClient
           .from('profiles')
-          .select('id, full_name, age, city, gender, email, phone')
+          .select('id, full_name, age, city, gender, prompts')
           .in('id', partnerIds);
 
         if (partnersError) throw partnersError;
