@@ -72,32 +72,33 @@ export default function AdminDashboard() {
   const [viewingUpiFor, setViewingUpiFor] = useState<any | null>(null);
 
   useEffect(() => {
-    // Layer 1: Quick client-side sessionStorage check
-    if (typeof window !== 'undefined' && !sessionStorage.getItem('cupid_admin')) {
-      router.push('/admin');
-      return;
-    }
-    // Layer 2: Verify real Supabase session + email match
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const verifyAdminAccess = async () => {
       const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+      const { data: { session } } = await supabase.auth.getSession();
+
       if (!session || session.user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
-        sessionStorage.removeItem('cupid_admin');
         router.push('/admin');
         return;
       }
-    });
-    if (typeof window !== 'undefined') {
-      setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || 'service_p8y3agz');
-      setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || 'template_4s1jrqo');
-      setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '8kNhwHhYF9j9EGpzy');
-      setEmailJsPrivateKey(localStorage.getItem('cupid_ejs_private') || '');
-    }
-    // Load config on mount
-    fetchAppConfig().then(config => {
-      setMalePrice(config.malePrice);
-      setFemalePrice(config.femalePrice);
-    });
-  }, []);
+
+      if (typeof window !== 'undefined') {
+        setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || 'service_p8y3agz');
+        setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || 'template_4s1jrqo');
+        setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '8kNhwHhYF9j9EGpzy');
+        setEmailJsPrivateKey(localStorage.getItem('cupid_ejs_private') || '');
+      }
+
+      try {
+        const config = await fetchAppConfig();
+        setMalePrice(config.malePrice);
+        setFemalePrice(config.femalePrice);
+      } catch (err) {
+        console.warn('Failed to load app config', err);
+      }
+    };
+
+    verifyAdminAccess();
+  }, [router]);
 
   const isMale = (g: string) => {
     if (!g) return false;

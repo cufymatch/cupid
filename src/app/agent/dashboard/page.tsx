@@ -58,10 +58,12 @@ export default function AgentDashboardPage() {
   useEffect(() => { fetchDashboardData(); }, []);
 
   const fetchDashboardData = async () => {
-    const token = localStorage.getItem('cupid_agent_token');
-    if (!token) { router.push('/agent/login'); return; }
     try {
-      const res = await fetch('/api/agent/dashboard', { headers: { 'Authorization': `Bearer ${token}` } });
+      const token = typeof window !== 'undefined' ? localStorage.getItem('cupid_agent_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch('/api/agent/dashboard', { credentials: 'include', headers });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to fetch data');
       setAgent(data.agent);
@@ -85,10 +87,14 @@ export default function AgentDashboardPage() {
     }
     setSavingUpi(true);
     try {
-      const token = localStorage.getItem('cupid_agent_token');
+      const token = typeof window !== 'undefined' ? localStorage.getItem('cupid_agent_token') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch('/api/agent/update-upi', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        credentials: 'include',
+        headers,
         body: JSON.stringify({ upi_id: upiInput.trim() }),
       });
       const data = await res.json();
@@ -117,10 +123,14 @@ export default function AgentDashboardPage() {
     }
     setSubmittingWithdraw(true);
     try {
-      const token = localStorage.getItem('cupid_agent_token');
+      const token = typeof window !== 'undefined' ? localStorage.getItem('cupid_agent_token') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch('/api/agent/withdraw', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        credentials: 'include',
+        headers,
         body: JSON.stringify({ upi_id: effectiveUpi }),
       });
       const data = await res.json();
@@ -135,8 +145,11 @@ export default function AgentDashboardPage() {
   };
 
   const handleLogout = async () => {
-    const token = localStorage.getItem('cupid_agent_token');
-    if (token) await fetch('/api/agent/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    const token = typeof window !== 'undefined' ? localStorage.getItem('cupid_agent_token') : null;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    await fetch('/api/agent/logout', { method: 'POST', credentials: 'include', headers });
     localStorage.removeItem('cupid_agent_token');
     router.push('/agent/login');
   };

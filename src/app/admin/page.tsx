@@ -61,9 +61,6 @@ export default function AdminLoginPage() {
         console.warn('Admin profile db initialization skipped/failed:', dbErr);
       }
 
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('cupid_admin', 'true');
-      }
       toast.success('Welcome, Admin!');
       router.push('/admin/dashboard');
     } catch (err: any) {

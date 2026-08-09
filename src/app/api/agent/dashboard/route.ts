@@ -12,7 +12,7 @@ function computeEffectiveCommission(approvedFemaleCount: number, totalReferredCo
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization') || '';
-    const token = authHeader.replace('Bearer ', '').trim();
+    const token = authHeader.replace('Bearer ', '').trim() || req.cookies.get('cupid_agent_token')?.value || '';
 
     if (!token) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

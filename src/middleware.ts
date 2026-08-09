@@ -1,0 +1,80 @@
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+const ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com').toLowerCase();
+
+export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAgentLoginRoute = pathname === '/agent/login';
+  const isAgentRoute = pathname === '/agent/dashboard' || pathname.startsWith('/agent/') || pathname.startsWith('/api/agent/');
+
+  let response = NextResponse.next({ request: { headers: request.headers } });
+
+  if (isAdminRoute) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              request.cookies.set(name, value);
+              response.cookies.set(name, value, options);
+            });
+          },
+        },
+      }
+    );
+
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
+      return NextResponse.redirect(new URL('/admin', request.url));
+    }
+
+    return response;
+  }
+
+  if (isAgentLoginRoute) {
+    return response;
+  }
+
+  if (isAgentRoute) {
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '').trim() || request.cookies.get('cupid_agent_token')?.value || '';
+    if (!token) {
+      if (pathname.startsWith('/api/agent/')) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      return NextResponse.redirect(new URL('/agent/login', request.url));
+    }
+
+    const { createClient } = await import('@supabase/supabase-js');
+    const adminClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    const { data: session, error } = await adminClient
+      .from('agent_sessions')
+      .select('agent_id')
+      .eq('token', token)
+      .gt('expires_at', new Date().toISOString())
+      .maybeSingle();
+
+    if (error || !session) {
+      if (pathname.startsWith('/api/agent/')) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      return NextResponse.redirect(new URL('/agent/login', request.url));
+    }
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: ['/admin/:path*', '/agent/:path*', '/api/agent/:path*'],
+};

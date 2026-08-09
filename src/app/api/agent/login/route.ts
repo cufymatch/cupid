@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -16,12 +17,20 @@ export async function POST(req: NextRequest) {
     // Query agent by username and password - only select non-sensitive fields
     const { data: agent, error } = await supabaseAdmin
       .from('agents')
-      .select('id, name, username, referral_code, profit_percentage, upi_id, total_withdrawn, college_name, created_at')
+      .select('id, name, username, referral_code, profit_percentage, upi_id, total_withdrawn, college_name, created_at, password')
       .eq('username', username)
-      .eq('password', password)
       .maybeSingle();
 
     if (error || !agent) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+
+    const storedPassword = String(agent.password || '');
+    const suppliedPassword = String(password || '');
+    const isPlaintextMatch = storedPassword === suppliedPassword;
+    const isHashedMatch = storedPassword.startsWith('sha256:') && storedPassword.slice(7) === createHash('sha256').update(suppliedPassword).digest('hex');
+
+    if (!isPlaintextMatch && !isHashedMatch) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
@@ -39,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     if (sessionErr) throw sessionErr;
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       token,
       agent: {
@@ -49,6 +58,18 @@ export async function POST(req: NextRequest) {
         profit_percentage: agent.profit_percentage
       }
     });
+
+    response.cookies.set({
+      name: 'cupid_agent_token',
+      value: token,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7
+    });
+
+    return response;
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

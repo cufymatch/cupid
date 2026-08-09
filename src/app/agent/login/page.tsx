@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
@@ -10,13 +10,6 @@ export default function AgentLoginPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const token = localStorage.getItem('cupid_agent_token');
-    if (token) {
-      router.push('/agent/dashboard');
-    }
-  }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +24,7 @@ export default function AgentLoginPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Login failed');
       }
-      localStorage.setItem('cupid_agent_token', data.token);
+      localStorage.removeItem('cupid_agent_token');
       toast.success('Logged in successfully!');
       router.push('/agent/dashboard');
     } catch (err: any) {
