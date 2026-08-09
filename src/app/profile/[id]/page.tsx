@@ -30,18 +30,12 @@ export default function ProfileViewPage() {
 
   useEffect(() => {
     const init = async () => {
-      const adminSession = typeof window !== 'undefined' && sessionStorage.getItem('cupid_admin') === 'true';
-      setIsAdmin(adminSession);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.push('/login'); return; }
 
-      let currentUserId = '';
-      if (!adminSession) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { router.push('/login'); return; }
-        currentUserId = user.id;
-        setMyId(user.id);
-      } else {
-        setMyId('admin');
-      }
+      let currentUserId = user.id;
+      setMyId(user.id);
+      setIsAdmin(false);
 
       const { data } = await supabase.from('profiles').select('*').eq('id', profileId).single();
       setProfile(data);

@@ -6,12 +6,13 @@ const ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAdminApiRoute = pathname === '/api/admin-agents' || pathname.startsWith('/api/admin-agents') || pathname === '/api/admin-profiles' || pathname.startsWith('/api/admin-profiles') || pathname === '/api/send-bulk-email' || pathname.startsWith('/api/send-bulk-email') || pathname === '/api/send-bulk-emailjs' || pathname.startsWith('/api/send-bulk-emailjs');
   const isAgentLoginRoute = pathname === '/agent/login';
   const isAgentRoute = pathname === '/agent/dashboard' || pathname.startsWith('/agent/') || pathname.startsWith('/api/agent/');
 
   let response = NextResponse.next({ request: { headers: request.headers } });
 
-  if (isAdminRoute) {
+  if (isAdminRoute || isAdminApiRoute) {
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -76,5 +77,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/agent/:path*', '/api/agent/:path*'],
+  matcher: ['/admin/:path*', '/agent/:path*', '/api/agent/:path*', '/api/admin-agents', '/api/admin-agents/:path*', '/api/admin-profiles', '/api/admin-profiles/:path*', '/api/send-bulk-email', '/api/send-bulk-emailjs'],
 };

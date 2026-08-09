@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { serviceId, templateId, publicKey, privateKey, to, subject, htmlBody } = await req.json();
+    const { serviceId, templateId, publicKey, to, subject, htmlBody } = await req.json();
 
-    if (!serviceId || !templateId || !publicKey || !to || !Array.isArray(to) || to.length === 0) {
+    const effectiveServiceId = serviceId || process.env.EMAILJS_SERVICE_ID || process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID;
+    const effectiveTemplateId = templateId || process.env.EMAILJS_TEMPLATE_ID || process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID;
+    const effectivePublicKey = publicKey || process.env.EMAILJS_PUBLIC_KEY || process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY;
+    const effectivePrivateKey = process.env.EMAILJS_PRIVATE_KEY;
+
+    if (!effectiveServiceId || !effectiveTemplateId || !effectivePublicKey || !to || !Array.isArray(to) || to.length === 0) {
       return NextResponse.json({ error: 'Missing EmailJS parameters or recipients' }, { status: 400 });
     }
 
@@ -55,9 +60,9 @@ export async function POST(req: NextRequest) {
 
       try {
         const payload: any = {
-          service_id: serviceId,
-          template_id: templateId,
-          user_id: publicKey,
+          service_id: effectiveServiceId,
+          template_id: effectiveTemplateId,
+          user_id: effectivePublicKey,
           template_params: {
             to_email: email,
             email_subject: personalisedSubject,
@@ -65,8 +70,8 @@ export async function POST(req: NextRequest) {
           }
         };
 
-        if (privateKey) {
-          payload.accessToken = privateKey;
+        if (effectivePrivateKey) {
+          payload.accessToken = effectivePrivateKey;
         }
 
         const emailJsRes = await fetch('https://api.emailjs.com/api/v1.0/email/send', {

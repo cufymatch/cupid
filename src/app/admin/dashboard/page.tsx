@@ -45,10 +45,9 @@ export default function AdminDashboard() {
   const [emailBody, setEmailBody] = useState('');
   const [emailRecipientFilter, setEmailRecipientFilter] = useState<'all' | 'expired_males' | 'deleted'>('all');
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailJsServiceId, setEmailJsServiceId] = useState('service_p8y3agz');
-  const [emailJsTemplateId, setEmailJsTemplateId] = useState('template_4s1jrqo');
-  const [emailJsPublicKey, setEmailJsPublicKey] = useState('8kNhwHhYF9j9EGpzy');
-  const [emailJsPrivateKey, setEmailJsPrivateKey] = useState('');
+  const [emailJsServiceId, setEmailJsServiceId] = useState('');
+  const [emailJsTemplateId, setEmailJsTemplateId] = useState('');
+  const [emailJsPublicKey, setEmailJsPublicKey] = useState('');
 
   // Global App settings states
   const [malePrice, setMalePrice] = useState(99);
@@ -82,10 +81,9 @@ export default function AdminDashboard() {
       }
 
       if (typeof window !== 'undefined') {
-        setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || 'service_p8y3agz');
-        setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || 'template_4s1jrqo');
-        setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '8kNhwHhYF9j9EGpzy');
-        setEmailJsPrivateKey(localStorage.getItem('cupid_ejs_private') || '');
+        setEmailJsServiceId(localStorage.getItem('cupid_ejs_service') || '');
+        setEmailJsTemplateId(localStorage.getItem('cupid_ejs_template') || '');
+        setEmailJsPublicKey(localStorage.getItem('cupid_ejs_public') || '');
       }
 
       try {
@@ -146,7 +144,6 @@ export default function AdminDashboard() {
   const getAdminToken = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      sessionStorage.removeItem('cupid_admin');
       router.push('/admin');
       throw new Error('Not authenticated');
     }
@@ -278,7 +275,6 @@ export default function AdminDashboard() {
   const callAdminApi = async (body: any) => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      sessionStorage.removeItem('cupid_admin');
       router.push('/admin');
       throw new Error('Not authenticated');
     }
@@ -301,7 +297,6 @@ export default function AdminDashboard() {
   const fetchReports = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      sessionStorage.removeItem('cupid_admin');
       router.push('/admin');
       return;
     }
@@ -404,7 +399,6 @@ export default function AdminDashboard() {
   const fetchProfiles = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      sessionStorage.removeItem('cupid_admin');
       router.push('/admin');
       return;
     }
@@ -546,10 +540,9 @@ export default function AdminDashboard() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          serviceId: emailJsServiceId || 'service_p8y3agz',
-          templateId: emailJsTemplateId || 'template_4s1jrqo',
-          publicKey: emailJsPublicKey || '8kNhwHhYF9j9EGpzy',
-          privateKey: emailJsPrivateKey,
+          serviceId: emailJsServiceId,
+          templateId: emailJsTemplateId,
+          publicKey: emailJsPublicKey,
           to,
           subject,
           htmlBody
@@ -968,11 +961,10 @@ export default function AdminDashboard() {
 
     setSendingEmail(true);
     
-    // Save to localStorage for convenience next time
+    // Persist non-secret values for convenience next time
     localStorage.setItem('cupid_ejs_service', emailJsServiceId);
     localStorage.setItem('cupid_ejs_template', emailJsTemplateId);
     localStorage.setItem('cupid_ejs_public', emailJsPublicKey);
-    localStorage.setItem('cupid_ejs_private', emailJsPrivateKey);
 
     // Make HTML templates look premium
     const formattedHtml = `
@@ -1013,7 +1005,6 @@ export default function AdminDashboard() {
           serviceId: emailJsServiceId,
           templateId: emailJsTemplateId,
           publicKey: emailJsPublicKey,
-          privateKey: emailJsPrivateKey,
           to: recipients,
           subject: emailSubject,
           htmlBody: formattedHtml
@@ -1051,7 +1042,6 @@ export default function AdminDashboard() {
   };
 
   const logout = () => {
-    sessionStorage.removeItem('cupid_admin');
     router.push('/admin');
   };
 
@@ -1343,7 +1333,6 @@ export default function AdminDashboard() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Private Key (Optional)</label>
-                <input type="password" value={emailJsPrivateKey} onChange={e => setEmailJsPrivateKey(e.target.value)} placeholder="Private Key / Token" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
               </div>
             </div>
 
