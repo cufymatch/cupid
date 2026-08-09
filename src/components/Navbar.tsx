@@ -38,34 +38,39 @@ export default function Navbar({ active }: NavProps) {
 
       // Check notifications function
       const checkNotifications = async () => {
-        // Check unread messages count
-        const { count: unreadMsgs } = await supabase
-          .from('messages')
-          .select('id', { count: 'exact', head: true })
-          .neq('sender_id', user.id)
-          .eq('read', false);
+        try {
+          const [unreadRes, likesRes, matchesRes] = await Promise.all([
+            supabase
+              .from('messages')
+              .select('id', { count: 'exact', head: true })
+              .neq('sender_id', user.id)
+              .eq('read', false),
+            supabase
+              .from('likes')
+              .select('from_user_id')
+              .eq('to_user_id', user.id),
+            supabase
+              .from('matches')
+              .select('user1_id, user2_id')
+              .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+          ]);
 
-        // Check incoming likes
-        const { data: incomingLikes } = await supabase
-          .from('likes')
-          .select('from_user_id')
-          .eq('to_user_id', user.id);
+          const unreadMsgs = unreadRes.count || 0;
+          const incomingLikes = likesRes.data || [];
+          const matches = matchesRes.data || [];
 
-        // Check active matches
-        const { data: matches } = await supabase
-          .from('matches')
-          .select('user1_id, user2_id')
-          .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`);
+          const matchedIds = new Set(
+            matches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id)
+          );
 
-        const matchedIds = new Set(
-          (matches || []).map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id)
-        );
+          const pendingLikesCount = incomingLikes.filter(
+            (l: any) => !matchedIds.has(l.from_user_id)
+          ).length;
 
-        const pendingLikesCount = (incomingLikes || []).filter(
-          (l: any) => !matchedIds.has(l.from_user_id)
-        ).length;
-
-        setHasNotification((unreadMsgs || 0) > 0 || pendingLikesCount > 0);
+          setHasNotification(unreadMsgs > 0 || pendingLikesCount > 0);
+        } catch (e) {
+          console.error("Error checking notifications:", e);
+        }
       };
 
       await checkNotifications();

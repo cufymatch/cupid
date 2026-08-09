@@ -16,118 +16,132 @@ export default function MatchesPage() {
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
 
   const loadData = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { router.push('/login'); return; }
-    setMyId(user.id);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.push('/login'); return; }
+      setMyId(user.id);
 
-    const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-    if (!me) { router.push('/signup'); return; }
-    if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
-      router.push('/payment');
-      return;
-    }
-    if (me.status !== 'approved') { router.push('/pending'); return; }
+      // Run independent user profile & initial checks in parallel with core matches/likes data
+      const [meRes, matchesRes, likesRes, unreadRes] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.from('matches').select('*').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`).order('created_at', { ascending: false }),
+        supabase.from('likes').select('*').eq('to_user_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('messages').select('match_id, id').neq('sender_id', user.id).eq('read', false)
+      ]);
 
-    // Fetch matches
-    const { data: matchesData } = await supabase
-      .from('matches')
-      .select('*')
-      .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-      .order('created_at', { ascending: false });
+      const me = meRes.data;
+      if (!me) { router.push('/signup'); return; }
+      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+        router.push('/payment');
+        return;
+      }
+      if (me.status !== 'approved') { router.push('/pending'); return; }
 
-    // Fetch incoming likes
-    const { data: likesData } = await supabase
-      .from('likes')
-      .select('*')
-      .eq('to_user_id', user.id)
-      .order('created_at', { ascending: false });
+      const rawMatches = matchesRes.data || [];
+      const rawLikes = likesRes.data || [];
+      const unreadMessages = unreadRes.data || [];
 
-    // Fetch unread messages count
-    const { data: unreadMessages } = await supabase
-      .from('messages')
-      .select('match_id, id')
-      .neq('sender_id', user.id)
-      .eq('read', false);
+      const unreadCounts: { [key: string]: number } = {};
+      unreadMessages.forEach((msg: any) => {
+        unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
+      });
 
-    const unreadCounts: { [key: string]: number } = {};
-    (unreadMessages || []).forEach((msg: any) => {
-      unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
-    });
+      // Gather all partner and liker IDs
+      const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
+      const likerIds = rawLikes.map((l: any) => l.from_user_id);
+      const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
 
-    const rawMatches = matchesData || [];
-    const rawLikes = likesData || [];
+      const matchIds = rawMatches.map((m: any) => m.id);
 
-    // Fetch the latest message for each match
-    const matchIds = rawMatches.map((m: any) => m.id);
-    const latestMessagesMap: { [key: string]: any } = {};
-    if (matchIds.length > 0) {
-      const { data: latestMsgs } = await supabase
-        .from('messages')
-        .select('id, match_id, created_at, content, sender_id')
-        .in('match_id', matchIds)
-        .order('created_at', { ascending: false });
+      // Fetch latest messages and profiles in parallel
+      const [latestMsgsRes, profilesRes] = await Promise.all([
+        matchIds.length > 0
+          ? supabase.from('messages').select('id, match_id, created_at, content, sender_id').in('match_id', matchIds).order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
+        allUserIds.length > 0
+          ? supabase.from('profiles').select('id, full_name, age, gender, city, occupation, photos, bio, prompts').in('id', allUserIds)
+          : Promise.resolve({ data: [] })
+      ]);
 
-      (latestMsgs || []).forEach((msg: any) => {
+      const latestMsgs = latestMsgsRes.data || [];
+      const profilesData = profilesRes.data || [];
+
+      const latestMessagesMap: { [key: string]: any } = {};
+      latestMsgs.forEach((msg: any) => {
         if (!latestMessagesMap[msg.match_id]) {
           latestMessagesMap[msg.match_id] = msg;
         }
       });
-    }
 
-    // Gather all partner and liker IDs
-    const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
-    const likerIds = rawLikes.map((l: any) => l.from_user_id);
-    const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
-
-    const profilesMap: { [key: string]: any } = {};
-    if (allUserIds.length > 0) {
-      const { data: profilesData } = await supabase
-        .from('profiles')
-        .select('id, full_name, age, gender, city, occupation, photos, bio, prompts')
-        .in('id', allUserIds);
-
-      (profilesData || []).forEach((p: any) => {
+      const profilesMap: { [key: string]: any } = {};
+      profilesData.forEach((p: any) => {
         profilesMap[p.id] = p;
       });
+
+      const enrichedMatches = rawMatches.map((m: any) => {
+        const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
+        const latestMsg = latestMessagesMap[m.id] || null;
+        return {
+          ...m,
+          other: profilesMap[otherId] || null,
+          unreadCount: unreadCounts[m.id] || 0,
+          latestMessage: latestMsg,
+          sortTime: latestMsg ? new Date(latestMsg.created_at).getTime() : new Date(m.created_at).getTime(),
+        };
+      }).filter((m: any) => m.other !== null);
+
+      // Sort by sortTime descending
+      enrichedMatches.sort((a: any, b: any) => b.sortTime - a.sortTime);
+
+      setMatches(enrichedMatches);
+
+      // Filter out profiles that are already matched
+      const matchedUserIds = new Set(enrichedMatches.map((m: any) => m.other?.id).filter(Boolean));
+      const incomingLikesList = rawLikes
+        .map((l: any) => profilesMap[l.from_user_id])
+        .filter((u: any) => u && !matchedUserIds.has(u.id));
+
+      // Sort verified profiles to the very top
+      incomingLikesList.sort((a: any, b: any) => {
+        const aVerified = a.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+        const bVerified = b.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+        if (aVerified && !bVerified) return -1;
+        if (!aVerified && bVerified) return 1;
+        return 0;
+      });
+
+      setLikesYou(incomingLikesList);
+      
+      // Persist in cache for instant sub-sequent loads
+      sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+        matches: enrichedMatches,
+        likesYou: incomingLikesList,
+        timestamp: Date.now()
+      }));
+    } catch (e) {
+      console.error("Error loading matches page data:", e);
+    } finally {
+      setLoading(false);
     }
-
-    const enrichedMatches = rawMatches.map((m: any) => {
-      const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
-      const latestMsg = latestMessagesMap[m.id] || null;
-      return {
-        ...m,
-        other: profilesMap[otherId] || null,
-        unreadCount: unreadCounts[m.id] || 0,
-        latestMessage: latestMsg,
-        sortTime: latestMsg ? new Date(latestMsg.created_at).getTime() : new Date(m.created_at).getTime(),
-      };
-    }).filter((m: any) => m.other !== null);
-
-    // Sort by sortTime descending
-    enrichedMatches.sort((a: any, b: any) => b.sortTime - a.sortTime);
-
-    setMatches(enrichedMatches);
-
-    // Filter out profiles that are already matched
-    const matchedUserIds = new Set(enrichedMatches.map((m: any) => m.other?.id).filter(Boolean));
-    const incomingLikesList = rawLikes
-      .map((l: any) => profilesMap[l.from_user_id])
-      .filter((u: any) => u && !matchedUserIds.has(u.id));
-
-    // Sort verified profiles to the very top
-    incomingLikesList.sort((a: any, b: any) => {
-      const aVerified = a.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
-      const bVerified = b.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
-      if (aVerified && !bVerified) return -1;
-      if (!aVerified && bVerified) return 1;
-      return 0;
-    });
-
-    setLikesYou(incomingLikesList);
-    setLoading(false);
   };
 
   useEffect(() => {
+    // 1. Instantly load from cache if available to prevent blank screens/blocking skeletons
+    const cached = sessionStorage.getItem('cupid_matches_data');
+    if (cached) {
+      try {
+        const { matches: cachedMatches, likesYou: cachedLikes } = JSON.parse(cached);
+        if (cachedMatches || cachedLikes) {
+          setMatches(cachedMatches || []);
+          setLikesYou(cachedLikes || []);
+          setLoading(false);
+        }
+      } catch (e) {
+        console.error("Failed to parse cached matches data", e);
+      }
+    }
+
+    // 2. Fetch fresh data in the background
     loadData();
 
     const dbSub = supabase

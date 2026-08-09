@@ -34,25 +34,47 @@ export default function MyProfilePage() {
   const [submittingVerification, setSubmittingVerification] = useState(false);
 
   useEffect(() => {
+    // 1. Instantly load user profile from sessionStorage cache if available to prevent blank page transition
+    const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
+    if (cachedProfile) {
+      try {
+        const parsed = JSON.parse(cachedProfile);
+        if (parsed) {
+          setProfile(parsed);
+        }
+      } catch (e) {
+        console.error("Failed to parse cached profile data", e);
+      }
+    }
+
+    // 2. Fetch fresh profile data in the background
     const init = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
-      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (!data) { router.push('/signup'); return; }
-      if (data.status === 'rejected') {
-        router.push('/pending');
-        return;
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { router.push('/login'); return; }
+        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        if (!data) { router.push('/signup'); return; }
+        if (data.status === 'rejected') {
+          router.push('/pending');
+          return;
+        }
+        if (data.status === 'expired' || (data.status === 'approved' && data.expires_at && new Date(data.expires_at) < new Date())) {
+          router.push('/payment');
+          return;
+        }
+        const interestedPrompt = data.prompts?.find((x: any) => x.question === '_metadata_interested_in');
+        const fallbackInterested = interestedPrompt?.answer || 'everyone';
+        const enrichedProfile = {
+          ...data,
+          interested_in: data.interested_in || fallbackInterested
+        };
+        setProfile(enrichedProfile);
+        
+        // Update cache
+        sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
+      } catch (e) {
+        console.error("Error loading profile page:", e);
       }
-      if (data.status === 'expired' || (data.status === 'approved' && data.expires_at && new Date(data.expires_at) < new Date())) {
-        router.push('/payment');
-        return;
-      }
-      const interestedPrompt = data.prompts?.find((x: any) => x.question === '_metadata_interested_in');
-      const fallbackInterested = interestedPrompt?.answer || 'everyone';
-      setProfile({
-        ...data,
-        interested_in: data.interested_in || fallbackInterested
-      });
     };
     init();
   }, []);
@@ -84,7 +106,15 @@ export default function MyProfilePage() {
 
     const { error } = await supabase.from('profiles').update(updatePayload).eq('id', profile.id);
     if (error) toast.error('Failed to save');
-    else toast.success('Profile updated!');
+    else {
+      toast.success('Profile updated!');
+      // Update cache
+      sessionStorage.setItem('cupid_my_profile_data', JSON.stringify({
+        ...profile,
+        ...updatePayload,
+        prompts: updatePayload.prompts
+      }));
+    }
     setSaving(false);
   };
   const handleDeleteAccount = async () => {

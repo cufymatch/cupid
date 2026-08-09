@@ -140,29 +140,120 @@ export default function BrowsePage() {
   };
 
   useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
-      setMyId(user.id);
-      const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (!me) { router.push('/signup'); return; }
-      setMyProfile(me);
-      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
-        router.push('/payment');
-        return;
+    // 1. Instantly load browse profiles from sessionStorage cache if available
+    const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
+    if (cachedProfiles) {
+      try {
+        const parsed = JSON.parse(cachedProfiles);
+        if (parsed && parsed.length > 0) {
+          setProfiles(parsed);
+          const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+          setIdx(cachedIdx ? parseInt(cachedIdx) : 0);
+          setLoading(false);
+        }
+      } catch (e) {
+        console.error("Failed to parse cached browse profiles", e);
       }
-      if (me.status !== 'approved') { router.push('/pending'); return; }
-      const { data: ls } = await supabase.from('likes').select('to_user_id').eq('from_user_id', user.id);
-      const s = new Set(ls?.map((l: any) => l.to_user_id) || []) as Set<string>;
-      setLiked(s);
+    }
 
-      const cachedFilters = sessionStorage.getItem('cupid_browse_filters');
-      const activeFilters = cachedFilters ? JSON.parse(cachedFilters) : DF;
-      setFilters(activeFilters);
+    // 2. Perform full database refresh in the background
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { router.push('/login'); return; }
+        setMyId(user.id);
 
-      const hasCache = sessionStorage.getItem('cupid_browse_profiles') !== null;
-      await load(user.id, s, activeFilters, hasCache, me);
-      setLoading(false);
+        const cachedFilters = sessionStorage.getItem('cupid_browse_filters');
+        const activeFilters = cachedFilters ? JSON.parse(cachedFilters) : DF;
+        setFilters(activeFilters);
+
+        // Build the query for fresh profiles
+        let q = supabase.from('profiles').select('*').eq('status', 'approved').neq('id', user.id);
+        if (activeFilters.gender)      q = q.eq('gender', activeFilters.gender);
+        if (activeFilters.city)        q = q.ilike('city', `%${activeFilters.city}%`);
+        if (activeFilters.looking_for) q = q.eq('looking_for', activeFilters.looking_for);
+        if (activeFilters.minAge)      q = q.gte('age', parseInt(activeFilters.minAge));
+        if (activeFilters.maxAge)      q = q.lte('age', parseInt(activeFilters.maxAge));
+
+        // Fetch independent user profiles, user likes and discovery candidates in parallel
+        const [meRes, likesRes, profilesRes] = await Promise.all([
+          supabase.from('profiles').select('*').eq('id', user.id).single(),
+          supabase.from('likes').select('to_user_id').eq('from_user_id', user.id),
+          q.order('created_at', { ascending: false })
+        ]);
+
+        const me = meRes.data;
+        if (!me) { router.push('/signup'); return; }
+        setMyProfile(me);
+        if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+          router.push('/payment');
+          return;
+        }
+        if (me.status !== 'approved') { router.push('/pending'); return; }
+
+        const ls = likesRes.data;
+        const s = new Set(ls?.map((l: any) => l.to_user_id) || []) as Set<string>;
+        setLiked(s);
+
+        const rawProfiles = profilesRes.data || [];
+        const myPref = getInterestedIn(me);
+        const now = new Date();
+
+        const filtered = rawProfiles.filter((p: any) => {
+          if (s.has(p.id)) return false;
+          
+          // Expiration check: Only males can expire
+          if (isMale(p.gender)) {
+            if (!p.expires_at) return false;
+            if (new Date(p.expires_at) < now) return false;
+          }
+
+          // Dating Preference filter
+          if (myPref === 'man' || myPref === 'male') {
+            if (!isMale(p.gender)) return false;
+          } else if (myPref === 'woman' || myPref === 'female') {
+            const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
+            if (!isF) return false;
+          } else if (myPref === 'others' || myPref === 'other') {
+            const isM = isMale(p.gender);
+            const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
+            if (isM || isF) return false;
+          }
+          
+          return true;
+        });
+
+        setProfiles(filtered);
+
+        // Restore index position based on previously viewed profile ID or index
+        let targetIdx = 0;
+        const currentId = sessionStorage.getItem('cupid_browse_current_id');
+        const hasCache = sessionStorage.getItem('cupid_browse_profiles') !== null;
+        if (hasCache && currentId) {
+          const idxFromId = filtered.findIndex((p: any) => p.id === currentId);
+          if (idxFromId !== -1) {
+            targetIdx = idxFromId;
+          } else {
+            const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+            const parsedIdx = cachedIdx ? parseInt(cachedIdx) : 0;
+            if (parsedIdx < filtered.length) {
+              targetIdx = parsedIdx;
+            }
+          }
+        }
+
+        setIdx(targetIdx);
+        setImgIdx(0);
+
+        // Update caches
+        sessionStorage.setItem('cupid_browse_profiles', JSON.stringify(filtered));
+        sessionStorage.setItem('cupid_browse_idx', targetIdx.toString());
+        sessionStorage.setItem('cupid_browse_filters', JSON.stringify(activeFilters));
+      } catch (e) {
+        console.error("Error fetching discover page data:", e);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, []);
 
