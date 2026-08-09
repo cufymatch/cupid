@@ -299,47 +299,47 @@ export default function MatchesPage() {
                         style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'box-shadow 0.2s' }}
                         onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
                         onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
-                      <div style={{ position: 'relative', flexShrink: 0 }}>
-                        <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
-                        {onlineUsers.includes(match.other?.id) && (
-                          <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
-                        )}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5, margin: 0 }}>
-                          {match.other?.full_name}
-                          {match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
-                            <ShieldCheck size={15} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                          <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
+                          {onlineUsers.includes(match.other?.id) && (
+                            <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
                           )}
-                        </p>
-                        <p style={{ fontSize: 13, color: match.unreadCount > 0 ? '#111827' : '#6B7280', fontWeight: match.unreadCount > 0 ? '600' : '400', marginTop: 3, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {match.latestMessage ? (
-                            match.latestMessage.sender_id === myId 
-                              ? `You: ${match.latestMessage.content}` 
-                              : match.latestMessage.content
-                          ) : (
-                            `${match.other?.city}${match.other?.occupation ? ` · ${match.other.occupation}` : ''}`
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5, margin: 0 }}>
+                            {match.other?.full_name}
+                            {match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
+                              <ShieldCheck size={15} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                            )}
+                          </p>
+                          <p style={{ fontSize: 13, color: match.unreadCount > 0 ? '#111827' : '#6B7280', fontWeight: match.unreadCount > 0 ? '600' : '400', marginTop: 3, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {match.latestMessage ? (
+                              match.latestMessage.sender_id === myId
+                                ? `You: ${match.latestMessage.content}`
+                                : match.latestMessage.content
+                            ) : (
+                              `${match.other?.city}${match.other?.occupation ? ` · ${match.other.occupation}` : ''}`
+                            )}
+                          </p>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+                          {match.latestMessage && (
+                            <span style={{ fontSize: 11, color: '#9CA3AF' }}>
+                              {formatTime(match.latestMessage.created_at)}
+                            </span>
                           )}
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                        {match.latestMessage && (
-                          <span style={{ fontSize: 11, color: '#9CA3AF' }}>
-                            {formatTime(match.latestMessage.created_at)}
-                          </span>
-                        )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          {match.unreadCount > 0 && (
-                            <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
-                              {match.unreadCount > 4 ? '4+' : match.unreadCount}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {match.unreadCount > 0 && (
+                              <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
+                                {match.unreadCount > 4 ? '4+' : match.unreadCount}
+                              </div>
+                            )}
+                            <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,106,57,0.2)' }}>
+                              <MessageCircle size={16} color="white" />
                             </div>
-                          )}
-                          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,106,57,0.2)' }}>
-                            <MessageCircle size={16} color="white" />
                           </div>
                         </div>
                       </div>
-                    </div>
                     </Link>
                   ))}
                 </div>
