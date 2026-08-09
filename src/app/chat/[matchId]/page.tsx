@@ -5,41 +5,24 @@ import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-/* ─── Tick component for sent messages ─── */
+/* ─── Premium tick component (WhatsApp style) ─── */
 function MessageTicks({ isTemp, isRead }: { isTemp: boolean; isRead: boolean }) {
-  if (isTemp) {
-    // Single grey tick — sending
-    return (
-      <svg width="14" height="10" viewBox="0 0 14 10" style={{ display:'inline-block', verticalAlign:'middle', marginLeft:3, opacity:0.6 }}>
-        <path d="M1 5l3 3 6-7" stroke="rgba(255,255,255,0.7)" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    );
-  }
-  if (isRead) {
-    // Double blue ticks — read
-    return (
-      <span style={{ display:'inline-flex', alignItems:'center', marginLeft:3, gap:0 }}>
-        <svg width="14" height="10" viewBox="0 0 14 10" style={{ display:'inline-block', verticalAlign:'middle' }}>
-          <path d="M1 5l3 3 6-7" stroke="#60e0ff" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round"
-            style={{ animation: 'tickPop 0.3s cubic-bezier(0.16,1,0.3,1) both' }}/>
-        </svg>
-        <svg width="14" height="10" viewBox="0 0 14 10" style={{ display:'inline-block', verticalAlign:'middle', marginLeft:-6 }}>
-          <path d="M1 5l3 3 6-7" stroke="#60e0ff" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round"
-            style={{ animation: 'tickPop 0.3s 0.08s cubic-bezier(0.16,1,0.3,1) both' }}/>
-        </svg>
-      </span>
-    );
-  }
-  // Double grey ticks — delivered
+  const color = isRead ? '#60CDFF' : 'rgba(255,255,255,0.55)';
   return (
-    <span style={{ display:'inline-flex', alignItems:'center', marginLeft:3, gap:0 }}>
-      <svg width="14" height="10" viewBox="0 0 14 10" style={{ display:'inline-block', verticalAlign:'middle' }}>
-        <path d="M1 5l3 3 6-7" stroke="rgba(255,255,255,0.7)" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-      <svg width="14" height="10" viewBox="0 0 14 10" style={{ display:'inline-block', verticalAlign:'middle', marginLeft:-6 }}>
-        <path d="M1 5l3 3 6-7" stroke="rgba(255,255,255,0.7)" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    </span>
+    <svg width="18" height="11" viewBox="0 0 18 11" fill="none"
+      style={{ display:'inline-block', verticalAlign:'middle', marginLeft:4, flexShrink:0,
+        transition: 'filter 0.3s', filter: isRead ? 'drop-shadow(0 0 3px rgba(96,205,255,0.6))' : 'none' }}>
+      {/* First checkmark */}
+      <path d="M1 5.5L4.5 9L10 2" stroke={isTemp ? 'rgba(255,255,255,0.35)' : color}
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+        style={isRead ? { animation:'tickBlue 0.25s 0s ease both' } : {}}/>
+      {/* Second checkmark — hidden when temp/sending */}
+      {!isTemp && (
+        <path d="M6 5.5L9.5 9L15 2" stroke={color}
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+          style={isRead ? { animation:'tickBlue 0.25s 0.1s ease both' } : {}}/>
+      )}
+    </svg>
   );
 }
 
@@ -275,8 +258,6 @@ export default function ChatPage() {
       setMessages(prev => prev.filter(m => m.id !== tempId));
     } finally {
       setSending(false);
-      // Keep focus without causing any layout shift
-      requestAnimationFrame(() => inputRef.current?.focus());
     }
   };
 
@@ -294,9 +275,9 @@ export default function ChatPage() {
           from { opacity:0; transform:translateY(8px) scale(0.97); }
           to   { opacity:1; transform:translateY(0) scale(1); }
         }
-        @keyframes tickPop {
-          from { opacity:0; transform:scale(0.5); }
-          to   { opacity:1; transform:scale(1); }
+        @keyframes tickBlue {
+          from { stroke: rgba(255,255,255,0.55); }
+          to   { stroke: #60CDFF; }
         }
         .msg-bubble { animation: msgIn 0.22s cubic-bezier(0.16,1,0.3,1) both; }
         #chat-msgs { overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
@@ -452,7 +433,11 @@ export default function ChatPage() {
           />
           <button
             className="send-btn"
-            onClick={sendMessage}
+            onPointerDown={(e) => {
+              // Prevent textarea from losing focus = keyboard stays open = NO jump
+              e.preventDefault();
+              sendMessage();
+            }}
             disabled={!newMsg.trim() || sending}
             style={{
               width:44, height:44, borderRadius:'50%',
