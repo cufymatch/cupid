@@ -6,7 +6,7 @@ const ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
-  const isAdminLoginPage = pathname === '/admin';
+  const isAdminLoginPage = pathname === '/admin' || pathname === '/admin/';
   const isAdmin2fa = pathname.startsWith('/admin/2fa');
   const isAdminApiRoute = pathname === '/api/admin-agents' || pathname.startsWith('/api/admin-agents') || pathname === '/api/admin-profiles' || pathname.startsWith('/api/admin-profiles') || pathname === '/api/send-bulk-email' || pathname.startsWith('/api/send-bulk-email') || pathname === '/api/send-bulk-emailjs' || pathname.startsWith('/api/send-bulk-emailjs');
   const isAgentLoginRoute = pathname === '/agent/login';
@@ -40,7 +40,9 @@ export async function middleware(request: NextRequest) {
 
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
-      return NextResponse.redirect(new URL('/admin', request.url));
+      const loginUrl = new URL('/admin', request.url);
+      loginUrl.search = '';
+      return NextResponse.redirect(loginUrl);
     }
 
     // Enforce 2FA if configured for this admin in profiles prompts
