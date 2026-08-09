@@ -17,8 +17,23 @@ export default function MatchesPage() {
 
   const loadData = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
+      let sessionUser = null;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        sessionUser = session?.user || null;
+      } catch {}
+
+      if (!sessionUser) {
+        const { data: { user } } = await supabase.auth.getUser();
+        sessionUser = user;
+      }
+
+      if (!sessionUser) {
+        router.push('/login');
+        return;
+      }
+
+      const user = sessionUser;
       setMyId(user.id);
 
       // Run independent user profile & initial checks in parallel with core matches/likes data
@@ -153,7 +168,8 @@ export default function MatchesPage() {
 
     let presenceChannel: any;
     const setupPresence = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const session = (await supabase.auth.getSession()).data.session;
+      const user = session?.user;
       if (!user) return;
       presenceChannel = supabase.channel('online-users', { config: { presence: { key: user.id } } });
       presenceChannel.on('presence', { event: 'sync' }, () => {

@@ -159,8 +159,23 @@ export default function BrowsePage() {
     // 2. Perform full database refresh in the background
     (async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { router.push('/login'); return; }
+        let sessionUser = null;
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          sessionUser = session?.user || null;
+        } catch {}
+
+        if (!sessionUser) {
+          const { data: { user } } = await supabase.auth.getUser();
+          sessionUser = user;
+        }
+
+        if (!sessionUser) {
+          router.push('/login');
+          return;
+        }
+
+        const user = sessionUser;
         setMyId(user.id);
 
         const cachedFilters = sessionStorage.getItem('cupid_browse_filters');

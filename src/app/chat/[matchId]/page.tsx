@@ -49,26 +49,100 @@ export default function ChatPage() {
 
   useEffect(() => {
     const init = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
+      // 1. Instantly load cached profile details if the user navigated from matches page
+      let cachedOtherUser = null;
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        if (cached) {
+          const { matches: cachedMatches } = JSON.parse(cached);
+          const foundMatch = cachedMatches?.find((m: any) => m.id === matchId);
+          if (foundMatch?.other) {
+            cachedOtherUser = foundMatch.other;
+            setOtherUser(cachedOtherUser);
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse cached match profiles:', e);
+      }
+
+      // 2. Fetch authenticated user session instantly from memory/localStorage cache
+      let sessionUser = null;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        sessionUser = session?.user || null;
+      } catch {}
+
+      if (!sessionUser) {
+        const { data: { user } } = await supabase.auth.getUser();
+        sessionUser = user;
+      }
+
+      if (!sessionUser) {
+        router.push('/login');
+        return;
+      }
+
+      const user = sessionUser;
       setMyId(user.id);
-      const { data: me } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (!me) { router.push('/signup'); return; }
+
+      // 3. Parallel fetch: Me, Messages, and Match details (only if otherUser not cached)
+      const queries: Promise<any>[] = [
+        supabase.from('profiles').select('id, full_name, status, expires_at').eq('id', user.id).single(),
+        supabase.from('messages').select('*').eq('match_id', matchId).order('created_at', { ascending: true })
+      ];
+
+      if (!cachedOtherUser) {
+        queries.push(supabase.from('matches').select('*').eq('id', matchId).single());
+      }
+
+      const results = await Promise.all(queries);
+      const meRes = results[0];
+      const messagesRes = results[1];
+      const matchRes = !cachedOtherUser ? results[2] : null;
+
+      // Handle current user validation
+      const me = meRes.data;
+      if (!me) {
+        router.push('/signup');
+        return;
+      }
       setMyName(me.full_name || 'Someone');
-      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) { router.push('/payment'); return; }
-      if (me.status !== 'approved') { router.push('/pending'); return; }
+      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+        router.push('/payment');
+        return;
+      }
+      if (me.status !== 'approved') {
+        router.push('/pending');
+        return;
+      }
 
-      const { data: match, error: matchError } = await supabase.from('matches').select('*').eq('id', matchId).single();
-      if (matchError || !match) { router.push('/matches'); return; }
-      const otherId = match.user1_id === user.id ? match.user2_id : match.user1_id;
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('id, full_name, photos, city, occupation').eq('id', otherId).single();
-      if (profileError || !profile) { router.push('/matches'); return; }
-      setOtherUser(profile);
+      // Handle other user profile (if it was not cached)
+      if (!cachedOtherUser && matchRes) {
+        const match = matchRes.data;
+        if (matchRes.error || !match) {
+          router.push('/matches');
+          return;
+        }
+        const otherId = match.user1_id === user.id ? match.user2_id : match.user1_id;
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, full_name, photos, city, occupation')
+          .eq('id', otherId)
+          .single();
+        
+        if (profileError || !profile) {
+          router.push('/matches');
+          return;
+        }
+        setOtherUser(profile);
+      }
 
-      const { data: msgs } = await supabase.from('messages').select('*').eq('match_id', matchId).order('created_at', { ascending: true });
-      setMessages(msgs || []);
+      // Handle messages load
+      setMessages(messagesRes.data || []);
       setLoading(false);
-      await supabase.from('messages').update({ read: true }).eq('match_id', matchId).neq('sender_id', user.id);
+
+      // 4. Background read status update (non-blocking)
+      supabase.from('messages').update({ read: true }).eq('match_id', matchId).neq('sender_id', user.id).then();
     };
     init();
   }, [matchId]);
@@ -88,7 +162,8 @@ export default function ChatPage() {
   useEffect(() => {
     let presenceChannel: any;
     const setup = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const session = (await supabase.auth.getSession()).data.session;
+      const user = session?.user;
       if (!user) return;
       presenceChannel = supabase.channel('online-users', { config: { presence: { key: user.id } } });
       presenceChannel.on('presence', { event: 'sync' }, () => setOnlineUsers(Object.keys(presenceChannel.presenceState())));
