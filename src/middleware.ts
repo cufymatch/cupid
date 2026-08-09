@@ -6,11 +6,18 @@ const ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAdminLoginPage = pathname === '/admin';
+  const isAdmin2fa = pathname.startsWith('/admin/2fa');
   const isAdminApiRoute = pathname === '/api/admin-agents' || pathname.startsWith('/api/admin-agents') || pathname === '/api/admin-profiles' || pathname.startsWith('/api/admin-profiles') || pathname === '/api/send-bulk-email' || pathname.startsWith('/api/send-bulk-email') || pathname === '/api/send-bulk-emailjs' || pathname.startsWith('/api/send-bulk-emailjs');
   const isAgentLoginRoute = pathname === '/agent/login';
   const isAgentRoute = pathname === '/agent/dashboard' || pathname.startsWith('/agent/') || pathname.startsWith('/api/agent/');
 
   let response = NextResponse.next({ request: { headers: request.headers } });
+
+  // Allow the admin login page and 2FA pages through without authentication
+  if (isAdminLoginPage || isAdmin2fa) {
+    return response;
+  }
 
   if (isAdminRoute || isAdminApiRoute) {
     const supabase = createServerClient(
