@@ -25,11 +25,15 @@ export async function POST(req: NextRequest) {
     if (isServiceRoleConfigured) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
       
-      // 1. Find the user in auth.users by email directly
-      const { data: authData, error: findError } = await adminClient.auth.admin.getUserByEmail(email.trim().toLowerCase());
-      if (!findError && authData?.user) {
+      // 1. Find the user in auth.users by email
+      // Note: auth.admin.getUserByEmail doesn't exist in supabase-js v2.
+      // Use listUsers with a filter instead.
+      const { data: listData, error: findError } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+      const normalizedEmail = email.trim().toLowerCase();
+      const foundUser = !findError ? (listData?.users || []).find((u: any) => u.email?.toLowerCase() === normalizedEmail) : null;
+      if (foundUser) {
         existsInAuth = true;
-        authUserId = authData.user.id;
+        authUserId = foundUser.id;
       }
       
       // 2. If user exists in Auth, fetch their profile by ID (safest method)
