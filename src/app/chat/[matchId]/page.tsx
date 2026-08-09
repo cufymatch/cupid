@@ -124,6 +124,7 @@ export default function ChatPage() {
 
     const { data: match } = await supabase.from('matches').select('id').eq('id', matchId).maybeSingle();
     if (!match) { toast.error('Match no longer active.'); router.push('/matches'); setSending(false); return; }
+    if (content.length > 2000) { toast.error('Message too long (max 2000 characters).'); setSending(false); return; }
     await supabase.from('messages').insert({ match_id: matchId, sender_id: myId, content, read: false });
     
     // Trigger push notification to otherUser
