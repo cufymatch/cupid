@@ -23,6 +23,7 @@ export default function ChatPage() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportDetails, setReportDetails] = useState('');
+  const [viewportHeight, setViewportHeight] = useState('100vh');
 
   const handleUnmatch = async () => {
     if (!otherUser) return;
@@ -150,14 +151,30 @@ export default function ChatPage() {
   useEffect(() => {
     const msgChannel = supabase.channel(`chat_messages:${matchId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` }, (payload) => {
-        setMessages(prev => [...prev, payload.new]);
+        setMessages(prev => {
+          // If we already have this message (by real ID or match by content & sender), don't duplicate
+          const exists = prev.some(
+            m => m.id === payload.new.id ||
+            (m.sender_id === payload.new.sender_id && m.content === payload.new.content && m.id.startsWith('temp-'))
+          );
+          if (exists) {
+            // Replace the temp message with the actual message to update ID and timestamp
+            return prev.map(m =>
+              (m.sender_id === payload.new.sender_id && m.content === payload.new.content && m.id.startsWith('temp-'))
+                ? payload.new
+                : m
+            );
+          }
+          return [...prev, payload.new];
+        });
+        setTimeout(() => scrollToBottom(true), 50);
       }).subscribe();
     const matchChannel = supabase.channel(`chat_match:${matchId}`)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` }, () => {
         toast.error('Connection no longer active.'); router.push('/matches');
       }).subscribe();
     return () => { supabase.removeChannel(msgChannel); supabase.removeChannel(matchChannel); };
-  }, [matchId]);
+  }, [matchId, scrollToBottom]);
 
   useEffect(() => {
     let presenceChannel: any;
@@ -186,38 +203,98 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const handleResize = () => {
+      const vv = window.visualViewport;
+      if (vv) {
+        setViewportHeight(`${vv.height}px`);
+        scrollToBottom(true);
+      }
+    };
+    window.visualViewport.addEventListener('resize', handleResize);
+    handleResize();
+    return () => {
+      window.visualViewport?.removeEventListener('resize', handleResize);
+    };
+  }, [scrollToBottom]);
+
+  useEffect(() => {
     if (!loading) scrollToBottom(messages.length <= 1);
-  }, [messages, loading]);
+  }, [messages, loading, scrollToBottom]);
 
   const sendMessage = async () => {
     const content = newMsg.trim();
     if (!content || sending) return;
     setSending(true);
     setNewMsg('');
-    // Keep keyboard alive: don't blur, immediately refocus
+    // Keep keyboard alive: don't blur, refocus
     requestAnimationFrame(() => { inputRef.current?.focus(); });
 
-    const { data: match } = await supabase.from('matches').select('id').eq('id', matchId).maybeSingle();
-    if (!match) { toast.error('Match no longer active.'); router.push('/matches'); setSending(false); return; }
-    if (content.length > 2000) { toast.error('Message too long (max 2000 characters).'); setSending(false); return; }
-    await supabase.from('messages').insert({ match_id: matchId, sender_id: myId, content, read: false });
-    
-    // Trigger push notification to otherUser
-    if (otherUser?.id) {
-      fetch('/api/push-notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipientId: otherUser.id,
-          type: 'message',
-          senderName: myName,
-          content: content,
-          url: `/chat/${matchId}`
-        })
-      }).catch(err => console.error('Error triggering message push:', err));
-    }
+    // Generate temporary ID and message structure for optimistic update
+    const tempId = `temp-${Date.now()}`;
+    const tempMsg = {
+      id: tempId,
+      match_id: matchId,
+      sender_id: myId,
+      content,
+      read: false,
+      created_at: new Date().toISOString()
+    };
 
-    setSending(false);
+    // Optimistically push the message to state instantly (0ms UI lag!)
+    setMessages(prev => [...prev, tempMsg]);
+    setTimeout(() => scrollToBottom(true), 50);
+
+    try {
+      // Perform database operations
+      const { data: match } = await supabase.from('matches').select('id').eq('id', matchId).maybeSingle();
+      if (!match) {
+        toast.error('Match no longer active.');
+        router.push('/matches');
+        setMessages(prev => prev.filter(m => m.id !== tempId));
+        setSending(false);
+        return;
+      }
+
+      if (content.length > 2000) {
+        toast.error('Message too long (max 2000 characters).');
+        setMessages(prev => prev.filter(m => m.id !== tempId));
+        setSending(false);
+        return;
+      }
+
+      const { data: insertedMsg, error: insertError } = await supabase
+        .from('messages')
+        .insert({ match_id: matchId, sender_id: myId, content, read: false })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      // Replace temporary message with the real one
+      setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
+      
+      // Trigger push notification to otherUser
+      if (otherUser?.id) {
+        fetch('/api/push-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientId: otherUser.id,
+            type: 'message',
+            senderName: myName,
+            content: content,
+            url: `/chat/${matchId}`
+          })
+        }).catch(err => console.error('Error triggering message push:', err));
+      }
+    } catch (err: any) {
+      toast.error('Failed to send: ' + err.message);
+      // Remove optimistic message if insert failed
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -237,10 +314,13 @@ export default function ChatPage() {
   return (
     <>
       <style>{CSS}</style>
-      {/* KEY FIX: position:fixed prevents ANY resize when keyboard opens on iOS */}
+      {/* Visual viewport height fix prevents any browser layout shift when keyboard is focused */}
       <div style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: viewportHeight,
         display: 'flex',
         flexDirection: 'column',
         fontFamily: 'Inter, sans-serif',

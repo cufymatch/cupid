@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
+import Link from 'next/link';
 import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -293,10 +294,11 @@ export default function MatchesPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {matches.map((match) => (
-                    <div key={match.id} onClick={() => router.push(`/chat/${match.id}`)}
-                      style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'box-shadow 0.2s' }}
-                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
-                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
+                    <Link key={match.id} href={`/chat/${match.id}`} style={{ textDecoration: 'none', display: 'block', color: 'inherit' }}>
+                      <div
+                        style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'box-shadow 0.2s' }}
+                        onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
+                        onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
                       <div style={{ position: 'relative', flexShrink: 0 }}>
                         <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
                         {onlineUsers.includes(match.other?.id) && (
@@ -338,6 +340,7 @@ export default function MatchesPage() {
                         </div>
                       </div>
                     </div>
+                    </Link>
                   ))}
                 </div>
               )}
