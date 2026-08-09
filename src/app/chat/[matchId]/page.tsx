@@ -5,22 +5,22 @@ import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-/* ─── Premium tick component (WhatsApp style) ─── */
+/* ─── Premium tick component (WhatsApp style, warm orange-brown) ─── */
 function MessageTicks({ isTemp, isRead }: { isTemp: boolean; isRead: boolean }) {
-  const color = isRead ? '#60CDFF' : 'rgba(255,255,255,0.55)';
+  // warm orangish-brown when read, soft white when delivered, very faint when sending
+  const tickColor = isTemp ? 'rgba(255,255,255,0.3)' : isRead ? '#E8914A' : 'rgba(255,255,255,0.5)';
   return (
     <svg width="18" height="11" viewBox="0 0 18 11" fill="none"
-      style={{ display:'inline-block', verticalAlign:'middle', marginLeft:4, flexShrink:0,
-        transition: 'filter 0.3s', filter: isRead ? 'drop-shadow(0 0 3px rgba(96,205,255,0.6))' : 'none' }}>
-      {/* First checkmark */}
-      <path d="M1 5.5L4.5 9L10 2" stroke={isTemp ? 'rgba(255,255,255,0.35)' : color}
-        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-        style={isRead ? { animation:'tickBlue 0.25s 0s ease both' } : {}}/>
-      {/* Second checkmark — hidden when temp/sending */}
+      style={{ display:'inline-block', verticalAlign:'middle', marginLeft:4, flexShrink:0 }}>
+      {/* First tick */}
+      <path d="M1 5.5L4.5 9L10 2"
+        stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
+        style={{ transition: 'stroke 0.35s ease' }}/>
+      {/* Second tick — hidden while sending */}
       {!isTemp && (
-        <path d="M6 5.5L9.5 9L15 2" stroke={color}
-          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-          style={isRead ? { animation:'tickBlue 0.25s 0.1s ease both' } : {}}/>
+        <path d="M6 5.5L9.5 9L15 2"
+          stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transition: 'stroke 0.35s ease' }}/>
       )}
     </svg>
   );
@@ -154,18 +154,29 @@ export default function ChatPage() {
             m => m.id === payload.new.id ||
             (m.sender_id === payload.new.sender_id && m.content === payload.new.content && typeof m.id === 'string' && m.id.startsWith('temp-'))
           );
-          if (exists) {
-            return prev.map(m =>
-              (m.sender_id === payload.new.sender_id && m.content === payload.new.content && typeof m.id === 'string' && m.id.startsWith('temp-'))
-                ? payload.new : m
+
+          let updated = exists
+            ? prev.map(m =>
+                (m.sender_id === payload.new.sender_id && m.content === payload.new.content && typeof m.id === 'string' && m.id.startsWith('temp-'))
+                  ? payload.new : m
+              )
+            : [...prev, payload.new];
+
+          // KEY FIX: If the OTHER user just sent a message, they clearly had the chat open
+          // and would have seen (read) all our previously sent messages.
+          // Mark all our messages as read locally for instant tick update.
+          if (payload.new.sender_id !== myId) {
+            updated = updated.map(m =>
+              m.sender_id === myId ? { ...m, read: true } : m
             );
           }
-          return [...prev, payload.new];
+
+          return updated;
         });
         setTimeout(() => scrollToBottom(true), 30);
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` }, (payload) => {
-        // Handle read status updates for tick animation
+        // Backup: DB-driven read status update
         setMessages(prev => prev.map(m => m.id === payload.new.id ? { ...m, read: payload.new.read } : m));
       })
       .subscribe();
@@ -174,7 +185,7 @@ export default function ChatPage() {
         toast.error('Connection no longer active.'); router.push('/matches');
       }).subscribe();
     return () => { supabase.removeChannel(msgChannel); supabase.removeChannel(matchChannel); };
-  }, [matchId, scrollToBottom, router]);
+  }, [matchId, scrollToBottom, router, myId]);
 
   /* ── Online presence ── */
   useEffect(() => {
@@ -274,10 +285,6 @@ export default function ChatPage() {
         @keyframes msgIn {
           from { opacity:0; transform:translateY(8px) scale(0.97); }
           to   { opacity:1; transform:translateY(0) scale(1); }
-        }
-        @keyframes tickBlue {
-          from { stroke: rgba(255,255,255,0.55); }
-          to   { stroke: #60CDFF; }
         }
         .msg-bubble { animation: msgIn 0.22s cubic-bezier(0.16,1,0.3,1) both; }
         #chat-msgs { overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
