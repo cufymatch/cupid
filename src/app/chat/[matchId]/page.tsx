@@ -25,6 +25,19 @@ export default function ChatPage() {
   const [reportDetails, setReportDetails] = useState('');
   const [viewportHeight, setViewportHeight] = useState('100vh');
 
+  // Scroll to bottom of the messages div - directly set scrollTop, no scrollIntoView jank
+  // MUST be defined before any useEffect that references it to avoid TDZ crash
+  const scrollToBottom = useCallback((instant = false) => {
+    const el = msgAreaRef.current;
+    if (!el) return;
+    if (instant) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (dist < 300) el.scrollTop = el.scrollHeight;
+    }
+  }, []);
+
   const handleUnmatch = async () => {
     if (!otherUser) return;
     if (!window.confirm(`Unmatch with ${otherUser.full_name}?`)) return;
@@ -197,18 +210,6 @@ export default function ChatPage() {
     };
     setup();
     return () => { if (presenceChannel) supabase.removeChannel(presenceChannel); };
-  }, []);
-
-  // Scroll to bottom of the messages div - directly set scrollTop, no scrollIntoView jank
-  const scrollToBottom = useCallback((instant = false) => {
-    const el = msgAreaRef.current;
-    if (!el) return;
-    if (instant) {
-      el.scrollTop = el.scrollHeight;
-    } else {
-      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-      if (dist < 300) el.scrollTop = el.scrollHeight;
-    }
   }, []);
 
   useEffect(() => {
