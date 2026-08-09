@@ -25,14 +25,11 @@ export async function POST(req: NextRequest) {
     if (isServiceRoleConfigured) {
       const adminClient = createClient(supabaseUrl, serviceRoleKey);
       
-      // 1. Find the user in auth.users
-      const { data: authData, error: listError } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
-      if (!listError && authData?.users) {
-        const existingUser = authData.users.find((u: any) => u.email?.toLowerCase() === email.trim().toLowerCase());
-        if (existingUser) {
-          existsInAuth = true;
-          authUserId = existingUser.id;
-        }
+      // 1. Find the user in auth.users by email directly
+      const { data: authData, error: findError } = await adminClient.auth.admin.getUserByEmail(email.trim().toLowerCase());
+      if (!findError && authData?.user) {
+        existsInAuth = true;
+        authUserId = authData.user.id;
       }
       
       // 2. If user exists in Auth, fetch their profile by ID (safest method)

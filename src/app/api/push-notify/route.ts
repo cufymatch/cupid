@@ -19,13 +19,52 @@ export async function POST(req: NextRequest) {
       {
         cookies: {
           getAll() { return cookieStore.getAll(); },
-          setAll() {}
+          setAll(cookiesToSet) {
+            try {
+              cookiesToSet.forEach(({ name, value, options }) =>
+                cookieStore.set(name, value, options)
+              );
+            } catch {}
+          }
         },
       }
     );
     const { data: { user } } = await authClient.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // 1. Fetch the sender's actual full name from profiles to prevent spoofing
+    const { data: me } = await authClient
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .single();
+    
+    const senderRealName = me?.full_name || 'Someone';
+
+    // 2. Validate that a legitimate connection exists between sender and recipient
+    if (type === 'like') {
+      const { data: likeExist } = await authClient
+        .from('likes')
+        .select('id')
+        .eq('from_user_id', user.id)
+        .eq('to_user_id', recipientId)
+        .maybeSingle();
+      
+      if (!likeExist) {
+        return NextResponse.json({ error: 'Forbidden: No like exists from you to this user' }, { status: 403 });
+      }
+    } else if (type === 'match' || type === 'message' || type === 'unmatch') {
+      const { data: matchExist } = await authClient
+        .from('matches')
+        .select('id')
+        .or(`and(user1_id.eq.${user.id},user2_id.eq.${recipientId}),and(user1_id.eq.${recipientId},user2_id.eq.${user.id})`)
+        .maybeSingle();
+
+      if (!matchExist) {
+        return NextResponse.json({ error: 'Forbidden: No match connection exists' }, { status: 403 });
+      }
     }
 
     let title = '';
@@ -35,21 +74,21 @@ export async function POST(req: NextRequest) {
     switch (type) {
       case 'like':
         title = 'New Like! 💖';
-        body = `${senderName || 'Someone'} liked your profile. Open Cupid to connect!`;
+        body = `${senderRealName} liked your profile. Open Cupid to connect!`;
         targetUrl = '/browse';
         break;
       case 'match':
         title = "It's a Match! 🔗";
-        body = `You and ${senderName || 'Someone'} are now connected. Start chatting!`;
+        body = `You and ${senderRealName} are now connected. Start chatting!`;
         targetUrl = '/matches';
         break;
       case 'message':
-        title = `${senderName || 'Someone'} sent a message 💬`;
+        title = `${senderRealName} sent a message 💬`;
         body = content || 'Sent you a message';
         break;
       case 'unmatch':
         title = 'Connection Closed 💔';
-        body = `${senderName || 'Someone'} unmatched with you.`;
+        body = `${senderRealName} unmatched with you.`;
         targetUrl = '/matches';
         break;
       default:

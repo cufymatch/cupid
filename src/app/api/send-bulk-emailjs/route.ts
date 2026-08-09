@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       user = cookieData?.user || null;
     }
     
-    const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+    const adminEmail = process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
     if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
       return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
     }
