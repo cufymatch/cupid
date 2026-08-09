@@ -480,7 +480,7 @@ export default function BrowsePage() {
       )}
       <Navbar active="browse" />
 
-      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'80px 0px 16px' }}>
+      <div style={{ paddingTop:64, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', padding:'8px 0px 16px' }}>
 
         {/* Top bar */}
         <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20, padding:'0 16px', boxSizing:'border-box' }}>

@@ -123,6 +123,10 @@ export default function ChatPage() {
 
         setMessages(msgsRes.data || []);
         setLoading(false);
+        // Scroll to bottom after DOM paints — double rAF ensures layout is complete
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          setTimeout(() => scrollToBottom(true), 50);
+        }));
 
         // 4. If otherUser not cached, fetch in background (non-blocking)
         if (!sessionStorage.getItem('cupid_matches_data')) {

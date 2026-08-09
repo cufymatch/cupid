@@ -77,7 +77,7 @@ export default function ProfileViewPage() {
       ) : (
         <Navbar active="browse" />
       )}
-      <div style={{ maxWidth: 560, margin: '0 auto', padding: '80px 20px 40px' }}>
+      <div style={{ maxWidth: 560, margin: '0 auto', padding: '16px 20px 40px' }}>
         <button onClick={() => router.back()} style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, marginBottom: 20 }}>
           <ArrowLeft size={18} /> Back
         </button>

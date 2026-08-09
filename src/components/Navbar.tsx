@@ -147,7 +147,7 @@ export default function Navbar({ active }: NavProps) {
         background: rgba(255,255,255,0.92); backdrop-filter: blur(24px);
         -webkit-backdrop-filter: blur(24px);
         border-bottom: 1px solid rgba(0,0,0,0.05);
-        padding: 14px 20px 10px;
+        padding: 10px 20px 8px;
         align-items: center; gap: 10px;
         box-shadow: 0 2px 16px rgba(0,0,0,0.04);
       }
@@ -162,7 +162,7 @@ export default function Navbar({ active }: NavProps) {
         box-shadow: 0 -4px 24px rgba(0,0,0,0.04);
       }
       /* Adjust global body padding to prevent content from hiding behind top brand bar and bottom nav */
-      body { padding-top: 56px !important; padding-bottom: 90px !important; }
+      body { padding-top: 52px !important; padding-bottom: 88px !important; }
     }
   `;
 

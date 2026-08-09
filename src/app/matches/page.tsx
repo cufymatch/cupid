@@ -243,7 +243,7 @@ export default function MatchesPage() {
     <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif' }}>
       <style>{BG}</style>
       <Navbar active="matches" />
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '90px 20px 40px' }}>
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: '16px 20px 40px' }}>
         
         {/* Header & Tabs */}
         <div style={{ marginBottom: 28 }}>

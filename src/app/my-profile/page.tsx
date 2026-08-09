@@ -364,7 +364,7 @@ export default function MyProfilePage() {
     <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif' }}>
       <style>{BG}</style>
       <Navbar active="profile" />
-      <div style={{ maxWidth: 640, margin: '0 auto', padding: '88px 20px 60px' }}>
+      <div style={{ maxWidth: 640, margin: '0 auto', padding: '16px 20px 60px' }}>
         {/* Header card */}
         <div style={{ background:'rgba(255,255,255,0.8)', backdropFilter:'blur(16px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:20, padding: 24, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 18, boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}>
           <div style={{ position: 'relative' }}>
