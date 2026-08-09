@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
-import Link from 'next/link';
 import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -110,6 +109,11 @@ export default function MatchesPage() {
       enrichedMatches.sort((a: any, b: any) => b.sortTime - a.sortTime);
 
       setMatches(enrichedMatches);
+
+      // Prefetch all chat routes in the background for instant navigation
+      enrichedMatches.forEach((m: any) => {
+        router.prefetch(`/chat/${m.id}`);
+      });
 
       // Filter out profiles that are already matched
       const matchedUserIds = new Set(enrichedMatches.map((m: any) => m.other?.id).filter(Boolean));
