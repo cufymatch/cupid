@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
       user = cookieData?.user || null;
     }
 
-    const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+    const adminEmail = process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
     if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
     );
 
     const type = req.nextUrl.searchParams.get('type');
+
     if (type === 'reports') {
       const { data, error } = await adminClient
         .from('reports')
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
       user = cookieData?.user || null;
     }
 
-    const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
+    const adminEmail = process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
     if (!user || user.email?.toLowerCase() !== adminEmail.toLowerCase()) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

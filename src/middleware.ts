@@ -1,7 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com').toLowerCase();
+// Use private ADMIN_EMAIL (not NEXT_PUBLIC_) — server-only, never sent to browser
+const ADMIN_EMAIL = (
+  process.env.ADMIN_EMAIL ||
+  process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
+  'cupid.livepro@gmail.com'
+).toLowerCase();
 
 // Paths that should NEVER be blocked or redirected
 const ALWAYS_ALLOW = ['/admin', '/admin/'];
