@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
 
 let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 if (!supabaseUrl.startsWith('http://') && !supabaseUrl.startsWith('https://')) {
@@ -7,7 +7,11 @@ if (!supabaseUrl.startsWith('http://') && !supabaseUrl.startsWith('https://')) {
 
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE1OTg4NzQxMjEsImV4cCI6MTkwNDQ1MDEyMX0.placeholder-signature';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Use createBrowserClient (from @supabase/ssr) so the session is stored in cookies
+// instead of localStorage — this is required for the middleware to read the session
+// server-side and correctly protect /admin/dashboard routes.
+export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
+
 
 
 export type Profile = {
