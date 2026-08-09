@@ -169,12 +169,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Referral code already exists' }, { status: 400 });
       }
 
+      // Hash agent password before storing
+      const { default: bcrypt } = await import('bcryptjs');
+      const hashed = await bcrypt.hash(password, 10);
+
       const { data, error } = await adminClient
         .from('agents')
         .insert({
           name,
           username,
-          password,
+          password: hashed,
           college_name,
           referral_code,
           upi_id: upi_id || null,

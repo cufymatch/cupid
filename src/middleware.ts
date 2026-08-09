@@ -36,6 +36,24 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/admin', request.url));
     }
 
+    // Enforce 2FA if configured for this admin in profiles prompts
+    try {
+      const { createClient } = await import('@supabase/supabase-js');
+      const adminClient = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+      const { data: profile } = await adminClient.from('profiles').select('prompts').eq('id', user.id).maybeSingle();
+      const meta = profile?.prompts?.find((p: any) => p.question === '_metadata_2fa');
+      const parsed = meta ? JSON.parse(meta.answer) : null;
+      if (parsed && parsed.enabled) {
+        const twofa = request.cookies.get('cupid_2fa')?.value;
+        if (!twofa) {
+          return NextResponse.redirect(new URL('/admin/2fa/verify', request.url));
+        }
+      }
+    } catch (e) {
+      // ignore and allow access if lookup fails
+      console.warn('2FA enforcement check failed', e);
+    }
+
     return response;
   }
 

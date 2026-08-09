@@ -62,7 +62,19 @@ export default function AdminLoginPage() {
       }
 
       toast.success('Welcome, Admin!');
-      router.push('/admin/dashboard');
+      try {
+        // check if admin has 2FA enabled and redirect to verify step if so
+        const { data: existingProfile } = await supabase.from('profiles').select('prompts').eq('id', adminUser.id).maybeSingle();
+        const meta = existingProfile?.prompts?.find((p: any) => p.question === '_metadata_2fa');
+        const parsed = meta ? JSON.parse(meta.answer) : null;
+        if (parsed && parsed.enabled) {
+          router.push('/admin/2fa/verify');
+        } else {
+          router.push('/admin/dashboard');
+        }
+      } catch (e) {
+        router.push('/admin/dashboard');
+      }
     } catch (err: any) {
       console.error('Admin login error:', err);
       toast.error(err.message || 'Invalid credentials');

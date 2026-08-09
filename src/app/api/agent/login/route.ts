@@ -1,6 +1,7 @@
-import { createHash } from 'crypto';
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import bcrypt from 'bcryptjs';
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,10 +28,30 @@ export async function POST(req: NextRequest) {
 
     const storedPassword = String(agent.password || '');
     const suppliedPassword = String(password || '');
-    const isPlaintextMatch = storedPassword === suppliedPassword;
-    const isHashedMatch = storedPassword.startsWith('sha256:') && storedPassword.slice(7) === createHash('sha256').update(suppliedPassword).digest('hex');
 
-    if (!isPlaintextMatch && !isHashedMatch) {
+    let passwordOk = false;
+    // bcrypt hash
+    if (storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$') || storedPassword.startsWith('$2y$')) {
+      passwordOk = await bcrypt.compare(suppliedPassword, storedPassword);
+    } else {
+      // legacy: plaintext or sha256: prefixed
+      if (storedPassword === suppliedPassword) {
+        passwordOk = true;
+        // migrate to bcrypt
+        const hashed = await bcrypt.hash(suppliedPassword, 10);
+        await supabaseAdmin.from('agents').update({ password: hashed }).eq('id', agent.id);
+      } else if (storedPassword.startsWith('sha256:')) {
+        const legacy = storedPassword.slice(7);
+        const suppliedHash = crypto.createHash('sha256').update(suppliedPassword).digest('hex');
+        if (suppliedHash === legacy) {
+          passwordOk = true;
+          const hashed = await bcrypt.hash(suppliedPassword, 10);
+          await supabaseAdmin.from('agents').update({ password: hashed }).eq('id', agent.id);
+        }
+      }
+    }
+
+    if (!passwordOk) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
