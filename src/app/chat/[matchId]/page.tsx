@@ -2,8 +2,45 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX } from 'lucide-react';
+import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const STICKERS = [
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f44b/512.webp', emoji: '👋' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f60d/512.webp', emoji: '😍' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f618/512.webp', emoji: '😘' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f970/512.webp', emoji: '🥰' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f917/512.webp', emoji: '🤗' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f61c/512.webp', emoji: '😜' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f496/512.webp', emoji: '💖' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f339/512.webp', emoji: '🌹' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.webp', emoji: '🔥' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/512.webp', emoji: '🎉' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f97a/512.webp', emoji: '🥺' },
+  { url: 'https://fonts.gstatic.com/s/e/notoemoji/latest/1f929/512.webp', emoji: '🤩' }
+];
+
+function parseMessageContent(content: string) {
+  if (content && content.startsWith('{"replyTo":')) {
+    try {
+      const parsed = JSON.parse(content);
+      return {
+        isReply: true,
+        replyTo: parsed.replyTo,
+        text: parsed.text
+      };
+    } catch (e) {}
+  }
+  return {
+    isReply: false,
+    replyTo: null,
+    text: content
+  };
+}
+
+function isStickerMsg(text: string) {
+  return text && text.startsWith('sticker:');
+}
 
 /* ─── Premium tick component (WhatsApp style, warm orange-brown) ─── */
 function MessageTicks({ isTemp, isRead }: { isTemp: boolean; isRead: boolean }) {
@@ -53,6 +90,13 @@ export default function ChatPage() {
   const [reportDetails, setReportDetails] = useState('');
   // inputHeight tracks textarea rows — avoids layout shift on content change
   const [inputRows, setInputRows] = useState(1);
+
+  // Sticker & Swipe to Reply States
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<any | null>(null);
+  const [swipedMessageId, setSwipedMessageId] = useState<string | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState<number>(0);
+  const touchStartX = useRef<number>(0);
 
   /* scrollToBottom — MUST be before any useEffect that uses it */
   const scrollToBottom = useCallback((instant = false) => {
@@ -272,15 +316,12 @@ export default function ChatPage() {
     setInputRows(rows);
   };
 
-  /* ── Send message ── */
-  const sendMessage = async () => {
-    const content = newMsg.trim();
-    if (!content || sending) return;
-    if (content.length > 2000) { toast.error('Message too long (max 2000 chars).'); return; }
+  /* ── Send sticker ── */
+  const sendSticker = async (stickerUrl: string) => {
+    if (sending) return;
     setSending(true);
-    setNewMsg('');
-    setInputRows(1);
 
+    const content = `sticker:${stickerUrl}`;
     const tempId = `temp-${Date.now()}`;
     const tempMsg = { id: tempId, match_id: matchId, sender_id: myId, content, read: false, created_at: new Date().toISOString() };
     setMessages(prev => [...prev, tempMsg]);
@@ -290,6 +331,60 @@ export default function ChatPage() {
       const { data: insertedMsg, error: insertError } = await supabase
         .from('messages')
         .insert({ match_id: matchId, sender_id: myId, content, read: false })
+        .select().single();
+      if (insertError) throw insertError;
+      setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
+
+      if (otherUser?.id && !isOtherUserInChat) {
+        fetch('/api/push-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipientId: otherUser.id, type: 'message', senderName: myName, content: 'Sent you a sticker 🖼️', url: `/chat/${matchId}` })
+        }).catch(() => {});
+      }
+    } catch (err: any) {
+      toast.error('Failed to send sticker.');
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /* ── Send message ── */
+  const sendMessage = async () => {
+    const content = newMsg.trim();
+    if (!content || sending) return;
+    if (content.length > 2000) { toast.error('Message too long (max 2000 chars).'); return; }
+    setSending(true);
+    setNewMsg('');
+    setInputRows(1);
+
+    const parsedParent = replyingTo ? parseMessageContent(replyingTo.content) : null;
+    const parentText = replyingTo ? (isStickerMsg(parsedParent!.text) ? '🖼️ Sticker' : parsedParent!.text) : '';
+    const tempId = `temp-${Date.now()}`;
+    
+    // Construct local reply block if replying to a message
+    let localContent = content;
+    if (replyingTo) {
+      localContent = JSON.stringify({
+        replyTo: {
+          id: replyingTo.id,
+          senderName: replyingTo.sender_id === myId ? 'You' : (otherUser?.full_name || 'Someone'),
+          content: parentText
+        },
+        text: content
+      });
+    }
+
+    const tempMsg = { id: tempId, match_id: matchId, sender_id: myId, content: localContent, read: false, created_at: new Date().toISOString() };
+    setMessages(prev => [...prev, tempMsg]);
+    setReplyingTo(null); // Clear reply layout
+    setTimeout(() => scrollToBottom(true), 20);
+
+    try {
+      const { data: insertedMsg, error: insertError } = await supabase
+        .from('messages')
+        .insert({ match_id: matchId, sender_id: myId, content: localContent, read: false })
         .select().single();
       if (insertError) throw insertError;
       setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
@@ -405,25 +500,139 @@ export default function ChatPage() {
             const prevMsg = messages[i - 1];
             const grouped = prevMsg && prevMsg.sender_id === msg.sender_id &&
               (new Date(msg.created_at).getTime() - new Date(prevMsg.created_at).getTime()) < 60000;
+
+            const parsed = parseMessageContent(msg.content);
+            const isSticker = isStickerMsg(parsed.text);
+            const stickerUrl = isSticker ? parsed.text.replace('sticker:', '') : '';
+
             return (
-              <div key={msg.id} className="msg-bubble"
-                style={{ display:'flex', flexDirection:'column', alignItems: isMe ? 'flex-end' : 'flex-start', alignSelf: isMe ? 'flex-end' : 'flex-start', maxWidth:'78%', marginTop: grouped ? 1 : 8 }}>
+              <div 
+                key={msg.id} 
+                id={`msg-${msg.id}`} 
+                className="msg-bubble"
+                style={{ 
+                  display:'flex', 
+                  flexDirection:'column', 
+                  alignItems: isMe ? 'flex-end' : 'flex-start', 
+                  alignSelf: isMe ? 'flex-end' : 'flex-start', 
+                  maxWidth:'78%', 
+                  marginTop: grouped ? 1 : 8,
+                  position: 'relative',
+                  transform: swipedMessageId === msg.id ? `translate3d(${swipeOffset}px, 0, 0)` : 'none',
+                  transition: swipedMessageId === msg.id ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                  touchAction: 'pan-y'
+                }}
+                onTouchStart={(e) => {
+                  touchStartX.current = e.touches[0].clientX;
+                  setSwipedMessageId(msg.id);
+                }}
+                onTouchMove={(e) => {
+                  if (swipedMessageId !== msg.id) return;
+                  const diffX = e.touches[0].clientX - touchStartX.current;
+                  if (diffX > 0) {
+                    setSwipeOffset(Math.min(diffX, 80));
+                  }
+                }}
+                onTouchEnd={() => {
+                  if (swipedMessageId === msg.id && swipeOffset > 60) {
+                    setReplyingTo(msg);
+                  }
+                  setSwipeOffset(0);
+                  setSwipedMessageId(null);
+                }}
+              >
+                {/* Swipe to reply helper icon */}
+                {swipedMessageId === msg.id && swipeOffset > 15 && (
+                  <div style={{
+                    position: 'absolute',
+                    left: -35,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    opacity: Math.min(1, swipeOffset / 50),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#FF6A39'
+                  }}>
+                    <Reply size={16} />
+                  </div>
+                )}
+
                 <div style={{
-                  padding:'9px 13px',
+                  padding: isSticker ? '0px' : '9px 13px',
                   fontSize:14,
                   lineHeight:1.55,
                   borderRadius: isMe
                     ? (grouped ? '18px 4px 4px 18px' : '18px 4px 18px 18px')
                     : (grouped ? '4px 18px 18px 4px' : '4px 18px 18px 18px'),
-                  background: isMe ? 'linear-gradient(135deg, #581C3F, #FF6A39)' : 'white',
+                  background: isSticker
+                    ? 'transparent'
+                    : isMe 
+                      ? 'linear-gradient(135deg, #581C3F, #FF6A39)' 
+                      : 'white',
                   color: isMe ? 'white' : '#374151',
-                  boxShadow: isMe ? '0 2px 12px rgba(255,106,57,0.2)' : '0 1px 6px rgba(0,0,0,0.06)',
-                  border: isMe ? 'none' : '1px solid rgba(28,25,23,0.06)',
+                  boxShadow: isSticker ? 'none' : isMe ? '0 2px 12px rgba(255,106,57,0.2)' : '0 1px 6px rgba(0,0,0,0.06)',
+                  border: isSticker ? 'none' : isMe ? 'none' : '1px solid rgba(28,25,23,0.06)',
                   wordBreak:'break-word',
                   opacity: isTemp ? 0.75 : 1,
                   transition:'opacity 0.3s',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4
                 }}>
-                  {msg.content}
+                  {/* Reply Quote Block inside bubble */}
+                  {parsed.isReply && parsed.replyTo && (
+                    <div 
+                      onClick={() => {
+                        const el = document.getElementById(`msg-${parsed.replyTo.id}`);
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          const originalBg = el.style.backgroundColor;
+                          el.style.backgroundColor = 'rgba(255, 106, 57, 0.25)';
+                          setTimeout(() => {
+                            el.style.backgroundColor = originalBg;
+                          }, 800);
+                        }
+                      }}
+                      style={{
+                        background: isMe ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.04)',
+                        borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF6A39'}`,
+                        borderRadius: 6,
+                        padding: '6px 10px',
+                        fontSize: 11,
+                        color: isMe ? '#E5E7EB' : '#4B5563',
+                        cursor: 'pointer',
+                        marginBottom: 4,
+                        maxWidth: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 2
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, fontSize: 10, color: isMe ? '#FFD4C2' : '#FF6A39' }}>
+                        {parsed.replyTo.senderName}
+                      </span>
+                      <span style={{ 
+                        whiteSpace: 'nowrap', 
+                        overflow: 'hidden', 
+                        textOverflow: 'ellipsis',
+                        fontSize: 11
+                      }}>
+                        {parsed.replyTo.content}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Sticker or Message Text */}
+                  {isSticker ? (
+                    <img 
+                      src={stickerUrl} 
+                      alt="sticker" 
+                      style={{ width: 100, height: 100, objectFit: 'contain', display: 'block' }} 
+                    />
+                  ) : (
+                    parsed.text
+                  )}
                 </div>
                 <div style={{ display:'flex', alignItems:'center', gap:3, marginTop:2 }}>
                   <span style={{ fontSize:9, color:'#9CA3AF', fontWeight:500 }}>{fmt(msg.created_at)}</span>
@@ -434,6 +643,95 @@ export default function ChatPage() {
           })}
           <div style={{ height:2, flexShrink:0 }} />
         </div>
+
+        {/* Reply Preview Bar */}
+        {replyingTo && (() => {
+          const parsed = parseMessageContent(replyingTo.content);
+          return (
+            <div style={{
+              flexShrink:0,
+              background: '#FFF5F2',
+              borderTop: '1.5px solid rgba(255, 106, 57, 0.15)',
+              padding: '10px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              animation: 'msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}>
+              <div style={{ borderLeft: '3.5px solid #FF6A39', paddingLeft: 12, minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#FF6A39', marginBottom: 2 }}>
+                  Replying to {replyingTo.sender_id === myId ? 'yourself' : (otherUser?.full_name || 'Someone')}
+                </div>
+                <div style={{ fontSize: 12, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {isStickerMsg(parsed.text) ? '🖼️ Sticker' : parsed.text}
+                </div>
+              </div>
+              <button 
+                onClick={() => setReplyingTo(null)} 
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  color: '#9CA3AF', 
+                  cursor: 'pointer', 
+                  fontSize: 16,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 4
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          );
+        })()}
+
+        {/* Sticker Picker popover */}
+        {showStickerPicker && (
+          <div style={{
+            position: 'absolute',
+            bottom: 80,
+            left: 12,
+            right: 12,
+            background: 'white',
+            borderRadius: 20,
+            border: '1px solid rgba(255, 106, 57, 0.15)',
+            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.1)',
+            padding: 16,
+            zIndex: 1000,
+            animation: 'msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Send Sticker</span>
+              <button onClick={() => setShowStickerPicker(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', fontSize: 14 }}>✕</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, maxHeight: 200, overflowY: 'auto' }}>
+              {STICKERS.map((st) => (
+                <button
+                  key={st.url}
+                  onClick={() => {
+                    sendSticker(st.url);
+                    setShowStickerPicker(false);
+                  }}
+                  style={{
+                    background: '#F9F9F9',
+                    border: 'none',
+                    borderRadius: 12,
+                    padding: 8,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'transform 0.1s',
+                  }}
+                >
+                  <img src={st.url} alt="sticker" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── Input Bar ── */}
         <div style={{
@@ -449,6 +747,27 @@ export default function ChatPage() {
           // Safe area for notched phones
           paddingBottom:'max(16px, env(safe-area-inset-bottom))',
         }}>
+          {/* Sticker Smile Button */}
+          <button
+            onClick={() => setShowStickerPicker(!showStickerPicker)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: '50%',
+              background: showStickerPicker ? '#FFEBE3' : '#F3F4F6',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+              color: showStickerPicker ? '#FF6A39' : '#9CA3AF',
+              transition: 'all 0.2s'
+            }}
+          >
+            <Smile size={20} />
+          </button>
+
           <textarea
             id="chat-input"
             ref={inputRef}
