@@ -95,7 +95,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Invalid notification type' }, { status: 400 });
     }
 
-    await sendPushToUser(recipientId, { title, body, url: targetUrl });
+    await sendPushToUser(recipientId, {
+      title,
+      body,
+      url: targetUrl,
+      type,
+      senderId: user.id,
+      senderName: senderRealName
+    });
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

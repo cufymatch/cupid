@@ -16,7 +16,7 @@ if (vapidPublicKey && vapidPrivateKey) {
   );
 }
 
-export async function sendPushNotification(subscription: any, payload: { title: string; body: string; url: string }) {
+export async function sendPushNotification(subscription: any, payload: { title: string; body: string; url: string; [key: string]: any }) {
   try {
     await webpush.sendNotification(subscription, JSON.stringify(payload));
     return { success: true };
@@ -29,7 +29,7 @@ export async function sendPushNotification(subscription: any, payload: { title: 
   }
 }
 
-export async function sendPushToUser(userId: string, payload: { title: string; body: string; url: string }) {
+export async function sendPushToUser(userId: string, payload: { title: string; body: string; url: string; [key: string]: any }) {
   const { data: subs, error } = await supabase
     .from('push_subscriptions')
     .select('id, subscription')
