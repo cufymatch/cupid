@@ -30,6 +30,7 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, archive: 0, verification: 0, reports: 0 });
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [screenshotModal, setScreenshotModal] = useState<string | null>(null);
+  const [genderTab, setGenderTab] = useState<'female' | 'male' | 'others'>('female');
 
   // Rejection modal states
   const [rejectingProfile, setRejectingProfile] = useState<{ id: string; name: string } | null>(null);
@@ -131,6 +132,7 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
+    setGenderTab('female'); // reset gender tab whenever filter changes
     if (filter === 'reports') {
       fetchReports();
     } else if (filter === 'agents') {
@@ -294,6 +296,19 @@ export default function AdminDashboard() {
     return data;
   };
 
+  // Optimistic local state update — removes a profile from the displayed list
+  // so the page doesn't need to re-fetch after every action.
+  const removeProfileFromState = (id: string) => {
+    setProfiles(prev => prev.filter(p => p.id !== id));
+    setAllProfiles(prev => prev.filter(p => p.id !== id));
+  };
+
+  const updateProfileInState = (id: string, updates: Record<string, any>) => {
+    const applyUpdates = (p: any) => p.id === id ? { ...p, ...updates } : p;
+    setProfiles(prev => prev.map(applyUpdates));
+    setAllProfiles(prev => prev.map(applyUpdates));
+  };
+
   const fetchReports = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
@@ -362,7 +377,8 @@ export default function AdminDashboard() {
       if (filter === 'reports') {
         fetchReports();
       } else {
-        fetchProfiles();
+        // Optimistically update status — no page refresh
+        updateProfileInState(userId, { status: 'rejected' });
       }
     } catch (err: any) {
       toast.error('Failed to suspend user: ' + err.message);
@@ -377,7 +393,8 @@ export default function AdminDashboard() {
     try {
       await callAdminApi({ action: 'delete_permanent', userId });
       toast.success(`🗑️ ${fullName}'s profile has been permanently deleted from the database.`);
-      fetchProfiles();
+      // Remove from local state immediately — no need to re-fetch
+      removeProfileFromState(userId);
     } catch (err: any) {
       toast.error('Failed to delete profile: ' + err.message);
     } finally {
@@ -621,7 +638,8 @@ export default function AdminDashboard() {
         });
       }
       
-      fetchProfiles();
+      // Optimistically update local state — no page refresh needed
+      updateProfileInState(id, { status: 'approved', approved_at: now.toISOString(), expires_at });
     } catch (err: any) {
       toast.error('Failed to approve: ' + err.message);
     } finally {
@@ -675,7 +693,8 @@ export default function AdminDashboard() {
         toast.success(`Personalized rejection email sent to ${email}`);
       }
       
-      fetchProfiles();
+      // Optimistically update local state
+      updateProfileInState(id, { status: 'rejected' });
     } catch (err: any) {
       toast.error('Failed to reject: ' + err.message);
     } finally {
@@ -706,7 +725,8 @@ export default function AdminDashboard() {
       await callAdminApi({ userId: id, updates: { prompts: updatedPrompts } });
       
       toast.success(`Payment reminder email sent to ${name} (${email})!`);
-      fetchProfiles();
+      // Optimistically mark as reminded in local state
+      updateProfileInState(id, { prompts: updatedPrompts });
     } catch (err: any) {
       toast.error('Failed to send reminder: ' + err.message);
     } finally {
@@ -776,7 +796,8 @@ export default function AdminDashboard() {
         });
       }
       
-      fetchProfiles();
+      // Optimistically update local state
+      updateProfileInState(id, { status: 'approved', approved_at: now.toISOString(), expires_at, prompts: updatedPrompts });
     } catch (err: any) {
       toast.error('Failed to renew plan: ' + err.message);
     } finally {
@@ -812,7 +833,8 @@ export default function AdminDashboard() {
         });
       }
       
-      await fetchProfiles();
+      // Optimistically remove from verification queue
+      removeProfileFromState(profileId);
     } catch (err: any) {
       toast.error(err.message || 'Failed to approve verification');
     } finally {
@@ -838,7 +860,7 @@ export default function AdminDashboard() {
       });
 
       toast.success(`Verification rejected for ${fullName}.`);
-      await fetchProfiles();
+      removeProfileFromState(profileId);
     } catch (err: any) {
       toast.error(err.message || 'Failed to reject verification');
     } finally {
@@ -1873,43 +1895,93 @@ export default function AdminDashboard() {
         {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && filter !== 'agents' && (
           loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {[1, 2, 3].map(i => <div key={i} style={{ height: 88, borderRadius: 16, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
+              {[1, 2, 3].map(i => <div key={i} style={{ height: 100, borderRadius: 20, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
             </div>
           ) : profiles.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '80px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
               <div style={{ fontSize: 52, marginBottom: 12 }}>🎉</div>
               <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No profiles in {filter}</p>
             </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {profiles.map((p) => {
+          ) : (() => {
+            // Split by gender for section tabs
+            const femaleProfiles = profiles.filter(p => isFemale(p.gender));
+            const maleProfiles = profiles.filter(p => isMale(p.gender));
+            const otherProfiles = profiles.filter(p => !isFemale(p.gender) && !isMale(p.gender));
+            const displayedProfiles = genderTab === 'female' ? femaleProfiles : genderTab === 'male' ? maleProfiles : otherProfiles;
+            return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              {/* Gender section tabs */}
+              <div style={{ display: 'flex', gap: 0, marginBottom: 20, background: 'white', borderRadius: 16, border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+                {[
+                  { key: 'female', label: '♀ Female', count: femaleProfiles.length, color: '#EC4899', bg: '#FDF2F8' },
+                  { key: 'male', label: '♂ Male', count: maleProfiles.length, color: '#3B82F6', bg: '#EFF6FF' },
+                  { key: 'others', label: '⚧ Others', count: otherProfiles.length, color: '#10B981', bg: '#F0FDF4' },
+                ].map(tab => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setGenderTab(tab.key as any)}
+                    style={{
+                      flex: 1, border: 'none', cursor: 'pointer',
+                      padding: '14px 20px',
+                      background: genderTab === tab.key ? tab.bg : 'transparent',
+                      borderBottom: genderTab === tab.key ? `3px solid ${tab.color}` : '3px solid transparent',
+                      transition: 'all 0.2s ease',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
+                    }}
+                  >
+                    <span style={{ fontSize: 14, fontWeight: 700, color: genderTab === tab.key ? tab.color : '#6B7280' }}>{tab.label}</span>
+                    <span style={{
+                      fontSize: 11, fontWeight: 800,
+                      background: genderTab === tab.key ? tab.color : '#E5E7EB',
+                      color: genderTab === tab.key ? 'white' : '#6B7280',
+                      borderRadius: 999, padding: '2px 8px', minWidth: 22, textAlign: 'center'
+                    }}>{tab.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              {displayedProfiles.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
+                  <div style={{ fontSize: 40, marginBottom: 10 }}>🔍</div>
+                  <p style={{ color: '#6B7280', fontSize: 15, fontWeight: 500 }}>No {genderTab} profiles in {filter}</p>
+                </div>
+) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {displayedProfiles.map((p) => {
                 const now = new Date();
                 const isExpiredMale = isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now;
                 const isArchived = p.status === 'archived';
                 const displayStatus = isArchived ? 'Deleted Account' : isExpiredMale ? 'Plan Expired' : p.status;
 
                 return (
-                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid #F3F4F6', borderRadius: 16, boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid #EBEBEB', borderRadius: 20, boxShadow: '0 2px 12px rgba(0,0,0,0.05)', overflow: 'hidden', transition: 'box-shadow 0.2s' }}>
                     
                     {/* Main card row */}
-                    <div style={{ padding: '16px 22px', display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <div style={{ padding: '20px 26px', display: 'flex', alignItems: 'center', gap: 20 }}>
                       {/* Avatar */}
-                      <img
-                        src={p.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
-                        alt=""
-                        style={{ width: 54, height: 54, borderRadius: '50%', objectFit: 'cover', border: '2px solid #F3F4F6', flexShrink: 0 }}
-                      />
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
+                        <img
+                          src={p.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
+                          alt=""
+                          style={{ width: 70, height: 70, borderRadius: '50%', objectFit: 'cover', border: '3px solid #F3F4F6', display: 'block' }}
+                        />
+                        <span style={{ position: 'absolute', bottom: 0, right: 0, width: 18, height: 18, borderRadius: '50%', background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] || '#D1D5DB', border: '2px solid white' }} />
+                      </div>
 
                       {/* Info */}
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                          <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>{p.full_name}, {p.age}</span>
-                          <span style={{ fontSize: 11, fontWeight: 700, background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] + '18', color: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status], borderRadius: 999, padding: '2px 10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 5, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 16, fontWeight: 800, color: '#111827' }}>{p.full_name}, {p.age}</span>
+                          <span style={{ fontSize: 10, fontWeight: 700, background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] + '18', color: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status], borderRadius: 999, padding: '3px 10px', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
                             {displayStatus}
                           </span>
                         </div>
-                        <p style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: 4 }}>
-                          {p.city} · {p.gender} · {p.occupation || 'No occupation'} · Joined {new Date(p.created_at).toLocaleDateString('en-IN')}
+                        <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 7, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span>{p.city || 'Unknown city'}</span>
+                          <span style={{ color: '#D1D5DB' }}>·</span>
+                          <span>{p.occupation || 'No occupation'}</span>
+                          <span style={{ color: '#D1D5DB' }}>·</span>
+                          <span style={{ color: '#9CA3AF' }}>Joined {new Date(p.created_at).toLocaleDateString('en-IN')}</span>
                         </p>
                         {/* College + Instagram badges — admin only */}
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1940,14 +2012,15 @@ export default function AdminDashboard() {
                           })()}
                         </div>
                       </div>
+                    </div>
 
-                      {/* Action buttons */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    {/* Action buttons — dedicated footer bar */}
+                    <div style={{ padding: '12px 26px 16px', borderTop: '1px solid #F3F4F6', background: '#FAFAFA', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         {/* Archive / Approved Details Toggle */}
                         {(filter === 'archive' || filter === 'approved') && (
                           <button
                             onClick={() => handleExpandProfile(p.id)}
-                            style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 10, padding: '7px 14px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                            style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 10, padding: '8px 16px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
                           >
                             {expandedProfileId === p.id ? '✕ Close Details' : filter === 'approved' ? '❤️ Show Matches' : '📁 Show Details'}
                           </button>
@@ -1958,7 +2031,7 @@ export default function AdminDashboard() {
                           <button
                             onClick={() => deleteProfilePermanently(p.id, p.full_name)}
                             disabled={actionLoading === p.id + '_delete'}
-                            style={{ background: '#FFF5F5', border: '1px solid #FEE2E2', borderRadius: 10, padding: '7px 14px', color: '#EF4444', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
+                            style={{ background: '#FFF5F5', border: '1px solid #FEE2E2', borderRadius: 10, padding: '8px 16px', color: '#EF4444', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
                           >
                             <Trash2 size={13} /> Delete Entry
                           </button>
@@ -1968,28 +2041,20 @@ export default function AdminDashboard() {
                         {p.payment_screenshot && (
                           <button
                             onClick={() => viewScreenshot(p.payment_screenshot)}
-                            style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '7px 14px', color: '#15803D', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <Eye size={13} /> Receipt
+                            style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '8px 16px', color: '#15803D', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <Eye size={13} /> View Receipt
                           </button>
                         )}
 
                         {/* View Profile */}
                         <button
-                          onClick={() => router.push(`/profile/${p.id}`)}
-                          style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 10, padding: '7px 14px', color: '#1D4ED8', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                          onClick={() => window.open(`/profile/${p.id}`, '_blank')}
+                          style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 10, padding: '8px 16px', color: '#1D4ED8', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
                           View Profile
                         </button>
 
-                        {/* Suspend Button */}
-                        {p.status !== 'rejected' && p.status !== 'archived' && (
-                          <button
-                            onClick={() => banUser(p.id, p.full_name)}
-                            disabled={actionLoading === p.id + '_ban'}
-                            style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
-                          >
-                            <Ban size={12} /> Suspend
-                          </button>
-                        )}
+                        {/* spacer to push right-side buttons to the end */}
+                        <div style={{ flex: 1 }} />
 
                         {/* Plan Duration Selector (For boys) */}
                         {isMale(p.gender) && (p.status === 'pending' || isExpiredMale) && (
@@ -2000,7 +2065,7 @@ export default function AdminDashboard() {
                               background: '#FFF7ED',
                               border: '1px solid #FED7AA',
                               borderRadius: 10,
-                              padding: '7px 10px',
+                              padding: '8px 12px',
                               fontSize: 12,
                               fontWeight: 700,
                               outline: 'none',
@@ -2015,12 +2080,23 @@ export default function AdminDashboard() {
                           </select>
                         )}
 
+                        {/* Suspend Button */}
+                        {p.status !== 'rejected' && p.status !== 'archived' && (
+                          <button
+                            onClick={() => banUser(p.id, p.full_name)}
+                            disabled={actionLoading === p.id + '_ban'}
+                            style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '8px 16px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <Ban size={12} /> Suspend
+                          </button>
+                        )}
+
                         {/* Renew button for expired males */}
                         {isExpiredMale && (
                           <button
                             onClick={() => renewPlan(p.id, p.full_name, overridePlans[p.id])}
                             disabled={actionLoading === p.id + '_renew'}
-                            style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '7px 14px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+                            style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '8px 16px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
                           >
                             <Award size={13} /> Renew Plan
                           </button>
@@ -2038,7 +2114,7 @@ export default function AdminDashboard() {
                                 style={{
                                   background: p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#F3F4F6' : '#FFFBEB',
                                   border: `1px solid ${p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#D1D5DB' : '#FDE68A'}`,
-                                  borderRadius: 10, padding: '7px 14px',
+                                  borderRadius: 10, padding: '8px 16px',
                                   color: p.prompts?.find((x: any) => x.question === '_metadata_payment_reminded')?.answer === 'true' ? '#6B7280' : '#92400E',
                                   cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4
                                 }}>
@@ -2048,13 +2124,13 @@ export default function AdminDashboard() {
                             <button
                               onClick={() => reject(p.id, p.full_name)}
                               disabled={actionLoading === p.id + '_reject'}
-                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '8px 16px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
                               {actionLoading === p.id + '_reject' ? 'Rejecting...' : '✕ Reject'}
                             </button>
                             <button
                               onClick={() => approve(p.id, p.full_name, overridePlans[p.id])}
                               disabled={actionLoading === p.id + '_approve'}
-                              style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 10, padding: '7px 18px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
+                              style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 10, padding: '8px 20px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
                               {actionLoading === p.id + '_approve' ? 'Approving...' : '✓ Approve'}
                             </button>
                           </>
@@ -2066,18 +2142,17 @@ export default function AdminDashboard() {
                             <button
                               onClick={() => handleRejectVerification(p.id, p.full_name)}
                               disabled={actionLoading === p.id + '_reject_ver'}
-                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '7px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                              style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '8px 16px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
                               ✕ Reject Ver.
                             </button>
                             <button
                               onClick={() => handleApproveVerification(p.id, p.full_name)}
                               disabled={actionLoading === p.id + '_approve_ver'}
-                              style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '7px 18px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(16,185,129,0.35)' }}>
+                              style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 10, padding: '8px 20px', color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700, boxShadow: '0 4px 12px rgba(16,185,129,0.35)' }}>
                               {actionLoading === p.id + '_approve_ver' ? 'Approving...' : '✓ Approve Ver.'}
                             </button>
                           </>
                         )}
-                      </div>
                     </div>
 
                     {/* Verification Video Preview Section */}
@@ -2165,8 +2240,11 @@ export default function AdminDashboard() {
                   </div>
                 );
               })}
+              </div>
+              )}
             </div>
-          )
+            );
+          })()
         )}
 
         {/* Reports list */}
