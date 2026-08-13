@@ -6,6 +6,24 @@ import Navbar from '@/components/Navbar';
 import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const formatLatestMessageText = (content: string) => {
+  if (!content) return '';
+  if (content.startsWith('{"replyTo":')) {
+    try {
+      const parsed = JSON.parse(content);
+      const text = parsed.text || '';
+      if (text.startsWith('sticker:')) {
+        return '🖼️ Sticker';
+      }
+      return text;
+    } catch (e) {}
+  }
+  if (content.startsWith('sticker:')) {
+    return '🖼️ Sticker';
+  }
+  return content;
+};
+
 export default function MatchesPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'matches' | 'likes'>('matches');
@@ -319,8 +337,8 @@ export default function MatchesPage() {
                         <p style={{ fontSize: 13, color: match.unreadCount > 0 ? '#111827' : '#6B7280', fontWeight: match.unreadCount > 0 ? '600' : '400', marginTop: 3, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {match.latestMessage ? (
                             match.latestMessage.sender_id === myId
-                              ? `You: ${match.latestMessage.content}`
-                              : match.latestMessage.content
+                              ? `You: ${formatLatestMessageText(match.latestMessage.content)}`
+                              : formatLatestMessageText(match.latestMessage.content)
                           ) : (
                             `${match.other?.city}${match.other?.occupation ? ` · ${match.other.occupation}` : ''}`
                           )}
