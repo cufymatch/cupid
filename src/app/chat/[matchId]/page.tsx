@@ -38,6 +38,13 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [myName, setMyName] = useState('Someone');
+  const [isOtherUserInChat, setIsOtherUserInChat] = useState(false);
+  const otherUserRef = useRef<any>(null);
+
+  useEffect(() => {
+    otherUserRef.current = otherUser;
+  }, [otherUser]);
+
   const msgAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [showMenu, setShowMenu] = useState(false);
@@ -151,7 +158,15 @@ export default function ChatPage() {
 
   /* ── Real-time messages subscription ── */
   useEffect(() => {
-    const msgChannel = supabase.channel(`chat_messages:${matchId}`)
+    if (!myId) return;
+
+    const msgChannel = supabase.channel(`chat_messages:${matchId}`, {
+      config: {
+        presence: {
+          key: myId,
+        },
+      },
+    })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` }, (payload) => {
         setMessages(prev => {
           const exists = prev.some(
@@ -183,12 +198,30 @@ export default function ChatPage() {
         // Backup: DB-driven read status update
         setMessages(prev => prev.map(m => m.id === payload.new.id ? { ...m, read: payload.new.read } : m));
       })
-      .subscribe();
+      .on('presence', { event: 'sync' }, () => {
+        const presenceState = msgChannel.presenceState();
+        const otherId = otherUserRef.current?.id;
+        if (otherId) {
+          const isPresent = Object.keys(presenceState).includes(otherId);
+          setIsOtherUserInChat(isPresent);
+        }
+      });
+
+    msgChannel.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await msgChannel.track({ in_chat: true });
+      }
+    });
+
     const matchChannel = supabase.channel(`chat_match:${matchId}`)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` }, () => {
         toast.error('Connection no longer active.'); router.push('/matches');
       }).subscribe();
-    return () => { supabase.removeChannel(msgChannel); supabase.removeChannel(matchChannel); };
+
+    return () => { 
+      supabase.removeChannel(msgChannel); 
+      supabase.removeChannel(matchChannel); 
+    };
   }, [matchId, scrollToBottom, router, myId]);
 
   /* ── Online presence ── */
@@ -261,7 +294,7 @@ export default function ChatPage() {
       if (insertError) throw insertError;
       setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
 
-      if (otherUser?.id) {
+      if (otherUser?.id && !isOtherUserInChat) {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
