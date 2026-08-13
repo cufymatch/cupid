@@ -6,18 +6,17 @@ import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Re
 import toast from 'react-hot-toast';
 
 const STICKERS = [
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/1.gif', emoji: '👋' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/2.gif', emoji: '💖' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/3.gif', emoji: '😘' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/4.gif', emoji: '🥰' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/5.gif', emoji: '😭' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/6.gif', emoji: '😡' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/7.gif', emoji: '😳' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/8.gif', emoji: '🕺' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/9.gif', emoji: '💘' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/11.gif', emoji: '💋' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/12.gif', emoji: '🤦' },
-  { url: 'https://raw.githubusercontent.com/saurabhdaware/peach-goma-stickers/master/stickers/13.gif', emoji: '🎉' }
+  { url: '/stickers/1.gif', emoji: '👋' },
+  { url: '/stickers/2.gif', emoji: '💖' },
+  { url: '/stickers/3.gif', emoji: '😘' },
+  { url: '/stickers/4.gif', emoji: '🥰' },
+  { url: '/stickers/5.gif', emoji: '😭' },
+  { url: '/stickers/6.gif', emoji: '😡' },
+  { url: '/stickers/7.gif', emoji: '😳' },
+  { url: '/stickers/8.gif', emoji: '🕺' },
+  { url: '/stickers/9.gif', emoji: '💘' },
+  { url: '/stickers/10.gif', emoji: '💋' },
+  { url: '/stickers/11.gif', emoji: '🎉' }
 ];
 
 function parseMessageContent(content: string) {
@@ -98,11 +97,7 @@ export default function ChatPage() {
   const [swipeOffset, setSwipeOffset] = useState<number>(0);
   const touchStartX = useRef<number>(0);
 
-  // GIPHY & Sticker picker tabs
-  const [activePickerTab, setActivePickerTab] = useState<'stickers' | 'gifs'>('stickers');
-  const [gifQuery, setGifQuery] = useState('');
-  const [gifs, setGifs] = useState<any[]>([]);
-  const [gifsLoading, setGifsLoading] = useState(false);
+
 
   /* scrollToBottom — MUST be before any useEffect that uses it */
   const scrollToBottom = useCallback((instant = false) => {
@@ -315,32 +310,7 @@ export default function ChatPage() {
     if (!loading) scrollToBottom(messages.length <= 1);
   }, [messages, loading, scrollToBottom]);
 
-  /* ── GIPHY Search & Trending Fetch ── */
-  const fetchGifs = useCallback(async (query: string) => {
-    setGifsLoading(true);
-    try {
-      const url = query.trim()
-        ? `https://api.giphy.com/v1/gifs/search?q=${encodeURIComponent(query)}&api_key=dc6zaTOxFJmzC&limit=12`
-        : `https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=12`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.data) {
-        setGifs(data.data);
-      }
-    } catch (e) {
-      console.error('Error fetching GIFs:', e);
-    } finally {
-      setGifsLoading(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    if (activePickerTab !== 'gifs') return;
-    const timer = setTimeout(() => {
-      fetchGifs(gifQuery);
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [gifQuery, activePickerTab, fetchGifs]);
 
   /* ── Auto-resize textarea ── */
   const handleMsgChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -720,7 +690,7 @@ export default function ChatPage() {
           );
         })()}
 
-        {/* Sticker / GIF Picker popover */}
+        {/* Sticker Picker popover */}
         {showStickerPicker && (
           <div style={{
             position: 'absolute',
@@ -737,148 +707,43 @@ export default function ChatPage() {
           }}>
             {/* Header and Close button */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              {/* Tab Selector buttons */}
-              <div style={{ display: 'flex', gap: 6, background: '#F3F4F6', borderRadius: 99, padding: 3 }}>
-                <button 
-                  onClick={() => setActivePickerTab('stickers')}
-                  style={{
-                    background: activePickerTab === 'stickers' ? 'white' : 'transparent',
-                    border: 'none',
-                    borderRadius: 99,
-                    padding: '6px 16px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: activePickerTab === 'stickers' ? '#FF6A39' : '#6B7280',
-                    cursor: 'pointer',
-                    boxShadow: activePickerTab === 'stickers' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  Peach Stickers
-                </button>
-                <button 
-                  onClick={() => setActivePickerTab('gifs')}
-                  style={{
-                    background: activePickerTab === 'gifs' ? 'white' : 'transparent',
-                    border: 'none',
-                    borderRadius: 99,
-                    padding: '6px 16px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: activePickerTab === 'gifs' ? '#FF6A39' : '#6B7280',
-                    cursor: 'pointer',
-                    boxShadow: activePickerTab === 'gifs' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  GIPHY GIFs
-                </button>
-              </div>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#FF6A39' }}>Send Sticker</span>
               <button onClick={() => setShowStickerPicker(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', fontSize: 18, fontWeight: 300, display: 'flex', alignItems: 'center' }}>✕</button>
             </div>
 
-            {/* GIFs Search Input */}
-            {activePickerTab === 'gifs' && (
-              <div style={{ marginBottom: 12 }}>
-                <input 
-                  type="text" 
-                  value={gifQuery}
-                  onChange={(e) => setGifQuery(e.target.value)}
-                  placeholder="🔍 Search animated GIFs..."
-                  style={{
-                    width: '100%',
-                    background: '#F3F4F6',
-                    border: '1.5px solid transparent',
-                    borderRadius: 12,
-                    padding: '9px 12px',
-                    fontSize: 13,
-                    color: '#374151',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                    transition: 'all 0.2s',
-                    fontFamily: 'Inter, sans-serif'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = 'rgba(255,106,57,0.3)'}
-                  onBlur={(e) => e.target.style.borderColor = 'transparent'}
-                />
-              </div>
-            )}
-
             {/* Display grid */}
-            {activePickerTab === 'stickers' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, maxHeight: 220, overflowY: 'auto' }}>
-                {STICKERS.map((st) => (
-                  <button
-                    key={st.url}
-                    onClick={() => {
-                      sendSticker(st.url);
-                      setShowStickerPicker(false);
-                    }}
-                    style={{
-                      background: '#FAFAFA',
-                      border: '1px solid #F3F4F6',
-                      borderRadius: 16,
-                      padding: 6,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'transform 0.15s, background 0.15s',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'scale(1.08)';
-                      e.currentTarget.style.background = '#FFF5F2';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'scale(1)';
-                      e.currentTarget.style.background = '#FAFAFA';
-                    }}
-                  >
-                    <img src={st.url} alt="sticker" style={{ width: 50, height: 50, objectFit: 'contain' }} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
-                {gifsLoading && gifs.length === 0 ? (
-                  <div style={{ gridColumn: 'span 3', textAlign: 'center', padding: '40px 0', fontSize: 13, color: '#9CA3AF' }}>Loading GIFs...</div>
-                ) : gifs.length === 0 ? (
-                  <div style={{ gridColumn: 'span 3', textAlign: 'center', padding: '40px 0', fontSize: 13, color: '#9CA3AF' }}>No GIFs found</div>
-                ) : (
-                  gifs.map((gif) => {
-                    const url = gif.images.fixed_height.url;
-                    return (
-                      <button
-                        key={gif.id}
-                        onClick={() => {
-                          sendSticker(url);
-                          setShowStickerPicker(false);
-                        }}
-                        style={{
-                          background: '#F3F4F6',
-                          border: 'none',
-                          borderRadius: 12,
-                          padding: 0,
-                          cursor: 'pointer',
-                          height: 70,
-                          overflow: 'hidden',
-                          position: 'relative',
-                          transition: 'transform 0.1s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.03)'}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                      >
-                        <img 
-                          src={gif.images.fixed_height_downsampled.url} 
-                          alt="gif" 
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                        />
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, maxHeight: 220, overflowY: 'auto' }}>
+              {STICKERS.map((st) => (
+                <button
+                  key={st.url}
+                  onClick={() => {
+                    sendSticker(st.url);
+                    setShowStickerPicker(false);
+                  }}
+                  style={{
+                    background: '#FAFAFA',
+                    border: '1px solid #F3F4F6',
+                    borderRadius: 16,
+                    padding: 6,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'transform 0.15s, background 0.15s',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'scale(1.08)';
+                    e.currentTarget.style.background = '#FFF5F2';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                    e.currentTarget.style.background = '#FAFAFA';
+                  }}
+                >
+                  <img src={st.url} alt="sticker" style={{ width: 50, height: 50, objectFit: 'contain' }} />
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
