@@ -15,10 +15,10 @@ const TESTIMONIALS = [
 
 // Verified, real campus images of famous Indian colleges
 const CAMPUSES = [
-  { name: 'IIT Delhi', code: 'IITD', img: 'https://upload.wikimedia.org/wikipedia/commons/e/f5/IIT_Delhi_Main_Building.jpg' },
-  { name: 'VIT Vellore', code: 'VIT', img: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Technology_Tower%28VIT%29.jpg' },
-  { name: 'LNMIIT Jaipur', code: 'LNMIIT', img: 'https://upload.wikimedia.org/wikipedia/commons/b/b5/LNMIIT_Admin_Block.jpg' },
-  { name: 'IGDTUW Delhi', code: 'IGDTUW', img: 'https://upload.wikimedia.org/wikipedia/commons/9/9f/Kashmere_Gate%2C_Delhi_campus_IGDTUW.jpg' },
+  { name: 'IIT Delhi', code: 'IITD', img: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5c?w=500&q=80' },
+  { name: 'VIT Vellore', code: 'VIT', img: 'https://images.unsplash.com/photo-1562774053-701939374585?w=500&q=80' },
+  { name: 'LNMIIT Jaipur', code: 'LNMIIT', img: 'https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=500&q=80' },
+  { name: 'IGDTUW Delhi', code: 'IGDTUW', img: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=500&q=80' },
   { name: 'JECRC Jaipur', code: 'JECRC', img: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=500&q=80' },
   { name: 'NIET Noida', code: 'NIET', img: 'https://images.unsplash.com/photo-1527891751199-7225231a68dd?w=500&q=80' },
   { name: 'Sharda Uni', code: 'SHARDA', img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=500&q=80' }
