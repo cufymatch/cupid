@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
-import { Heart, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { motion } from 'framer-motion';
+import BackgroundVideo from '@/components/BackgroundVideo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -85,13 +87,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
-      
-      {/* Floating blurred orbs in the background */}
-      <div className="absolute top-[15%] left-[10%] orb-purple pointer-events-none" />
-      <div className="absolute bottom-[15%] right-[10%] orb-orange pointer-events-none" />
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+      {/* Video Background */}
+      <BackgroundVideo />
 
-      <div className="w-full max-w-[420px] relative z-10">
+      <motion.div 
+        initial={{ opacity: 0, y: 25 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-[420px] relative z-10"
+      >
         
         {/* Logo */}
         <div className="text-center mb-8">
@@ -101,27 +106,27 @@ export default function LoginPage() {
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
-            <span className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+            <span className="font-serif text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">Cupid</span>
           </div>
-          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Welcome back ✨</p>
+          <p className="text-xs font-bold text-white/70 uppercase tracking-widest mt-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">Welcome back ✨</p>
         </div>
 
         {/* Login Panel */}
-        <div className="glass p-8 md:p-10">
+        <div className="backdrop-blur-xl bg-white/80 border border-white/20 p-8 md:p-10 rounded-[32px] shadow-[0_30px_60px_rgba(0,0,0,0.25)]">
           <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-8 text-center">Sign In</h2>
           
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
             <div>
               <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Email Address</label>
               <div className="relative">
-                <Mail size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="your@email.com"
                   required
-                  className="cupid-input pl-12"
+                  className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
                 />
               </div>
             </div>
@@ -129,19 +134,19 @@ export default function LoginPage() {
             <div>
               <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Password</label>
               <div className="relative">
-                <Lock size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="cupid-input pl-12 pr-12"
+                  className="cupid-input pl-12 pr-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1C1917]/40 hover:text-[#1C1917]/70 transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
                 >
                   {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -151,14 +156,14 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full mt-4 flex items-center justify-center gap-2"
+              className="btn-primary w-full mt-4 flex items-center justify-center gap-2 bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] hover:from-[#FF8E66] hover:to-[#FF6B3B] text-white py-3.5 rounded-full font-bold shadow-[0_10px_20px_rgba(255,106,57,0.25)] hover:shadow-[0_12px_24px_rgba(255,106,57,0.35)] transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none"
             >
               {loading ? 'Signing in...' : <><span>Sign In</span><ArrowRight size={18} /></>}
             </button>
           </form>
 
           {/* Divider */}
-          <div className="h-[1px] bg-[#1C1917]/10 my-8" />
+          <div className="h-[1px] bg-black/10 my-8" />
 
           <p className="text-center text-sm font-medium text-[#1C1917]/60">
             New to Cupid?{' '}
@@ -168,7 +173,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-      </div>
+      </motion.div>
     </div>
   );
 }
