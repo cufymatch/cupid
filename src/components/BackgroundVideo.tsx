@@ -22,14 +22,10 @@ export default function BackgroundVideo() {
 
   return (
     <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
-      {/* Background Gradient fallback if video hasn't loaded or failed */}
-      <div 
-        className={`absolute inset-0 w-full h-full mesh-gradient-bg transition-opacity duration-1000 ${
-          isLoaded && !hasError ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
+      {/* 1. Base light orange-whitish mesh gradient (always visible, matching native theme) */}
+      <div className="absolute inset-0 w-full h-full mesh-gradient-bg" />
       
-      {/* Loop video of a couple */}
+      {/* 2. Soft couple video loop blending into the mesh gradient (set to 35% opacity when loaded) */}
       {videoUrl && !hasError && (
         <video
           ref={videoRef}
@@ -40,14 +36,14 @@ export default function BackgroundVideo() {
           playsInline
           onCanPlay={() => setIsLoaded(true)}
           onError={() => setHasError(true)}
-          className={`w-full h-full object-cover transition-opacity duration-1000 ${
-            isLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
+          className={`w-full h-full object-cover transition-opacity duration-1000 mix-blend-multiply ${
+            isLoaded ? 'opacity-35 scale-100' : 'opacity-0 scale-105'
           }`}
         />
       )}
 
-      {/* Warm, premium dark-orange gradient overlay layer to match current orange/cream styling and ensure readability */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#581C3F]/20 via-[#1C1917]/70 to-[#1C1917]/90 backdrop-blur-[1px]" />
+      {/* 3. Soft, warm cream glassmorphic overlay for maximum readability and premium feeling */}
+      <div className="absolute inset-0 bg-[#FCFBF7]/35 backdrop-blur-[1px]" />
     </div>
   );
 }

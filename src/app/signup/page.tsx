@@ -599,9 +599,9 @@ export default function SignupPage() {
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
-            <span className="font-serif text-2xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">Cupid</span>
+            <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
           </div>
-          <p className="text-xs font-bold text-white/80 uppercase tracking-widest drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+          <p className="text-xs font-bold text-[#1C1917]/50 uppercase tracking-widest">
             Step {step + 1} of {STEPS.length} — {STEPS[step]}
           </p>
         </div>
@@ -1234,7 +1234,7 @@ export default function SignupPage() {
 
         </div>
 
-        <p className="text-center text-xs font-bold text-white/50 mt-5 drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]">
+        <p className="text-center text-xs font-bold text-[#1C1917]/35 mt-5">
           By signing up you agree to our Terms of Service
         </p>
       </div>

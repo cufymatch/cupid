@@ -106,13 +106,13 @@ export default function LoginPage() {
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
-            <span className="font-serif text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">Cupid</span>
+            <span className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
           </div>
-          <p className="text-xs font-bold text-white/70 uppercase tracking-widest mt-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">Welcome back ✨</p>
+          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Welcome back ✨</p>
         </div>
 
         {/* Login Panel */}
-        <div className="backdrop-blur-xl bg-white/80 border border-white/20 p-8 md:p-10 rounded-[32px] shadow-[0_30px_60px_rgba(0,0,0,0.25)]">
+        <div className="glass p-8 md:p-10">
           <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-8 text-center">Sign In</h2>
           
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
