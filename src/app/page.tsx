@@ -5,11 +5,20 @@ import { useState, useEffect } from 'react';
 import { fetchAppConfig } from '@/lib/config';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin } from 'lucide-react';
 import BackgroundVideo from '@/components/BackgroundVideo';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const TESTIMONIALS = [
   { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy! 🧡', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
   { name: 'Rohan Joshi', city: 'Delhi', text: 'Pehle laga pay karna scam hoga, but screenshot upload kiya toh 15-20 min me profile live ho gayi. Delhi me aisi serious matches pehle kabhi nahi dekhi. Ekdum paisa vasool! 👍', img: 'https://images.unsplash.com/photo-1618018352910-72bdafdc52a6?w=300&q=80' },
   { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee! 💯', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
+];
+
+const SLIDESHOW_PHOTOS = [
+  'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=80', // Natural girl
+  '/jessica_profile_card_photo.png', // Local realistic portrait
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=80', // Natural girl portrait
+  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80', // Natural guy portrait
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80'  // Natural guy portrait
 ];
 
 export default function LandingPage() {
@@ -22,6 +31,7 @@ export default function LandingPage() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppMode, setIsAppMode] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -76,6 +86,15 @@ export default function LandingPage() {
     return () => clearInterval(pulseInterval);
   }, []);
 
+  // Central circle slideshow automatic interval
+  useEffect(() => {
+    if (!isAppMode) return;
+    const timer = setInterval(() => {
+      setPhotoIndex(prev => (prev + 1) % SLIDESHOW_PHOTOS.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [isAppMode]);
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       setMousePos({
@@ -104,10 +123,10 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode Welcome Screen (Fits perfectly inside one viewport height)
+  // Conditional Render: App Mode Welcome Screen (No scroll, highly premium and visual)
   if (isAppMode) {
     return (
-      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-5 bg-[#FCFBF7] select-none text-[#1C1917]">
+      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-6 bg-[#FCFBF7] select-none text-[#1C1917]">
         {/* Soft, blended couple video background */}
         <BackgroundVideo />
 
@@ -123,115 +142,122 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Body/Mockup Container */}
-        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-4">
+        {/* Dynamic Cascading Circles Section */}
+        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-6">
           
-          {/* Cascading Cards Mockup */}
-          <div className="relative w-full max-w-[280px] h-[330px] flex items-center justify-center">
+          <div className="relative w-52 h-52 flex items-center justify-center">
             
-            {/* Back Card (Offset and rotated for depth) */}
-            <div className="absolute w-[91%] h-[92%] bg-white/40 border border-white/50 rounded-[28px] shadow-sm transform -rotate-6 translate-x-3 -translate-y-3 pointer-events-none" />
+            {/* Background glowing circle pulse */}
+            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-15 blur-xl animate-pulse" />
 
-            {/* Front Main Card */}
-            <div className="absolute w-full h-full bg-white border border-[#1C1917]/5 rounded-[30px] shadow-xl overflow-hidden flex flex-col p-3 z-10">
-              
-              {/* Profile Image (using local, real photo of Jessica/Sherina) */}
-              <div className="w-full aspect-[1/1] rounded-2xl overflow-hidden relative bg-[#FF6A39]/5">
-                <img
-                  src="/jessica_profile_card_photo.png"
-                  alt="Sherina"
+            {/* Central slideshow circle */}
+            <div className="w-36 h-36 rounded-full border-4 border-white shadow-2xl overflow-hidden relative z-10 bg-white flex items-center justify-center">
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={photoIndex}
+                  src={SLIDESHOW_PHOTOS[photoIndex]}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 1.1 }}
+                  transition={{ duration: 0.5, ease: "easeInOut" }}
                   className="w-full h-full object-cover"
                 />
-                
-                {/* Floating Love-eyes Emoji Sticker on bottom-right of image */}
-                <div className="absolute -bottom-1 -right-1 w-10 h-10 rounded-full bg-white shadow-md border border-black/5 flex items-center justify-center text-xl animate-bounce" style={{ animationDuration: '3s' }}>
-                  😍
-                </div>
-              </div>
-
-              {/* Profile Content */}
-              <div className="text-left mt-2.5 flex-1 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-1 mb-0.5">
-                    <span className="font-sans text-sm font-black text-[#1C1917]">Sherina Abulahab</span>
-                    <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[7px] text-white shadow-sm font-bold">✓</span>
-                  </div>
-                  <p className="text-[10px] text-[#1C1917]/50 leading-relaxed font-semibold">
-                    passionate traveler and food enthusiast. She loves exploring new cultures through their cuisine.
-                  </p>
-                </div>
-
-                {/* Tags */}
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {['Anime', 'Music', 'Books', 'Travel'].map(tag => (
-                    <span key={tag} className="px-1.5 py-0.5 rounded-md bg-[#FCFBF7] border border-[#1C1917]/5 text-[8px] font-extrabold text-[#1C1917]/70 shadow-sm">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              </AnimatePresence>
             </div>
 
-            {/* Floating Guy Avatar (Top Left) - using realistic profile photo */}
-            <div className="absolute -top-4 -left-4 z-20 flex items-center gap-1.5">
-              <div className="w-9 h-9 rounded-full border-2 border-white shadow-md overflow-hidden bg-white">
-                <img
-                  src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
-                  alt="User"
-                  className="w-full h-full object-cover"
-                />
+            {/* Floating Bubble 1 (Top Left) */}
+            <motion.div
+              animate={{ y: [0, -8, 0], x: [0, 4, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute -top-4 -left-6 w-14 h-14 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150&q=80"
+                className="w-full h-full object-cover"
+                alt=""
+              />
+              <div className="absolute -bottom-1 -right-2 bg-[#10B981] text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-md">
+                Hi! 👋
               </div>
-              {/* Swipe Right bubble */}
-              <div className="bg-[#10B981] text-white text-[8px] font-black px-2 py-0.5 rounded-full shadow-sm">
-                Swipe Right?
-              </div>
-            </div>
+            </motion.div>
 
-            {/* Floating Guy Sticker (Mid Left) */}
-            <div className="absolute top-[35%] -left-5 z-20 w-8 h-8 rounded-full bg-white shadow-md border border-black/5 flex items-center justify-center text-sm">
-              🙅‍♂️
-            </div>
+            {/* Floating Bubble 2 (Bottom Right) */}
+            <motion.div
+              animate={{ y: [0, 8, 0], x: [0, -4, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+              className="absolute -bottom-4 -right-6 w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
+                className="w-full h-full object-cover"
+                alt=""
+              />
+              <div className="absolute -top-1 -left-2 bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] text-white text-[9px] w-5 h-5 rounded-full flex items-center justify-center shadow-md">
+                🧡
+              </div>
+            </motion.div>
+
+            {/* Floating Bubble 3 (Top Right) */}
+            <motion.div
+              animate={{ y: [0, -6, 0], x: [0, -6, 0] }}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              className="absolute top-2 -right-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=150&q=80"
+                className="w-full h-full object-cover"
+                alt=""
+              />
+            </motion.div>
+
+            {/* Floating Bubble 4 (Bottom Left) */}
+            <motion.div
+              animate={{ y: [0, 6, 0], x: [0, 6, 0] }}
+              transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
+              className="absolute bottom-4 -left-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&q=80"
+                className="w-full h-full object-cover"
+                alt=""
+              />
+              <div className="absolute -top-1 -right-1 bg-white text-xs w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
+                🔥
+              </div>
+            </motion.div>
 
           </div>
-
-          {/* Dots Indicator */}
-          <div className="flex gap-1 justify-center items-center mt-3 mb-1">
-            <div className="w-1.5 h-1.5 rounded-full bg-black/10" />
-            <div className="w-3.5 h-1.2 rounded-full bg-[#FF6A39]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-black/10" />
-          </div>
-
         </div>
 
-        {/* Tagline Heading */}
-        <div className="relative z-10 w-full text-center px-4 mb-2">
-          <h2 className="font-sans text-2xl font-black tracking-tight leading-tight">
-            Start Your Dating <br /> Journey Today!
-          </h2>
+        {/* Minimalist Heading Tagline */}
+        <div className="relative z-10 w-full text-center px-6 mb-2">
+          <h1 className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917] leading-tight">
+            Find Your Spark.
+          </h1>
+          <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-widest mt-2.5">
+            Manual Verification • Verified Chemistry
+          </p>
         </div>
 
-        {/* Feature Icons Row */}
-        <div className="relative z-10 w-full max-w-[340px] mx-auto grid grid-cols-3 gap-2 px-2 mb-4">
-          {[
-            { label: 'Smart Matching Algorithm', icon: '✨' },
-            { label: 'Interactive Profiles', icon: '🤩' },
-            { label: 'Safe and Secure Environment', icon: '🔒' }
-          ].map((f, idx) => (
-            <div key={idx} className="flex flex-col items-center gap-1 text-center">
-              <div className="w-8 h-8 rounded-full bg-[#FF6A39]/5 flex items-center justify-center text-sm">
-                {f.icon}
-              </div>
-              <span className="text-[8px] font-black text-[#1C1917]/50 leading-tight px-0.5">{f.label}</span>
-            </div>
-          ))}
+        {/* Funky Interactive Badges Row */}
+        <div className="relative z-10 w-full flex justify-center gap-2 px-4 mb-6">
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
+            💍 High Intent
+          </span>
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
+            🔒 100% Verified
+          </span>
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
+            💬 No Bots
+          </span>
         </div>
 
-        {/* CTA Actions */}
-        <div className="relative z-10 w-full max-w-[320px] mx-auto flex flex-col gap-2.5 px-4 mb-2">
-          <Link href="/login" className="w-full py-3.5 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full text-sm shadow-md active:scale-98 transition-transform">
+        {/* CTA Buttons */}
+        <div className="relative z-10 w-full max-w-xs mx-auto flex flex-col gap-3 px-4 mb-3">
+          <Link href="/login" className="w-full py-4 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full text-sm shadow-lg shadow-[#FF6A39]/20 hover:scale-[1.02] active:scale-98 transition-all duration-300">
             Log in
           </Link>
-          <Link href="/signup" className="w-full py-3.5 text-center font-bold text-[#1C1917] bg-white border border-[#1C1917]/10 rounded-full text-sm active:scale-98 transition-transform hover:bg-[#FCFBF7]">
+          <Link href="/signup" className="w-full py-4 text-center font-bold text-[#1C1917] bg-white/40 backdrop-blur-md border border-[#1C1917]/10 rounded-full text-sm hover:bg-white/60 active:scale-98 transition-all duration-300">
             Sign up
           </Link>
         </div>
@@ -591,7 +617,7 @@ export default function LandingPage() {
             <h2 className="font-serif text-4xl md:text-5xl font-bold">
               Built for genuine connection.
             </h2>
-            <p className="text-sm text-gray-550 mt-3">
+            <p className="text-sm text-gray-555 mt-3">
               We replaced swipe addiction with transparent value.
             </p>
           </div>
@@ -675,7 +701,7 @@ export default function LandingPage() {
               <span className="font-serif text-2xl font-black text-[#FF6A39]">FREE</span>
             </div>
             
-            <div className="text-sm font-extrabold text-gray-500 mb-1 pt-2">Boys Verification Plans:</div>
+            <div className="text-sm font-extrabold text-gray-550 mb-1 pt-2">Boys Verification Plans:</div>
             
             <div className="flex justify-between items-center py-2.5 px-4 rounded-2xl bg-gray-50/50 border border-gray-100">
               <span className="text-xs font-extrabold text-gray-600">1 Day Access</span>
@@ -695,11 +721,11 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <p className="text-xs text-gray-550 mt-2 mb-8 leading-relaxed">
+          <p className="text-xs text-gray-500 mt-2 mb-8 leading-relaxed">
             Covers personal onboarding checks, profile verification, and high-speed photo bucket hosting. No recurring auto-billing.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-650">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-600">
             {['Complete Prompts', 'Dynamic Matching', 'Verified Star Badge', 'Direct Admin Verification'].map((f, i) => (
               <div key={i} className="flex items-center gap-2">
                 <CheckCircle size={14} className="text-[#FF6A39]" />
