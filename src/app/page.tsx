@@ -13,12 +13,13 @@ const TESTIMONIALS = [
   { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee! 💯', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
 ];
 
+// Unique, natural, verified portraits of Indian people (no AI generation)
 const SLIDESHOW_PHOTOS = [
-  'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=80', // Natural girl
-  '/jessica_profile_card_photo.png', // Local realistic portrait
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=80', // Natural girl portrait
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80', // Natural guy portrait
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80'  // Natural guy portrait
+  'https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=600&q=80', // Real Indian girl smiling
+  'https://images.unsplash.com/photo-1620122303020-43ec4b6cf7f8?w=600&q=80', // Real Indian guy portrait
+  'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=600&q=80', // Real Indian girl (Neha Sen)
+  'https://images.unsplash.com/photo-1614283233556-f35b0c801ef1?w=600&q=80', // Real Indian guy (side angle)
+  'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=600&q=80'  // Real Indian couple
 ];
 
 export default function LandingPage() {
@@ -142,13 +143,45 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Dynamic Cascading Circles Section */}
+        {/* Dynamic Cascading Circles & Radar Pulse Section */}
         <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-6">
           
+          {/* Drifting Love Particles in background */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {[...Array(4)].map((_, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 60, x: 0 }}
+                animate={{ 
+                  opacity: [0, 0.4, 0], 
+                  y: -100, 
+                  x: [0, (i % 2 === 0 ? 30 : -30), 0] 
+                }}
+                transition={{ 
+                  duration: 5 + i, 
+                  repeat: Infinity, 
+                  delay: i * 1.8, 
+                  ease: "easeInOut" 
+                }}
+                className="absolute"
+                style={{
+                  top: '55%',
+                  left: `${25 + i * 18}%`,
+                  transform: 'translate(-50%, -50%)'
+                }}
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-[#FF6A39]/30">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </motion.div>
+            ))}
+          </div>
+
           <div className="relative w-52 h-52 flex items-center justify-center">
             
-            {/* Background glowing circle pulse */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-15 blur-xl animate-pulse" />
+            {/* Layered Pulsing Radar Waves */}
+            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-10 blur-md animate-ping" style={{ animationDuration: '4s' }} />
+            <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-15 blur-lg animate-pulse" />
 
             {/* Central slideshow circle */}
             <div className="w-36 h-36 rounded-full border-4 border-white shadow-2xl overflow-hidden relative z-10 bg-white flex items-center justify-center">
@@ -165,64 +198,67 @@ export default function LandingPage() {
               </AnimatePresence>
             </div>
 
-            {/* Floating Bubble 1 (Top Left) */}
+            {/* Floating Bubble 1 (Top Left) - Indian girl */}
             <motion.div
               animate={{ y: [0, -8, 0], x: [0, 4, 0] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
               className="absolute -top-4 -left-6 w-14 h-14 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
               <img
-                src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150&q=80"
+                src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=150&q=80"
                 className="w-full h-full object-cover"
                 alt=""
               />
-              <div className="absolute -bottom-1 -right-2 bg-[#10B981] text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-md">
-                Hi! 👋
+              {/* Message icon badge */}
+              <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#10B981] flex items-center justify-center shadow-md">
+                <MessageCircle size={10} className="text-white fill-white" />
               </div>
             </motion.div>
 
-            {/* Floating Bubble 2 (Bottom Right) */}
+            {/* Floating Bubble 2 (Bottom Right) - Indian guy */}
             <motion.div
               animate={{ y: [0, 8, 0], x: [0, -4, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
               className="absolute -bottom-4 -right-6 w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
               <img
-                src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
+                src="https://images.unsplash.com/photo-1619216083420-6e54b895f653?w=150&q=80"
                 className="w-full h-full object-cover"
                 alt=""
               />
-              <div className="absolute -top-1 -left-2 bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] text-white text-[9px] w-5 h-5 rounded-full flex items-center justify-center shadow-md">
-                🧡
+              {/* Mini heart badge */}
+              <div className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md">
+                <Heart size={9} className="text-white fill-white" />
               </div>
             </motion.div>
 
-            {/* Floating Bubble 3 (Top Right) */}
+            {/* Floating Bubble 3 (Top Right) - Indian girl */}
             <motion.div
               animate={{ y: [0, -6, 0], x: [0, -6, 0] }}
               transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
               className="absolute top-2 -right-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
               <img
-                src="https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=150&q=80"
+                src="https://images.unsplash.com/photo-1574169208507-84376144848b?w=150&q=80"
                 className="w-full h-full object-cover"
                 alt=""
               />
             </motion.div>
 
-            {/* Floating Bubble 4 (Bottom Left) */}
+            {/* Floating Bubble 4 (Bottom Left) - Indian guy */}
             <motion.div
               animate={{ y: [0, 6, 0], x: [0, 6, 0] }}
               transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
               className="absolute bottom-4 -left-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
               <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&q=80"
+                src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
                 className="w-full h-full object-cover"
                 alt=""
               />
-              <div className="absolute -top-1 -right-1 bg-white text-xs w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
-                🔥
+              {/* Sparkle badge */}
+              <div className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-white flex items-center justify-center shadow-sm">
+                <Sparkles size={8} className="text-[#FF6A39]" />
               </div>
             </motion.div>
 
@@ -239,16 +275,19 @@ export default function LandingPage() {
           </p>
         </div>
 
-        {/* Funky Interactive Badges Row */}
+        {/* Funky Interactive Badges Row (Using clean inline icons instead of emojis) */}
         <div className="relative z-10 w-full flex justify-center gap-2 px-4 mb-6">
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
-            💍 High Intent
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
+            <Heart size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
+            High Intent
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
-            🔒 100% Verified
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
+            <Shield size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
+            100% Verified
           </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1">
-            💬 No Bots
+          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
+            <Users size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
+            No Bots
           </span>
         </div>
 
@@ -637,7 +676,7 @@ export default function LandingPage() {
                     <col.icon size={22} className="text-[#FF6A39]" />
                   </div>
                   <h3 className="text-lg font-bold text-gray-900 mb-2">{col.title}</h3>
-                  <p className="text-xs text-gray-550 leading-relaxed">{col.desc}</p>
+                  <p className="text-xs text-gray-555 leading-relaxed">{col.desc}</p>
                 </div>
               </div>
             ))}
@@ -721,11 +760,11 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 mt-2 mb-8 leading-relaxed">
+          <p className="text-xs text-gray-550 mt-2 mb-8 leading-relaxed">
             Covers personal onboarding checks, profile verification, and high-speed photo bucket hosting. No recurring auto-billing.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-600">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-650">
             {['Complete Prompts', 'Dynamic Matching', 'Verified Star Badge', 'Direct Admin Verification'].map((f, i) => (
               <div key={i} className="flex items-center gap-2">
                 <CheckCircle size={14} className="text-[#FF6A39]" />
