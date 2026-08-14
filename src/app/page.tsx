@@ -104,62 +104,67 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode Welcome Screen (Matches Mockup Image)
+  // Conditional Render: App Mode Welcome Screen (Fits perfectly inside one viewport height)
   if (isAppMode) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-[#FCFBF7]">
+      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-5 bg-[#FCFBF7] select-none text-[#1C1917]">
         {/* Soft, blended couple video background */}
         <BackgroundVideo />
 
-        <div className="w-full max-w-[420px] relative z-10 my-4 flex flex-col items-center justify-between min-h-[90vh]">
-          {/* Header */}
-          <div className="text-center mt-2 flex flex-col items-center">
-            <div onClick={handleLogoClick} className="inline-flex items-center gap-2.5 mb-3 group cursor-pointer">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                  <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-                </svg>
-              </div>
-              <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+        {/* Header - Brand Icon & Logo */}
+        <header className="relative z-10 w-full flex items-center justify-center pt-2">
+          <div onClick={handleLogoClick} className="flex items-center gap-2 group cursor-pointer">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
+                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
+              </svg>
             </div>
+            <span className="font-sans text-lg font-black tracking-tight">Cupid</span>
           </div>
+        </header>
 
+        {/* Body/Mockup Container */}
+        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-4">
+          
           {/* Cascading Cards Mockup */}
-          <div className="relative w-full aspect-[4/5] max-w-[320px] flex items-center justify-center my-4">
-            {/* Back Card */}
+          <div className="relative w-full max-w-[280px] h-[330px] flex items-center justify-center">
+            
+            {/* Back Card (Offset and rotated for depth) */}
             <div className="absolute w-[91%] h-[92%] bg-white/40 border border-white/50 rounded-[28px] shadow-sm transform -rotate-6 translate-x-3 -translate-y-3 pointer-events-none" />
 
             {/* Front Main Card */}
-            <div className="absolute w-full h-full bg-white border border-[#1C1917]/5 rounded-[32px] shadow-xl overflow-hidden flex flex-col p-4 z-10">
-              {/* Profile Image */}
+            <div className="absolute w-full h-full bg-white border border-[#1C1917]/5 rounded-[30px] shadow-xl overflow-hidden flex flex-col p-3 z-10">
+              
+              {/* Profile Image (using local, real photo of Jessica/Sherina) */}
               <div className="w-full aspect-[1/1] rounded-2xl overflow-hidden relative bg-[#FF6A39]/5">
                 <img
-                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80"
+                  src="/jessica_profile_card_photo.png"
                   alt="Sherina"
                   className="w-full h-full object-cover"
                 />
                 
                 {/* Floating Love-eyes Emoji Sticker on bottom-right of image */}
-                <div className="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-2xl animate-bounce" style={{ animationDuration: '3s' }}>
+                <div className="absolute -bottom-1 -right-1 w-10 h-10 rounded-full bg-white shadow-md border border-black/5 flex items-center justify-center text-xl animate-bounce" style={{ animationDuration: '3s' }}>
                   😍
                 </div>
               </div>
 
               {/* Profile Content */}
-              <div className="text-left mt-3 flex-1 flex flex-col justify-between">
+              <div className="text-left mt-2.5 flex-1 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className="font-sans text-base font-black text-[#1C1917]">Sherina Abulahab</span>
-                    <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[8px] text-white shadow-sm font-bold">✓</span>
+                  <div className="flex items-center gap-1 mb-0.5">
+                    <span className="font-sans text-sm font-black text-[#1C1917]">Sherina Abulahab</span>
+                    <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[7px] text-white shadow-sm font-bold">✓</span>
                   </div>
-                  <p className="text-[11px] text-[#1C1917]/50 leading-relaxed font-semibold">
+                  <p className="text-[10px] text-[#1C1917]/50 leading-relaxed font-semibold">
                     passionate traveler and food enthusiast. She loves exploring new cultures through their cuisine.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {['Anime', 'Music', 'Books', 'Travel', 'English', 'Physical Touch'].map(tag => (
-                    <span key={tag} className="px-2 py-1 rounded-lg bg-[#FCFBF7] border border-[#1C1917]/5 text-[9px] font-bold text-[#1C1917]/70 shadow-sm">
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {['Anime', 'Music', 'Books', 'Travel'].map(tag => (
+                    <span key={tag} className="px-1.5 py-0.5 rounded-md bg-[#FCFBF7] border border-[#1C1917]/5 text-[8px] font-extrabold text-[#1C1917]/70 shadow-sm">
                       {tag}
                     </span>
                   ))}
@@ -167,71 +172,78 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Floating Guy Avatar */}
-            <div className="absolute -top-5 -left-5 z-20 flex items-center gap-2">
-              <div className="w-11 h-11 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white">
+            {/* Floating Guy Avatar (Top Left) - using realistic profile photo */}
+            <div className="absolute -top-4 -left-4 z-20 flex items-center gap-1.5">
+              <div className="w-9 h-9 rounded-full border-2 border-white shadow-md overflow-hidden bg-white">
                 <img
-                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80"
+                  src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
                   alt="User"
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="bg-[#10B981] text-white text-[9px] font-extrabold px-2.5 py-1 rounded-full shadow-md">
+              {/* Swipe Right bubble */}
+              <div className="bg-[#10B981] text-white text-[8px] font-black px-2 py-0.5 rounded-full shadow-sm">
                 Swipe Right?
               </div>
             </div>
 
-            <div className="absolute top-[35%] -left-6 z-20 w-9 h-9 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-base">
+            {/* Floating Guy Sticker (Mid Left) */}
+            <div className="absolute top-[35%] -left-5 z-20 w-8 h-8 rounded-full bg-white shadow-md border border-black/5 flex items-center justify-center text-sm">
               🙅‍♂️
             </div>
+
           </div>
 
           {/* Dots Indicator */}
-          <div className="flex gap-1.5 justify-center items-center mb-1">
-            <div className="w-2 h-2 rounded-full bg-black/10" />
-            <div className="w-4 h-1.5 rounded-full bg-[#FF6A39]" />
-            <div className="w-2 h-2 rounded-full bg-black/10" />
+          <div className="flex gap-1 justify-center items-center mt-3 mb-1">
+            <div className="w-1.5 h-1.5 rounded-full bg-black/10" />
+            <div className="w-3.5 h-1.2 rounded-full bg-[#FF6A39]" />
+            <div className="w-1.5 h-1.5 rounded-full bg-black/10" />
           </div>
 
-          {/* Bold Heading */}
-          <h2 className="font-sans text-3xl font-black text-[#1C1917] tracking-tight leading-tight px-4 text-center">
+        </div>
+
+        {/* Tagline Heading */}
+        <div className="relative z-10 w-full text-center px-4 mb-2">
+          <h2 className="font-sans text-2xl font-black tracking-tight leading-tight">
             Start Your Dating <br /> Journey Today!
           </h2>
-
-          {/* Feature List */}
-          <div className="grid grid-cols-3 gap-2 w-full max-w-sm pt-2">
-            {[
-              { label: 'Smart Matching Algorithm', icon: '✨' },
-              { label: 'Interactive Profiles', icon: '🤩' },
-              { label: 'Safe and Secure Environment', icon: '🔒' }
-            ].map((f, idx) => (
-              <div key={idx} className="flex flex-col items-center gap-1.5 text-center">
-                <div className="w-10 h-10 rounded-full bg-[#FF6A39]/5 flex items-center justify-center text-lg">
-                  {f.icon}
-                </div>
-                <span className="text-[9px] font-extrabold text-[#1C1917]/65 leading-tight px-1">{f.label}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col gap-3 w-full max-w-sm pt-4 px-4">
-            <Link href="/login" className="btn-primary w-full py-4 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full shadow-lg shadow-[#FF6A39]/20 transition-transform active:scale-98">
-              Log in
-            </Link>
-            <Link href="/signup" className="btn-secondary w-full py-4 text-center font-bold text-[#1C1917] bg-white border border-black/10 rounded-full hover:bg-[#FCFBF7] transition-all active:scale-98">
-              Sign up
-            </Link>
-          </div>
-
-          {/* Terms Footer */}
-          <p className="text-[10px] font-medium text-[#1C1917]/40 leading-relaxed px-6 text-center pt-2">
-            By signing up you agree to Cupid's{' '}
-            <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms & Conditions Guideline</Link>{' '}
-            and our{' '}
-            <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
-          </p>
         </div>
+
+        {/* Feature Icons Row */}
+        <div className="relative z-10 w-full max-w-[340px] mx-auto grid grid-cols-3 gap-2 px-2 mb-4">
+          {[
+            { label: 'Smart Matching Algorithm', icon: '✨' },
+            { label: 'Interactive Profiles', icon: '🤩' },
+            { label: 'Safe and Secure Environment', icon: '🔒' }
+          ].map((f, idx) => (
+            <div key={idx} className="flex flex-col items-center gap-1 text-center">
+              <div className="w-8 h-8 rounded-full bg-[#FF6A39]/5 flex items-center justify-center text-sm">
+                {f.icon}
+              </div>
+              <span className="text-[8px] font-black text-[#1C1917]/50 leading-tight px-0.5">{f.label}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* CTA Actions */}
+        <div className="relative z-10 w-full max-w-[320px] mx-auto flex flex-col gap-2.5 px-4 mb-2">
+          <Link href="/login" className="w-full py-3.5 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full text-sm shadow-md active:scale-98 transition-transform">
+            Log in
+          </Link>
+          <Link href="/signup" className="w-full py-3.5 text-center font-bold text-[#1C1917] bg-white border border-[#1C1917]/10 rounded-full text-sm active:scale-98 transition-transform hover:bg-[#FCFBF7]">
+            Sign up
+          </Link>
+        </div>
+
+        {/* Footer Policy Consent */}
+        <p className="relative z-10 text-[8px] font-medium text-[#1C1917]/35 text-center px-6 pb-2">
+          By signing up you agree to Cupid's{' '}
+          <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms & Conditions Guideline</Link>{' '}
+          and our{' '}
+          <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
+        </p>
+
       </div>
     );
   }
@@ -683,11 +695,11 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 mt-2 mb-8 leading-relaxed">
+          <p className="text-xs text-gray-550 mt-2 mb-8 leading-relaxed">
             Covers personal onboarding checks, profile verification, and high-speed photo bucket hosting. No recurring auto-billing.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-600">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-sm mx-auto mb-8 text-xs font-bold text-gray-650">
             {['Complete Prompts', 'Dynamic Matching', 'Verified Star Badge', 'Direct Admin Verification'].map((f, i) => (
               <div key={i} className="flex items-center gap-2">
                 <CheckCircle size={14} className="text-[#FF6A39]" />
@@ -700,7 +712,7 @@ export default function LandingPage() {
             Register & Pay Verification Fee
           </Link>
 
-          <p className="text-[11px] text-gray-400 mt-4 leading-relaxed">
+          <p className="text-[11px] text-gray-450 mt-4 leading-relaxed">
             Pay UPI = <code className="text-[#FF6A39] font-mono font-bold">aditya.378@superyes</code> and snap receipt to upload.{prices.femalePrice === 0 ? ' Girls register completely free!' : ''}
           </p>
         </div>
