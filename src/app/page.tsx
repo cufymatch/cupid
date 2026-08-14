@@ -247,161 +247,261 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Main Hero Grid – centres iPhone on mobile, side-by-side on desktop */}
-      <section className="pt-10 pb-28 px-4 md:px-12 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10 hero-animate-2">
+      {/* Main Hero Section – Matching Mobile-first Mockup on Mobile, Spacious side-by-side on Desktop */}
+      <section className="pt-4 pb-20 px-4 sm:px-6 md:px-12 max-w-7xl mx-auto relative z-10 hero-animate-2">
         
-        {/* Left Side: iPhone mockup – animates in with hero-animate-3 */}
-        <div className="lg:col-span-5 flex justify-center relative hero-animate-3">
-          <div className="iphone-mockup card-animate">
-            <div className="dynamic-island" />
+        {/* Mobile View: Layout matches the attached mockup image exactly */}
+        <div className="flex flex-col lg:hidden items-center text-center space-y-8 max-w-md mx-auto">
+          
+          {/* Cascading Cards Mockup */}
+          <div className="relative w-full aspect-[4/5] max-w-[340px] flex items-center justify-center my-6">
             
-            <div className="iphone-screen">
+            {/* Back Card (Offset and rotated for depth) */}
+            <div className="absolute w-[91%] h-[92%] bg-white/40 border border-white/50 rounded-[28px] shadow-sm transform -rotate-6 translate-x-3 -translate-y-3 pointer-events-none" />
+
+            {/* Front Main Card */}
+            <div className="absolute w-full h-full bg-white border border-[#1C1917]/5 rounded-[32px] shadow-xl overflow-hidden flex flex-col p-4 z-10">
               
-              {/* Header Status Row */}
-              <div className="flex justify-between items-center mt-3 px-2 mb-4">
-                <span className="text-[11px] font-black text-gray-700">9:41</span>
-                <div className="flex items-center gap-1 text-gray-700">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 15c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6z"/>
-                  </svg>
-                  <span className="text-[9px] font-bold">5G</span>
-                </div>
-              </div>
-
-              {/* Greeting */}
-              <div className="text-left px-2 mb-3">
-                <h3 className="text-2xl font-extrabold text-[#1C1917] tracking-tight">
-                  Hello, Priya 👋
-                </h3>
-              </div>
-
-              {/* Main Scrollable Hinge Profile */}
-              <div className="flex-1 overflow-y-auto pr-0.5 space-y-4 pb-20 scrollbar-none relative">
+              {/* Profile Image */}
+              <div className="w-full aspect-[1/1] rounded-2xl overflow-hidden relative bg-[#FF6A39]/5">
+                <img
+                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80"
+                  alt="Sherina"
+                  className="w-full h-full object-cover"
+                />
                 
-                {/* Card 1: Photo & Basics */}
-                <div className="relative h-[330px] rounded-[30px] overflow-hidden shadow-lg flex flex-col justify-end p-4 bg-cover bg-top group" style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,0.85) 100%), url('https://images.unsplash.com/photo-1621184455862-c163dfb30e0f?w=600&q=80')" }}>
-                  
-                  {/* Floating Top Controls – just nav arrows, NO badge covering face */}
-                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-20">
-                    <button className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white font-bold text-sm hover:bg-white/30 transition">
-                      ←
-                    </button>
-                    <button className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white font-bold text-sm hover:bg-white/30 transition">
-                      •••
-                    </button>
-                  </div>
-
-
-
-                  {/* Info details */}
-                  <div className="text-left text-white space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-serif text-2xl font-black tracking-tight">
-                        Priya, <span className="font-light">24</span>
-                      </h4>
-                      <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[8px] text-white shadow-sm font-bold">✓</span>
-                    </div>
-
-                    <p className="text-[10px] text-white/70 font-bold uppercase tracking-wider">UX Designer • Bengaluru</p>
-                    
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <span className="micro-tag">🎵 Carnatic Music</span>
-                      <span className="micro-tag">✈️ Explorer</span>
-                    </div>
-                  </div>
+                {/* Floating Love-eyes Emoji Sticker on bottom-right of image */}
+                <div className="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-2xl animate-bounce" style={{ animationDuration: '3s' }}>
+                  😍
                 </div>
+              </div>
 
-                {/* Card 2: Hinge Prompt Block */}
-                <div className="p-5 rounded-[26px] bg-white/70 border border-[#FF6A39]/10 shadow-sm text-left space-y-2">
-                  <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider font-sans">My simple pleasures...</p>
-                  <p className="font-serif text-base font-extrabold text-[#1C1917] leading-snug">
-                    "Chai over coffee, Bollywood over Netflix, and yes — I will judge your playlist immediately."
+              {/* Profile Content */}
+              <div className="text-left mt-3 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="font-sans text-base font-black text-[#1C1917]">Sherina Abulahab</span>
+                    <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[8px] text-white shadow-sm font-bold">✓</span>
+                  </div>
+                  <p className="text-[11px] text-[#1C1917]/50 leading-relaxed font-semibold">
+                    passionate traveler and food enthusiast. She loves exploring new cultures through their cuisine.
                   </p>
                 </div>
 
-                {/* Card 3: Lifestyle pills */}
-                <div className="p-4 rounded-[26px] bg-white/50 border border-[#1C1917]/5 shadow-sm text-left space-y-3">
-                  <h5 className="text-[10px] font-extrabold text-[#1C1917]/40 uppercase tracking-widest">About Priya</h5>
-                  <div className="flex flex-wrap gap-1.5">
-                    {['📏 5\'4"', '🎓 IIM Graduate', '🍷 Socially', '🚭 Non-smoker', '♋ Cancer'].map((tag) => (
-                      <span key={tag} className="px-3 py-1.5 rounded-xl bg-white border border-[#1C1917]/5 text-[11px] font-bold text-[#1C1917]/70 shadow-sm">
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {['Anime', 'Music', 'Books', 'Travel', 'English', 'Physical Touch'].map(tag => (
+                    <span key={tag} className="px-2 py-1 rounded-lg bg-[#FCFBF7] border border-[#1C1917]/5 text-[9px] font-bold text-[#1C1917]/70 shadow-sm">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Floating Guy Avatar (Top Left) */}
+            <div className="absolute -top-5 -left-5 z-20 flex items-center gap-2">
+              <div className="w-11 h-11 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white">
+                <img
+                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80"
+                  alt="User"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {/* Swipe Right bubble */}
+              <div className="bg-[#10B981] text-white text-[9px] font-extrabold px-2.5 py-1 rounded-full shadow-md">
+                Swipe Right?
+              </div>
+            </div>
+
+            {/* Floating Guy Sticker (Mid Left) */}
+            <div className="absolute top-[35%] -left-6 z-20 w-9 h-9 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-base">
+              🙅‍♂️
+            </div>
+
+          </div>
+
+          {/* Dots Indicator */}
+          <div className="flex gap-1.5 justify-center items-center -mt-2 mb-2">
+            <div className="w-2 h-2 rounded-full bg-black/10" />
+            <div className="w-4 h-1.5 rounded-full bg-[#FF6A39]" />
+            <div className="w-2 h-2 rounded-full bg-black/10" />
+          </div>
+
+          {/* Bold Heading */}
+          <h2 className="font-sans text-3xl font-black text-[#1C1917] tracking-tight leading-tight px-4">
+            Start Your Dating <br /> Journey Today!
+          </h2>
+
+          {/* Feature List */}
+          <div className="grid grid-cols-3 gap-2 w-full pt-2">
+            {[
+              { label: 'Smart Matching Algorithm', icon: '✨' },
+              { label: 'Interactive Profiles', icon: '🤩' },
+              { label: 'Safe and Secure Environment', icon: '🔒' }
+            ].map((f, idx) => (
+              <div key={idx} className="flex flex-col items-center gap-1.5">
+                <div className="w-10 h-10 rounded-full bg-[#FF6A39]/5 flex items-center justify-center text-lg">
+                  {f.icon}
+                </div>
+                <span className="text-[10px] font-extrabold text-[#1C1917]/60 leading-tight px-1">{f.label}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* CTA Buttons */}
+          <div className="flex flex-col gap-3 w-full pt-4">
+            <Link href="/login" className="btn-primary w-full py-4 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full shadow-lg shadow-[#FF6A39]/20 transition-transform active:scale-98">
+              Log in
+            </Link>
+            <Link href="/signup" className="btn-secondary w-full py-4 text-center font-bold text-[#1C1917] bg-white border border-black/10 rounded-full hover:bg-[#FCFBF7] transition-all active:scale-98">
+              Sign up
+            </Link>
+          </div>
+
+          {/* Terms Footer */}
+          <p className="text-[10px] font-medium text-[#1C1917]/40 leading-relaxed px-4 pt-2">
+            By signing up you agree to Cupid's{' '}
+            <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms & Conditions Guideline</Link>{' '}
+            and our{' '}
+            <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
+          </p>
+
+        </div>
+
+
+        {/* Desktop View: Wide two-column layouts */}
+        <div className="hidden lg:grid grid-cols-12 gap-16 items-center">
+          
+          {/* Left Column: Cascading Cards Mockup */}
+          <div className="col-span-5 flex justify-center relative hero-animate-3">
+            <div className="relative w-full aspect-[4/5] max-w-[360px] flex items-center justify-center">
+              
+              {/* Back Card */}
+              <div className="absolute w-[91%] h-[92%] bg-white/40 border border-white/50 rounded-[28px] shadow-sm transform -rotate-6 translate-x-3 -translate-y-3 pointer-events-none" />
+
+              {/* Front Main Card */}
+              <div className="absolute w-full h-full bg-white border border-[#1C1917]/5 rounded-[32px] shadow-xl overflow-hidden flex flex-col p-5 z-10">
+                
+                {/* Profile Image */}
+                <div className="w-full aspect-[1/1] rounded-2xl overflow-hidden relative bg-[#FF6A39]/5">
+                  <img
+                    src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80"
+                    alt="Sherina"
+                    className="w-full h-full object-cover"
+                  />
+                  
+                  {/* Floating Love-eyes Emoji Sticker on bottom-right of image */}
+                  <div className="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-2xl animate-bounce" style={{ animationDuration: '3s' }}>
+                    😍
+                  </div>
+                </div>
+
+                {/* Profile Content */}
+                <div className="text-left mt-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span className="font-sans text-xl font-black text-[#1C1917]">Sherina Abulahab</span>
+                      <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center text-[8px] text-white shadow-sm font-bold">✓</span>
+                    </div>
+                    <p className="text-xs text-[#1C1917]/50 leading-relaxed font-semibold">
+                      passionate traveler and food enthusiast. She loves exploring new cultures through their cuisine.
+                    </p>
+                  </div>
+
+                  {/* Tags */}
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {['Anime', 'Music', 'Books', 'Travel', 'English', 'Physical Touch'].map(tag => (
+                      <span key={tag} className="px-2.5 py-1 rounded-xl bg-[#FCFBF7] border border-[#1C1917]/5 text-[10px] font-bold text-[#1C1917]/70 shadow-sm">
                         {tag}
                       </span>
                     ))}
                   </div>
                 </div>
+              </div>
 
-                {/* Card 4: Second Prompt Block */}
-                <div className="p-5 rounded-[26px] bg-white/70 border border-[#FF6A39]/10 shadow-sm text-left space-y-2">
-                  <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider font-sans">A random fact I love...</p>
-                  <p className="font-serif text-base font-extrabold text-[#1C1917] leading-snug">
-                    "Otters hold hands while sleeping so they don't drift apart. I'm looking for that kind of teamwork."
-                  </p>
+              {/* Floating Guy Avatar (Top Left) */}
+              <div className="absolute -top-6 -left-6 z-20 flex items-center gap-2">
+                <div className="w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white">
+                  <img
+                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80"
+                    alt="User"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-
+                {/* Swipe Right bubble */}
+                <div className="bg-[#10B981] text-white text-[10px] font-extrabold px-3 py-1.5 rounded-full shadow-md animate-pulse">
+                  Swipe Right?
+                </div>
               </div>
 
-              {/* Floating Action Buttons Overlay at the bottom */}
-              <div className="absolute bottom-5 left-4 right-4 flex justify-center gap-4 z-30 pointer-events-auto">
-                <button className="w-12 h-12 rounded-full bg-white border border-[#1C1917]/5 shadow-lg flex items-center justify-center text-[#1C1917]/40 hover:text-red-500 hover:scale-110 active:scale-95 transition-all duration-300">
-                  <span className="text-xl font-bold">✕</span>
-                </button>
-                <button className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] shadow-lg shadow-[#FF6A39]/20 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-all duration-300">
-                  <Heart size={20} fill="currentColor" />
-                </button>
-              </div>
-
-              {/* Bottom Nav Bar */}
-              <div className="flex justify-around items-center pt-3 text-gray-500 border-t border-gray-100/10 mt-2">
-                <span className="text-xs font-bold text-[#FF6A39]">🏠</span>
-                <span className="text-xs font-bold">💬</span>
-                <span className="text-xs font-bold">❤️</span>
-                <span className="text-xs font-bold">👤</span>
+              {/* Floating Guy Sticker (Mid Left) */}
+              <div className="absolute top-[35%] -left-6 z-20 w-10 h-10 rounded-full bg-white shadow-lg border border-black/5 flex items-center justify-center text-lg">
+                🙅‍♂️
               </div>
 
             </div>
           </div>
-        </div>
 
-        {/* Right Side: hero model + text – animates in with hero-animate-4 */}
-        <div className="lg:col-span-7 space-y-8 text-left relative flex flex-col justify-center min-h-[650px] hero-animate-4">
-          
-          {/* Magnificent Layered transparent PNG Container */}
-          <div className="relative w-full h-[500px] md:h-[650px] flex items-end justify-center select-none z-20">
+          {/* Right Column: Title + Info + Features + Buttons */}
+          <div className="col-span-7 space-y-8 text-left hero-animate-4">
             
-            {/* The transparent PNG Model Image */}
-            <img 
-              src="/transparent_smiling_girl_hero.png" 
-              alt="Cupid Premium Member" 
-              className="absolute bottom-0 h-[110%] object-contain object-bottom hover:scale-[1.02] transition-transform duration-[1.2s] z-20 pointer-events-none"
-            />
-
-            {/* Frosted Glassmorphism Testimonial Overlay Card */}
-            <div className="glass-card absolute bottom-4 left-4 right-4 md:left-8 md:right-8 p-6 rounded-3xl z-30 shadow-2xl border border-white/40">
-              <div className="flex items-center gap-2 mb-1.5">
-                <div className="flex gap-0.5">
-                  {[...Array(5)].map((_, i) => <Star key={i} size={12} className="fill-[#FF6A39] text-[#FF6A39]" />)}
-                </div>
-                <span className="text-[10px] font-bold text-[#FF6A39] uppercase tracking-widest">Cupid Verified</span>
-              </div>
-              <h3 className="font-serif text-base md:text-lg font-extrabold text-gray-900 leading-tight">
-                "Verified profiles keep the dating environment safe and genuine."
-              </h3>
-              <p className="text-xs text-gray-500 mt-1">Meera, 23 matched with Sid, 25</p>
+            <div className="space-y-4">
+              <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-[#FF6A39]/10 text-[#FF6A39] uppercase tracking-wider inline-block">
+                Start Your Dating Journey Today!
+              </span>
+              <h2 className="font-serif text-4xl md:text-6xl font-bold leading-tight text-[#1C1917]">
+                Dating should feel <br />
+                authentic, not automated.
+              </h2>
+              <p className="text-base text-gray-550 max-w-lg leading-relaxed">
+                Cupid brings back manual human verification with an elegant UI tailored for serious matches. Group interests, prompt answers, and get verified instantly.
+              </p>
             </div>
-          </div>
 
-          <div className="space-y-4">
-            <h2 className="font-serif text-3xl md:text-5xl font-bold leading-tight">
-              Dating should feel <br />
-              authentic, not automated.
-            </h2>
-            <p className="text-base text-gray-500 max-w-lg leading-relaxed">
-              Ditch the generic AI bots. Cupid brings back manual human verification with an elegant UI tailored for serious matches.
-            </p>
+            {/* Desktop Features */}
+            <div className="grid grid-cols-3 gap-4 border-t border-b border-black/5 py-6">
+              {[
+                { label: 'Smart Matching Algorithm', icon: '✨', desc: 'Verified profile matchmaking' },
+                { label: 'Interactive Profiles', icon: '🤩', desc: 'Hinge-style voice and prompt cards' },
+                { label: 'Safe and Secure Environment', icon: '🔒', desc: '100% human-approved crowd' }
+              ].map((f, idx) => (
+                <div key={idx} className="flex flex-col gap-2">
+                  <div className="w-10 h-10 rounded-full bg-[#FF6A39]/5 flex items-center justify-center text-lg self-start">
+                    {f.icon}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-[#1C1917] leading-tight">{f.label}</h4>
+                    <p className="text-[10px] text-gray-400 mt-0.5 leading-snug">{f.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Buttons */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-4">
+                <Link href="/login" className="btn-primary px-8 py-3.5 rounded-full font-bold shadow-lg shadow-[#FF6A39]/20 flex items-center justify-center text-sm transform hover:-translate-y-0.5 transition-all">
+                  Log in
+                </Link>
+                <Link href="/signup" className="btn-secondary px-8 py-3.5 rounded-full font-bold border border-black/10 flex items-center justify-center text-sm hover:bg-[#FCFBF7] transform hover:-translate-y-0.5 transition-all">
+                  Sign up
+                </Link>
+              </div>
+
+              {/* Desktop Terms */}
+              <p className="text-[11px] font-medium text-[#1C1917]/40">
+                By signing up you agree to Cupid's{' '}
+                <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms & Conditions Guideline</Link>{' '}
+                and{' '}
+                <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
+              </p>
+            </div>
+
           </div>
 
         </div>
+
       </section>
 
       {/* Exquisite Visual Gallery Showcase Section */}
