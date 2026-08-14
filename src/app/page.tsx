@@ -48,17 +48,10 @@ export default function LandingPage() {
     fetchAppConfig().then(setPrices);
   }, []);
 
-  // PWA: if already running as installed app, go straight to login
+  // PWA setup
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true;
-    if (isStandalone) {
-      router.replace('/login');
-      return;
-    }
     setIsInstalled(false);
-
+    
     // Capture browser install prompt
     const handler = (e: Event) => {
       e.preventDefault();
