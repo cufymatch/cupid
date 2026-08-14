@@ -13,13 +13,15 @@ const TESTIMONIALS = [
   { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee! 💯', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
 ];
 
-// Unique, natural, verified portraits of Indian people (no AI generation)
-const SLIDESHOW_PHOTOS = [
-  'https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=600&q=80', // Real Indian girl smiling
-  'https://images.unsplash.com/photo-1620122303020-43ec4b6cf7f8?w=600&q=80', // Real Indian guy portrait
-  'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=600&q=80', // Real Indian girl (Neha Sen)
-  'https://images.unsplash.com/photo-1614283233556-f35b0c801ef1?w=600&q=80', // Real Indian guy (side angle)
-  'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=600&q=80'  // Real Indian couple
+// Indian Colleges list with campus images
+const COLLEGES = [
+  { name: 'IIT Delhi', code: 'IITD', img: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5c?w=500&q=80' },
+  { name: 'IGDTUW Delhi', code: 'IGDTUW', img: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=500&q=80' },
+  { name: 'VIT Vellore', code: 'VIT', img: 'https://images.unsplash.com/photo-1562774053-701939374585?w=500&q=80' },
+  { name: 'LNMIIT Jaipur', code: 'LNMIIT', img: 'https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=500&q=80' },
+  { name: 'JECRC Jaipur', code: 'JECRC', img: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=500&q=80' },
+  { name: 'NIET Noida', code: 'NIET', img: 'https://images.unsplash.com/photo-1527891751199-7225231a68dd?w=500&q=80' },
+  { name: 'Sharda Uni', code: 'SHARDA', img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=500&q=80' }
 ];
 
 export default function LandingPage() {
@@ -32,7 +34,7 @@ export default function LandingPage() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppMode, setIsAppMode] = useState(false);
-  const [photoIndex, setPhotoIndex] = useState(0);
+  const [collegeIndex, setCollegeIndex] = useState(0);
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -91,8 +93,8 @@ export default function LandingPage() {
   useEffect(() => {
     if (!isAppMode) return;
     const timer = setInterval(() => {
-      setPhotoIndex(prev => (prev + 1) % SLIDESHOW_PHOTOS.length);
-    }, 3000);
+      setCollegeIndex(prev => (prev + 1) % COLLEGES.length);
+    }, 2500);
     return () => clearInterval(timer);
   }, [isAppMode]);
 
@@ -124,7 +126,7 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode Welcome Screen (No scroll, highly premium and visual)
+  // Conditional Render: App Mode Welcome Screen (No scroll, college network campus vibe)
   if (isAppMode) {
     return (
       <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-6 bg-[#FCFBF7] select-none text-[#1C1917]">
@@ -143,7 +145,7 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Dynamic Cascading Circles & Radar Pulse Section */}
+        {/* Dynamic Campus Network Connections Grid */}
         <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-6">
           
           {/* Drifting Love Particles in background */}
@@ -177,88 +179,146 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <div className="relative w-52 h-52 flex items-center justify-center">
+          <div className="relative w-64 h-64 flex items-center justify-center">
             
-            {/* Layered Pulsing Radar Waves */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-10 blur-md animate-ping" style={{ animationDuration: '4s' }} />
-            <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-15 blur-lg animate-pulse" />
+            {/* SVG Network Lines drawing connections from center to bubbles */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+              <defs>
+                <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FF6A39" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#581C3F" stopOpacity="0.2" />
+                </linearGradient>
+              </defs>
+              {/* Center (50%, 50%) to Top-Left (20%, 20%) */}
+              <motion.line
+                x1="50%" y1="50%" x2="20%" y2="20%"
+                stroke="url(#lineGrad)" strokeWidth="2.5" strokeDasharray="6, 6"
+                animate={{ strokeDashoffset: [0, -24] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              />
+              {/* Center (50%, 50%) to Bottom-Right (80%, 80%) */}
+              <motion.line
+                x1="50%" y1="50%" x2="80%" y2="80%"
+                stroke="url(#lineGrad)" strokeWidth="2.5" strokeDasharray="6, 6"
+                animate={{ strokeDashoffset: [0, -24] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              />
+              {/* Center (50%, 50%) to Top-Right (80%, 28%) */}
+              <motion.line
+                x1="50%" y1="50%" x2="80%" y2="28%"
+                stroke="url(#lineGrad)" strokeWidth="2.5" strokeDasharray="6, 6"
+                animate={{ strokeDashoffset: [0, -24] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              />
+              {/* Center (50%, 50%) to Bottom-Left (20%, 75%) */}
+              <motion.line
+                x1="50%" y1="50%" x2="20%" y2="75%"
+                stroke="url(#lineGrad)" strokeWidth="2.5" strokeDasharray="6, 6"
+                animate={{ strokeDashoffset: [0, -24] }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              />
+            </svg>
 
-            {/* Central slideshow circle */}
+            {/* Background glowing circle pulse */}
+            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-10 blur-xl animate-pulse" />
+
+            {/* Central slideshow circle - Cycling Colleges */}
             <div className="w-36 h-36 rounded-full border-4 border-white shadow-2xl overflow-hidden relative z-10 bg-white flex items-center justify-center">
               <AnimatePresence mode="wait">
-                <motion.img
-                  key={photoIndex}
-                  src={SLIDESHOW_PHOTOS[photoIndex]}
+                <motion.div
+                  key={collegeIndex}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 1.1 }}
                   transition={{ duration: 0.5, ease: "easeInOut" }}
-                  className="w-full h-full object-cover"
-                />
+                  className="w-full h-full relative"
+                >
+                  <img
+                    src={COLLEGES[collegeIndex].img}
+                    className="w-full h-full object-cover"
+                    alt=""
+                  />
+                  <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex flex-col items-center justify-center text-white">
+                    <span className="font-sans text-xl font-black tracking-wider text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]">
+                      {COLLEGES[collegeIndex].code}
+                    </span>
+                    <span className="text-[8px] font-bold text-white/80 uppercase tracking-widest text-center px-2 mt-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.3)]">
+                      {COLLEGES[collegeIndex].name}
+                    </span>
+                  </div>
+                </motion.div>
               </AnimatePresence>
             </div>
 
-            {/* Floating Bubble 1 (Top Left) - Indian girl */}
+            {/* Floating Bubble 1 (Top Left) - IIT Delhi */}
             <motion.div
-              animate={{ y: [0, -8, 0], x: [0, 4, 0] }}
+              animate={{ y: [0, -6, 0], x: [0, 4, 0] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
               className="absolute -top-4 -left-6 w-14 h-14 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
-              <img
-                src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=150&q=80"
-                className="w-full h-full object-cover"
-                alt=""
-              />
-              {/* Message icon badge */}
-              <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#10B981] flex items-center justify-center shadow-md">
-                <MessageCircle size={10} className="text-white fill-white" />
+              <div className="w-full h-full relative">
+                <img
+                  src="https://images.unsplash.com/photo-1498243691581-b145c3f54a5c?w=200&q=80"
+                  className="w-full h-full object-cover"
+                  alt=""
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <span className="font-sans text-[10px] font-black text-white">IITD</span>
+                </div>
               </div>
             </motion.div>
 
-            {/* Floating Bubble 2 (Bottom Right) - Indian guy */}
+            {/* Floating Bubble 2 (Bottom Right) - IGDTUW */}
             <motion.div
-              animate={{ y: [0, 8, 0], x: [0, -4, 0] }}
+              animate={{ y: [0, 6, 0], x: [0, -4, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
               className="absolute -bottom-4 -right-6 w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
-              <img
-                src="https://images.unsplash.com/photo-1619216083420-6e54b895f653?w=150&q=80"
-                className="w-full h-full object-cover"
-                alt=""
-              />
-              {/* Mini heart badge */}
-              <div className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md">
-                <Heart size={9} className="text-white fill-white" />
+              <div className="w-full h-full relative">
+                <img
+                  src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=200&q=80"
+                  className="w-full h-full object-cover"
+                  alt=""
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <span className="font-sans text-[9px] font-black text-white">IGDTUW</span>
+                </div>
               </div>
             </motion.div>
 
-            {/* Floating Bubble 3 (Top Right) - Indian girl */}
+            {/* Floating Bubble 3 (Top Right) - LNMIIT */}
             <motion.div
-              animate={{ y: [0, -6, 0], x: [0, -6, 0] }}
+              animate={{ y: [0, -4, 0], x: [0, -4, 0] }}
               transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
               className="absolute top-2 -right-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
-              <img
-                src="https://images.unsplash.com/photo-1574169208507-84376144848b?w=150&q=80"
-                className="w-full h-full object-cover"
-                alt=""
-              />
+              <div className="w-full h-full relative">
+                <img
+                  src="https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=200&q=80"
+                  className="w-full h-full object-cover"
+                  alt=""
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <span className="font-sans text-[9px] font-black text-white">LNMIIT</span>
+                </div>
+              </div>
             </motion.div>
 
-            {/* Floating Bubble 4 (Bottom Left) - Indian guy */}
+            {/* Floating Bubble 4 (Bottom Left) - JECRC */}
             <motion.div
-              animate={{ y: [0, 6, 0], x: [0, 6, 0] }}
+              animate={{ y: [0, 4, 0], x: [0, 4, 0] }}
               transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
               className="absolute bottom-4 -left-8 w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20"
             >
-              <img
-                src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&q=80"
-                className="w-full h-full object-cover"
-                alt=""
-              />
-              {/* Sparkle badge */}
-              <div className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-white flex items-center justify-center shadow-sm">
-                <Sparkles size={8} className="text-[#FF6A39]" />
+              <div className="w-full h-full relative">
+                <img
+                  src="https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=200&q=80"
+                  className="w-full h-full object-cover"
+                  alt=""
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <span className="font-sans text-[9px] font-black text-white">JECRC</span>
+                </div>
               </div>
             </motion.div>
 
@@ -563,7 +623,7 @@ export default function LandingPage() {
               <h3 className="font-serif text-base md:text-lg font-extrabold text-gray-900 leading-tight">
                 "Verified profiles keep the dating environment safe and genuine."
               </h3>
-              <p className="text-xs text-gray-500 mt-1">Meera, 23 matched with Sid, 25</p>
+              <p className="text-xs text-gray-555 mt-1">Meera, 23 matched with Sid, 25</p>
             </div>
           </div>
 
@@ -572,7 +632,7 @@ export default function LandingPage() {
               Dating should feel <br />
               authentic, not automated.
             </h2>
-            <p className="text-base text-gray-500 max-w-lg leading-relaxed">
+            <p className="text-base text-gray-550 max-w-lg leading-relaxed">
               Ditch the generic AI bots. Cupid brings back manual human verification with an elegant UI tailored for serious matches.
             </p>
           </div>
