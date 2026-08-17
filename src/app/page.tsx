@@ -13,15 +13,15 @@ const TESTIMONIALS = [
   { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee! 💯', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
 ];
 
-// Verified, real campus images of famous Indian colleges
+// Verified campus building structures on stable Unsplash CDN (no Wikimedia Commons redirects)
 const CAMPUSES = [
-  { name: 'IIT Delhi', code: 'IITD', img: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5c?w=500&q=80' },
-  { name: 'VIT Vellore', code: 'VIT', img: 'https://images.unsplash.com/photo-1562774053-701939374585?w=500&q=80' },
-  { name: 'LNMIIT Jaipur', code: 'LNMIIT', img: 'https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=500&q=80' },
-  { name: 'IGDTUW Delhi', code: 'IGDTUW', img: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=500&q=80' },
-  { name: 'JECRC Jaipur', code: 'JECRC', img: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=500&q=80' },
-  { name: 'NIET Noida', code: 'NIET', img: 'https://images.unsplash.com/photo-1527891751199-7225231a68dd?w=500&q=80' },
-  { name: 'Sharda Uni', code: 'SHARDA', img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=500&q=80' }
+  { name: 'IIT Delhi', code: 'IITD', img: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5c?w=400&q=80' }, // Library lawn
+  { name: 'VIT Vellore', code: 'VIT', img: 'https://images.unsplash.com/photo-1562774053-701939374585?w=400&q=80' }, // Modern block
+  { name: 'LNMIIT Jaipur', code: 'LNMIIT', img: 'https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=400&q=80' }, // Red brick block
+  { name: 'IGDTUW Delhi', code: 'IGDTUW', img: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=400&q=80' }, // Classic brick tower
+  { name: 'JECRC Jaipur', code: 'JECRC', img: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=400&q=80' }, // Courtyard bricks
+  { name: 'NIET Noida', code: 'NIET', img: 'https://images.unsplash.com/photo-1527891751199-7225231a68dd?w=400&q=80' }, // Green glass block
+  { name: 'Sharda Uni', code: 'SHARDA', img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=400&q=80' } // Modern brick structure
 ];
 
 interface Orbiter {
@@ -109,7 +109,6 @@ export default function LandingPage() {
 
   // Generate new positions and sizes for the 4 surrounding circles (orbiters)
   const generateNewOrbiters = (currentCenterIdx: number) => {
-    // Exclude the college currently active in the center
     const filteredCampuses = CAMPUSES.filter((_, idx) => idx !== currentCenterIdx);
     
     // Shuffle filtered list to pick 4 unique colleges
@@ -129,35 +128,35 @@ export default function LandingPage() {
       {
         id: Math.random(),
         college: selectedColleges[0],
-        top: `${5 + Math.random() * 12}%`,
-        left: `${5 + Math.random() * 12}%`,
+        top: `${6 + Math.random() * 10}%`,
+        left: `${6 + Math.random() * 10}%`,
         sizeClass: sizes[Math.floor(Math.random() * sizes.length)].cls,
         offset: sizes[Math.floor(Math.random() * sizes.length)].offset
       },
-      // Quadrant 2: Top Right
+      // Quadrant 2: Top Right (corresponds to Bubble 3 in connections)
       {
         id: Math.random(),
         college: selectedColleges[1],
-        top: `${5 + Math.random() * 12}%`,
-        left: `${70 + Math.random() * 12}%`,
+        top: `${6 + Math.random() * 10}%`,
+        left: `${70 + Math.random() * 10}%`,
         sizeClass: sizes[Math.floor(Math.random() * sizes.length)].cls,
         offset: sizes[Math.floor(Math.random() * sizes.length)].offset
       },
-      // Quadrant 3: Bottom Left
+      // Quadrant 3: Bottom Left (corresponds to Bubble 4 in connections)
       {
         id: Math.random(),
         college: selectedColleges[2],
-        top: `${70 + Math.random() * 12}%`,
-        left: `${5 + Math.random() * 12}%`,
+        top: `${70 + Math.random() * 10}%`,
+        left: `${6 + Math.random() * 10}%`,
         sizeClass: sizes[Math.floor(Math.random() * sizes.length)].cls,
         offset: sizes[Math.floor(Math.random() * sizes.length)].offset
       },
-      // Quadrant 4: Bottom Right
+      // Quadrant 4: Bottom Right (corresponds to Bubble 2 in connections)
       {
         id: Math.random(),
         college: selectedColleges[3],
-        top: `${70 + Math.random() * 12}%`,
-        left: `${70 + Math.random() * 12}%`,
+        top: `${70 + Math.random() * 10}%`,
+        left: `${70 + Math.random() * 10}%`,
         sizeClass: sizes[Math.floor(Math.random() * sizes.length)].cls,
         offset: sizes[Math.floor(Math.random() * sizes.length)].offset
       }
@@ -215,7 +214,24 @@ export default function LandingPage() {
     return `${val + offset}%`;
   };
 
-  // Conditional Render: App Mode Welcome Screen (No scroll, campus connection network)
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('reveal-active');
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+    const items = document.querySelectorAll('.reveal-on-scroll');
+    items.forEach(el => observer.observe(el));
+
+    return () => {
+      items.forEach(el => observer.unobserve(el));
+    };
+  }, [isAppMode]);
+
+  // Conditional Render: App Mode Welcome Screen (No scroll, SaaS level network web constellation)
   if (isAppMode) {
     return (
       <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-6 bg-[#FCFBF7] select-none text-[#1C1917]">
@@ -237,41 +253,117 @@ export default function LandingPage() {
         {/* Dynamic Campus Network Connections Grid */}
         <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-6">
           
+          {/* Drifting Love Particles in background */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {[...Array(4)].map((_, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 60, x: 0 }}
+                animate={{ 
+                  opacity: [0, 0.4, 0], 
+                  y: -100, 
+                  x: [0, (i % 2 === 0 ? 30 : -30), 0] 
+                }}
+                transition={{ 
+                  duration: 5 + i, 
+                  repeat: Infinity, 
+                  delay: i * 1.8, 
+                  ease: "easeInOut" 
+                }}
+                className="absolute"
+                style={{
+                  top: '55%',
+                  left: `${25 + i * 18}%`,
+                  transform: 'translate(-50%, -50%)'
+                }}
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-[#FF6A39]/30">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </motion.div>
+            ))}
+          </div>
+
           <div className="relative w-64 h-64 flex items-center justify-center">
             
             {/* SVG Network Lines drawing connections from center to bubbles */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
               <defs>
                 <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#FF6A39" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#581C3F" stopOpacity="0.2" />
+                  <stop offset="0%" stopColor="#FF6A39" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#581C3F" stopOpacity="0.15" />
                 </linearGradient>
               </defs>
               
-              {/* Dynamic connection lines mapping center to current bubble coordinates */}
-              {showOrbiters && orbiters.map((orb, index) => (
-                <motion.line
-                  key={orb.id}
-                  x1="50%"
-                  y1="50%"
-                  x2={getCenterCoord(orb.left, orb.offset)}
-                  y2={getCenterCoord(orb.top, orb.offset)}
-                  stroke="url(#lineGrad)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray="6, 6"
-                  initial={{ pathLength: 0 }}
-                  animate={{ 
-                    pathLength: showLines ? 1 : 0,
-                    strokeDashoffset: showLines ? [0, -24] : 0 
-                  }}
-                  transition={{ 
-                    pathLength: { duration: 0.6, ease: "easeInOut" },
-                    strokeDashoffset: { duration: 1.5, repeat: Infinity, ease: "linear" }
-                  }}
-                />
-              ))}
+              {/* SaaS level Network Web animation */}
+              {showOrbiters && orbiters.length === 4 && (
+                <>
+                  {/* Radial spokes to drifting node hubs */}
+                  <motion.line x1="50%" y1="50%" x2="35%" y2="30%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="50%" y1="50%" x2="65%" y2="30%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="50%" y1="50%" x2="35%" y2="70%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="50%" y1="50%" x2="65%" y2="70%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+
+                  {/* Intermediary hubs connecting to college bubbles */}
+                  <motion.line x1="35%" y1="30%" x2={getCenterCoord(orbiters[0].left, orbiters[0].offset)} y2={getCenterCoord(orbiters[0].top, orbiters[0].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="65%" y1="30%" x2={getCenterCoord(orbiters[1].left, orbiters[1].offset)} y2={getCenterCoord(orbiters[1].top, orbiters[1].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="35%" y1="70%" x2={getCenterCoord(orbiters[2].left, orbiters[2].offset)} y2={getCenterCoord(orbiters[2].top, orbiters[2].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+                  <motion.line x1="65%" y1="70%" x2={getCenterCoord(orbiters[3].left, orbiters[3].offset)} y2={getCenterCoord(orbiters[3].top, orbiters[3].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
+
+                  {/* Bubble to Bubble outer connection perimeter grid (mesh) */}
+                  <motion.line
+                    x1={getCenterCoord(orbiters[0].left, orbiters[0].offset)}
+                    y1={getCenterCoord(orbiters[0].top, orbiters[0].offset)}
+                    x2={getCenterCoord(orbiters[1].left, orbiters[1].offset)}
+                    y2={getCenterCoord(orbiters[1].top, orbiters[1].offset)}
+                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
+                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
+                  />
+                  <motion.line
+                    x1={getCenterCoord(orbiters[1].left, orbiters[1].offset)}
+                    y1={getCenterCoord(orbiters[1].top, orbiters[1].offset)}
+                    x2={getCenterCoord(orbiters[3].left, orbiters[3].offset)}
+                    y2={getCenterCoord(orbiters[3].top, orbiters[3].offset)}
+                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
+                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
+                  />
+                  <motion.line
+                    x1={getCenterCoord(orbiters[3].left, orbiters[3].offset)}
+                    y1={getCenterCoord(orbiters[3].top, orbiters[3].offset)}
+                    x2={getCenterCoord(orbiters[2].left, orbiters[2].offset)}
+                    y2={getCenterCoord(orbiters[2].top, orbiters[2].offset)}
+                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
+                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
+                  />
+                  <motion.line
+                    x1={getCenterCoord(orbiters[2].left, orbiters[2].offset)}
+                    y1={getCenterCoord(orbiters[2].top, orbiters[2].offset)}
+                    x2={getCenterCoord(orbiters[0].left, orbiters[0].offset)}
+                    y2={getCenterCoord(orbiters[0].top, orbiters[0].offset)}
+                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
+                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
+                  />
+                </>
+              )}
             </svg>
+
+            {/* Drifting Constellation Node Hubs (Tiny orange glowing points) */}
+            {showOrbiters && (
+              <>
+                <motion.div animate={{ x: [0, 6, -6, 0], y: [0, -6, 6, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '30%', left: '35%' }} />
+                <motion.div animate={{ x: [0, -5, 5, 0], y: [0, 5, -5, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '30%', left: '65%' }} />
+                <motion.div animate={{ x: [0, 8, -8, 0], y: [0, -4, 4, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '70%', left: '35%' }} />
+                <motion.div animate={{ x: [0, -6, 6, 0], y: [0, 8, -8, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '70%', left: '65%' }} />
+              </>
+            )}
 
             {/* Background glowing circle pulse */}
             <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-10 blur-xl animate-pulse" />
@@ -293,11 +385,11 @@ export default function LandingPage() {
                     alt=""
                   />
                   {/* Subtle bottom gradient shadow overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex flex-col justify-end pb-3 text-center">
-                    <span className="font-sans text-lg font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent flex flex-col justify-end pb-3.5 text-center">
+                    <span className="font-sans text-sm font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
                       {CAMPUSES[centerCollegeIdx].code}
                     </span>
-                    <span className="text-[7.5px] font-bold text-white/95 uppercase tracking-widest px-2 mt-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]">
+                    <span className="text-[7px] font-bold text-white/90 uppercase tracking-widest px-2 mt-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]">
                       {CAMPUSES[centerCollegeIdx].name}
                     </span>
                   </div>
@@ -323,9 +415,9 @@ export default function LandingPage() {
                       className="w-full h-full object-cover"
                       alt=""
                     />
-                    {/* Subtle bottom shadow overlay with tiny code badge */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end justify-center pb-1">
-                      <span className="font-sans text-[7.5px] font-black text-white tracking-wider drop-shadow-md">
+                    {/* Subtle bottom shadow overlay with tiny initials code badge */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-center pb-1 text-center">
+                      <span className="font-sans text-[7.5px] font-black text-white tracking-widest uppercase drop-shadow-md">
                         {orb.college.code}
                       </span>
                     </div>
@@ -635,7 +727,7 @@ export default function LandingPage() {
               <h3 className="font-serif text-base md:text-lg font-extrabold text-gray-900 leading-tight">
                 "Verified profiles keep the dating environment safe and genuine."
               </h3>
-              <p className="text-xs text-gray-500 mt-1">Meera, 23 matched with Sid, 25</p>
+              <p className="text-xs text-gray-555 mt-1">Meera, 23 matched with Sid, 25</p>
             </div>
           </div>
 

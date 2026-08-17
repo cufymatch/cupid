@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -83,37 +84,119 @@ function CustomSelect({
   placeholder?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  // Compute position synchronously — called before opening so style is correct on first render
+  const computePosition = useCallback((): React.CSSProperties => {
+    if (!buttonRef.current) return {};
+    const rect = buttonRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const dropdownHeight = Math.min(240, options.length * 44 + 12);
+    const showAbove = spaceBelow < dropdownHeight + 8 && rect.top > dropdownHeight;
+    return {
+      position: 'fixed',
+      left: rect.left,
+      width: rect.width,
+      zIndex: 99999,
+      ...(showAbove
+        ? { bottom: window.innerHeight - rect.top + 4 }
+        : { top: rect.bottom + 4 }),
+    };
+  }, [options.length]);
+
+  const handleToggle = () => {
+    if (!isOpen) {
+      // Calculate position BEFORE opening so dropdown renders in right spot immediately
+      setDropdownStyle(computePosition());
+      setIsOpen(true);
+    } else {
+      setIsOpen(false);
+    }
+  };
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    if (!isOpen) return;
+    const handleClose = (e: MouseEvent) => {
+      if (
+        buttonRef.current && !buttonRef.current.contains(e.target as Node) &&
+        dropdownRef.current && !dropdownRef.current.contains(e.target as Node)
+      ) {
         setIsOpen(false);
       }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    };
+    const handleScroll = () => {
+      if (!buttonRef.current) return;
+      setDropdownStyle(computePosition());
+    };
+    document.addEventListener('mousedown', handleClose);
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleScroll);
+    return () => {
+      document.removeEventListener('mousedown', handleClose);
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [isOpen, computePosition]);
 
-  const parsedOptions = options.map(opt => 
+  const parsedOptions = options.map(opt =>
     typeof opt === 'string' ? { value: opt, label: opt } : opt
   );
 
   const selectedOpt = parsedOptions.find(o => o.value === value);
   const displayLabel = selectedOpt ? selectedOpt.label : placeholder;
 
+  const dropdown = isOpen && mounted ? createPortal(
+    <div
+      ref={dropdownRef}
+      style={dropdownStyle}
+      className="bg-white border border-[#1C1917]/10 rounded-2xl shadow-2xl max-h-60 overflow-y-auto"
+    >
+      <div className="py-1.5">
+        {parsedOptions.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onChange(opt.value);
+              setIsOpen(false);
+            }}
+            className={`w-full text-left px-4 py-3 text-xs font-bold transition-colors ${
+              value === opt.value
+                ? 'bg-[#FF6A39]/10 text-[#FF6A39]'
+                : 'text-[#1C1917]/80 hover:bg-[#1C1917]/5'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body
+  ) : null;
+
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div className="relative w-full">
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between cupid-input text-left h-[52px] px-4 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
+        onClick={handleToggle}
+        className={`w-full flex items-center justify-between cupid-input text-left h-[52px] px-4 border rounded-2xl transition-all duration-300 ${
+          isOpen
+            ? 'bg-white border-[#FF6A39] shadow-[0_0_0_3px_rgba(255,106,57,0.12)]'
+            : 'bg-white/50 border-black/5 hover:border-[#FF6A39]/40 hover:bg-white/80'
+        }`}
       >
         <span className={value ? 'text-[#1C1917] font-medium' : 'text-[#1C1917]/40'}>
           {displayLabel}
         </span>
         <svg
-          className={`w-4 h-4 text-[#1C1917]/40 transition-transform duration-300 ${isOpen ? 'rotate-180 text-[#FF6A39]' : ''}`}
+          className={`w-4 h-4 transition-transform duration-300 ${isOpen ? 'rotate-180 text-[#FF6A39]' : 'text-[#1C1917]/40'}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -121,30 +204,7 @@ function CustomSelect({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
-
-      {isOpen && (
-        <div className="absolute z-50 left-0 right-0 mt-2 bg-white/95 backdrop-blur-md border border-[#1C1917]/10 rounded-2xl shadow-xl max-h-60 overflow-y-auto animate-fadeIn">
-          <div className="py-1.5">
-            {parsedOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className={`w-full text-left px-4 py-2.5 text-xs font-bold transition-colors ${
-                  value === opt.value
-                    ? 'bg-[#FF6A39]/10 text-[#FF6A39]'
-                    : 'text-[#1C1917]/80 hover:bg-[#1C1917]/5'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {dropdown}
     </div>
   );
 }
@@ -576,10 +636,13 @@ export default function SignupPage() {
 
   const canNext = () => {
     if (step === 0) return form.email && form.password.length >= 6 && form.password === form.confirmPassword && form.phone;
-    if (step === 1) return form.full_name && form.age && form.gender && form.city;
+    if (step === 1) {
+      const ageNum = parseInt(form.age);
+      return form.full_name && form.age && !isNaN(ageNum) && ageNum >= 18 && ageNum <= 60 && form.gender && form.city;
+    }
     if (step === 2) return true;
     if (step === 3) return form.interests.length >= 3;
-    if (step === 4) return form.prompts.every(p => p.answer.trim().length > 0);
+    if (step === 4) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
     if (step === 5) return form.photos.length >= 2;
     return true;
   };
@@ -712,7 +775,29 @@ export default function SignupPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Age</label>
-                        <input type="number" min="18" max="60" value={form.age} onChange={e => set('age', e.target.value)} placeholder="25" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
+                        <input
+                          type="number"
+                          min="18"
+                          max="60"
+                          value={form.age}
+                          onChange={e => {
+                            const v = e.target.value;
+                            // Allow empty or valid digits only
+                            if (v === '' || /^\d{0,2}$/.test(v)) set('age', v);
+                          }}
+                          onBlur={e => {
+                            const num = parseInt(e.target.value);
+                            if (!isNaN(num)) {
+                              if (num < 18) set('age', '18');
+                              else if (num > 60) set('age', '60');
+                            }
+                          }}
+                          placeholder="25"
+                          className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
+                        />
+                        {form.age && (parseInt(form.age) < 18 || parseInt(form.age) > 60) && (
+                          <p className="text-[#FF5A26] text-[11px] font-semibold mt-1.5 px-1">Age must be between 18 and 60</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Gender</label>
