@@ -686,7 +686,7 @@ export default function SignupPage() {
         </div>
 
         {/* Main Panel */}
-        <div className="backdrop-blur-xl bg-white/90 border border-white/20 p-6 sm:p-8 md:p-10 rounded-[32px] shadow-[0_30px_60px_rgba(0,0,0,0.25)] min-h-[450px] flex flex-col justify-between">
+        <div className="backdrop-blur-xl bg-white/90 border border-white/20 p-6 sm:p-8 md:p-10 rounded-[32px] shadow-[0_30px_60px_rgba(0,0,0,0.25)] flex flex-col">
           
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
@@ -1011,20 +1011,19 @@ export default function SignupPage() {
 
               {/* Step 4 — Prompts */}
               {step === 4 && (
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-5">
                   <div>
                     <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Prompts</h2>
                     <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine ✨</p>
                   </div>
 
-                  <div className="flex flex-col gap-5 max-h-[460px] overflow-y-auto pr-1">
+                  <div className="flex flex-col gap-5">
                     {form.prompts.map((p, i) => (
-                      <div key={i} className="bg-gradient-to-br from-[#FFFDF9] to-[#FFF5F2] border border-[#FF6A39]/10 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-4 relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-24 h-24 bg-[#FF6A39]/5 rounded-bl-[100px] pointer-events-none" />
-                        
-                        <div className="flex items-center gap-2 mb-1">
+                      <div key={i} className="bg-gradient-to-br from-[#FFFDF9] to-[#FFF5F2] border border-[#FF6A39]/10 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+
+                        <div className="flex items-center gap-2">
                           <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[#FF6A39]/10 text-xs font-extrabold text-[#FF6A39]">{i + 1}</span>
-                          <span className="text-xs font-bold text-[#FF6A39] uppercase tracking-wider">Prompt Question</span>
+                          <span className="text-xs font-bold text-[#FF6A39] uppercase tracking-wider">Choose a question</span>
                         </div>
 
                         <CustomSelect
@@ -1038,28 +1037,31 @@ export default function SignupPage() {
                           placeholder="Select a prompt question"
                         />
 
-                        <div className="flex flex-col mt-2 relative">
-                          <textarea 
-                            value={p.answer} 
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider px-1">Your Answer</label>
+                          <textarea
+                            value={p.answer}
                             onChange={e => {
                               const prompts = [...form.prompts];
                               prompts[i] = { ...prompts[i], answer: e.target.value.slice(0, 150) };
                               set('prompts', prompts);
-                            }} 
-                            placeholder="Type your response here..." 
-                            className="w-full bg-white/50 border border-black/5 rounded-2xl p-4 text-sm font-medium text-[#1C1917] placeholder-[#1C1917]/35 focus:bg-white focus:border-[#FF6A39] outline-none transition-all duration-300 font-serif italic text-base leading-relaxed" 
-                            style={{ minHeight: 90 }} 
+                            }}
+                            placeholder="Type your answer here..."
+                            rows={3}
+                            className="w-full bg-white border border-[#1C1917]/10 rounded-2xl p-4 text-sm font-medium text-[#1C1917] placeholder-[#1C1917]/30 focus:bg-white focus:border-[#FF6A39] focus:shadow-[0_0_0_3px_rgba(255,106,57,0.1)] outline-none transition-all duration-300 resize-none leading-relaxed"
                           />
-                          <div className="flex justify-between items-center mt-2 px-1">
+                          <div className="flex justify-between items-center px-1">
                             <span className="text-[10px] font-bold text-[#1C1917]/30">Shown on your profile</span>
-                            <span className="text-[10px] font-bold text-[#FF6A39]/80">{p.answer.length}/150</span>
+                            <span className={`text-[10px] font-bold ${p.answer.length >= 140 ? 'text-[#FF5A26]' : 'text-[#FF6A39]/60'}`}>{p.answer.length}/150</span>
                           </div>
                         </div>
+
                       </div>
                     ))}
                   </div>
                 </div>
               )}
+
 
               {/* Step 5 — Photos */}
               {step === 5 && (
