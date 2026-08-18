@@ -706,49 +706,34 @@ export default function SignupPage() {
                     <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Create Your Account</h2>
                     <p className="text-sm font-medium text-[#1C1917]/50">Credentials to log back into your profile</p>
                   </div>
-                  
+
                   <div className="mt-2 flex flex-col gap-4">
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Email</label>
-                      <div className="relative">
-                        <Mail size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="your@email.com" className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
+                      <input type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="your@email.com" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                     </div>
-                    
+
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Phone Number</label>
-                      <div className="relative">
-                        <Phone size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="e.g. +91 98765 43210" className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
+                      <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="e.g. +91 98765 43210" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Password</label>
-                      <div className="relative">
-                        <Lock size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
+                      <input type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Confirm Password</label>
-                      <div className="relative">
-                        <Lock size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input type="password" value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)} placeholder="Repeat password" className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
+                      <input type="password" value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)} placeholder="Repeat password" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                       {form.confirmPassword && form.password !== form.confirmPassword && (
                         <p className="text-[#FF5A26] text-xs font-semibold mt-2 px-1">Passwords do not match</p>
                       )}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Referral Code (Optional)</label>
-                      <div className="relative">
-                        <Sparkles size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input type="text" value={form.referral_code} onChange={e => set('referral_code', e.target.value)} placeholder="Enter agent referral code" className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Referral Code <span className="text-[#1C1917]/30 normal-case font-medium">(Optional)</span></label>
+                      <input type="text" value={form.referral_code} onChange={e => set('referral_code', e.target.value)} placeholder="Enter referral code" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                     </div>
                   </div>
                 </div>
@@ -896,7 +881,7 @@ export default function SignupPage() {
 
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Looking For</label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div className="flex flex-col gap-2">
                         {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
                           const isSelected = form.looking_for === opt;
                           return (
@@ -904,14 +889,18 @@ export default function SignupPage() {
                               key={opt}
                               type="button"
                               onClick={() => set('looking_for', opt)}
-                              className={`flex flex-col items-center justify-center p-4 rounded-2xl border text-center transition-all duration-300 hover:scale-[1.02] cursor-pointer ${
+                              className={`flex items-center justify-between w-full px-4 py-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                                 isSelected
-                                  ? 'bg-gradient-to-tr from-[#FF7E53]/15 to-[#FF5A26]/15 border-[#FF6A39] text-[#FF6A39] shadow-[0_4px_12px_rgba(255,106,57,0.1)]'
-                                  : 'bg-white/50 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-[#FCFBF7]'
+                                  ? 'bg-gradient-to-r from-[#FF7E53]/10 to-[#FF5A26]/10 border-[#FF6A39] text-[#FF6A39]'
+                                  : 'bg-white/50 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white/80'
                               }`}
                             >
-                              <span className="text-2xl mb-1.5">{GOAL_ICONS[opt] || '❤️'}</span>
-                              <span className="text-xs font-bold leading-tight">{opt}</span>
+                              <span className="text-sm font-semibold">{opt}</span>
+                              {isSelected && (
+                                <span className="w-4 h-4 rounded-full bg-[#FF6A39] flex items-center justify-center flex-shrink-0">
+                                  <svg width="8" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                </span>
+                              )}
                             </button>
                           );
                         })}
@@ -942,7 +931,6 @@ export default function SignupPage() {
                     ].map(({ label, key, opts }) => (
                       <div key={key} className="p-4 rounded-2xl bg-white/40 border border-black/5 hover:border-[#FF6A39]/20 transition-all duration-300">
                         <label className="flex items-center gap-2 text-xs font-bold text-[#1C1917]/70 uppercase tracking-wider mb-3">
-                          <span className="text-sm">{LIFESTYLE_EMOJIS[key]?.split(' ')[0]}</span>
                           <span>{label}</span>
                         </label>
                         <div className="flex flex-wrap gap-2">
@@ -980,7 +968,7 @@ export default function SignupPage() {
                     {INTEREST_CATEGORIES.map(category => (
                       <div key={category.name} className="flex flex-col gap-3">
                         <h4 className="text-[11px] font-black text-[#FF6A39] uppercase tracking-wider border-b border-black/5 pb-1">
-                          {category.name}
+                          {category.name.replace(/ [^ ]*$/, '')}
                         </h4>
                         <div className="flex flex-wrap gap-2">
                           {category.interests.map(i => {
@@ -990,14 +978,13 @@ export default function SignupPage() {
                                 key={i}
                                 type="button"
                                 onClick={() => toggleInterest(i)}
-                                className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
+                                className={`px-4 py-2 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer ${
                                   isSelected
                                     ? 'bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] border-[#FF6A39] text-white shadow-[0_4px_10px_rgba(255,106,57,0.2)]'
                                     : 'bg-white/60 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white'
                                 }`}
                               >
-                                <span>{INTERESTS_EMOJIS[i] || '✨'}</span>
-                                <span>{i}</span>
+                                {i}
                               </button>
                             );
                           })}
