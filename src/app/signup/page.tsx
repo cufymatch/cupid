@@ -1,15 +1,188 @@
 'use client';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Instagram, Heart, Check, HelpCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Instagram, Heart, Check, HelpCircle, ChevronUp, ChevronDown } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import { fetchAppConfig } from '@/lib/config';
 import BackgroundVideo from '@/components/BackgroundVideo';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DrumWheelPicker — Hinge-style slot-machine age picker
+// ─────────────────────────────────────────────────────────────────────────────
+function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ITEM_H = 48; // px per item
+  const VISIBLE = 5;  // items visible in viewport
+  const ages = useMemo(() => Array.from({ length: 43 }, (_, i) => i + 18), []);
+
+  const selectedIdx = useMemo(() => {
+    const n = parseInt(value);
+    const idx = ages.indexOf(n);
+    return idx >= 0 ? idx : 7; // default to 25
+  }, [value, ages]);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startY, setStartY] = useState(0);
+  const [currentOffset, setCurrentOffset] = useState(0);
+  const [snapIdx, setSnapIdx] = useState(selectedIdx);
+  const animRef = useRef<any>(null);
+
+  // Sync external value → internal state
+  useEffect(() => {
+    const n = parseInt(value);
+    const idx = ages.indexOf(n);
+    if (idx >= 0 && idx !== snapIdx) setSnapIdx(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const getTranslateY = (idx: number) => -(idx * ITEM_H) + (ITEM_H * Math.floor(VISIBLE / 2));
+
+  // Animate to target index
+  const snapTo = useCallback((idx: number) => {
+    const clamped = Math.max(0, Math.min(ages.length - 1, idx));
+    setSnapIdx(clamped);
+    setCurrentOffset(getTranslateY(clamped));
+    onChange(String(ages[clamped]));
+  }, [ages, onChange]);
+
+  useEffect(() => {
+    setCurrentOffset(getTranslateY(snapIdx));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    setIsDragging(true);
+    setStartY(e.clientY - currentOffset);
+    if (animRef.current) cancelAnimationFrame(animRef.current);
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDragging) return;
+    const raw = e.clientY - startY;
+    const minT = getTranslateY(ages.length - 1);
+    const maxT = getTranslateY(0);
+    // Rubber-band resistance at extremes
+    const clamped = Math.max(minT - 40, Math.min(maxT + 40, raw));
+    setCurrentOffset(clamped);
+  };
+
+  const handlePointerUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    // Snap to nearest
+    const rawIdx = Math.round((getTranslateY(0) - currentOffset) / ITEM_H);
+    snapTo(rawIdx);
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 1 : -1;
+    snapTo(snapIdx + delta);
+  };
+
+  const visibleHeight = ITEM_H * VISIBLE;
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div
+        style={{ height: visibleHeight, overflow: 'hidden', position: 'relative', userSelect: 'none', cursor: isDragging ? 'grabbing' : 'grab', width: '100%' }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        onWheel={handleWheel}
+        ref={containerRef}
+        className="rounded-2xl bg-white/30 border border-black/5 relative select-none"
+      >
+        {/* Top & bottom fade masks */}
+        <div className="absolute inset-0 pointer-events-none z-10" style={{
+          background: 'linear-gradient(to bottom, rgba(252,251,247,0.92) 0%, rgba(252,251,247,0) 30%, rgba(252,251,247,0) 70%, rgba(252,251,247,0.92) 100%)'
+        }} />
+
+        {/* Center selection highlight rail */}
+        <div
+          className="absolute left-0 right-0 pointer-events-none z-10"
+          style={{
+            top: ITEM_H * Math.floor(VISIBLE / 2),
+            height: ITEM_H,
+            background: 'linear-gradient(135deg, rgba(255,106,57,0.10) 0%, rgba(255,90,38,0.14) 100%)',
+            borderTop: '1.5px solid rgba(255,106,57,0.25)',
+            borderBottom: '1.5px solid rgba(255,106,57,0.25)',
+          }}
+        />
+
+        {/* Scrolling list */}
+        <div
+          style={{
+            transform: `translateY(${currentOffset}px)`,
+            transition: isDragging ? 'none' : 'transform 0.32s cubic-bezier(0.34,1.56,0.64,1)',
+            willChange: 'transform',
+          }}
+        >
+          {ages.map((age, idx) => {
+            const distFromCenter = idx - snapIdx;
+            const scale = Math.max(0.78, 1 - Math.abs(distFromCenter) * 0.09);
+            const opacity = Math.max(0.2, 1 - Math.abs(distFromCenter) * 0.3);
+            return (
+              <div
+                key={age}
+                onClick={() => snapTo(idx)}
+                style={{
+                  height: ITEM_H,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transform: `scale(${scale})`,
+                  opacity,
+                  transition: isDragging ? 'none' : 'transform 0.25s, opacity 0.25s',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: idx === snapIdx ? 28 : 18,
+                    fontWeight: idx === snapIdx ? 800 : 600,
+                    color: idx === snapIdx ? '#FF6A39' : '#1C1917',
+                    fontFamily: `'Playfair Display', serif`,
+                    transition: 'font-size 0.2s, color 0.2s',
+                    letterSpacing: idx === snapIdx ? '-0.02em' : '0',
+                  }}
+                >
+                  {age}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Stepper buttons */}
+      <div className="flex items-center gap-3 mt-1">
+        <button
+          type="button"
+          onClick={() => snapTo(snapIdx - 1)}
+          className="w-8 h-8 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1C1917]/60 hover:border-[#FF6A39]/40 hover:text-[#FF6A39] transition-all duration-200"
+        >
+          <ChevronUp size={14} />
+        </button>
+        <span className="text-xs font-bold text-[#1C1917]/40 uppercase tracking-widest">Scroll or drag</span>
+        <button
+          type="button"
+          onClick={() => snapTo(snapIdx + 1)}
+          className="w-8 h-8 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#1C1917]/60 hover:border-[#FF6A39]/40 hover:text-[#FF6A39] transition-all duration-200"
+        >
+          <ChevronDown size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking', 'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming', 'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'];
 
@@ -655,56 +828,94 @@ export default function SignupPage() {
       <div className="w-full max-w-[620px] relative z-10 my-4 sm:my-8">
         
         {/* Header */}
-        <div className="text-center mb-6">
+        <div className="text-center mb-5">
           <div onClick={handleLogoClick} className="inline-flex items-center gap-2.5 mb-3 group cursor-pointer">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
+            <motion.div
+              whileTap={{ scale: 0.92 }}
+              className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300"
+            >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" className="text-white">
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
-            </div>
+            </motion.div>
             <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
           </div>
-          <p className="text-xs font-bold text-[#1C1917]/50 uppercase tracking-widest">
-            Step {step + 1} of {STEPS.length} — {STEPS[step]}
-          </p>
         </div>
 
-        {/* Progress Dots / Bar */}
-        <div className="flex gap-2 mb-6 justify-center items-center">
-          {STEPS.map((_, i) => (
-            <div 
-              key={i} 
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                i === step 
-                  ? 'w-8 bg-[#FF6A39] shadow-[0_0_8px_rgba(255,106,57,0.5)]' 
-                  : i < step 
-                    ? 'w-4 bg-[#FF6A39]/60' 
-                    : 'w-2 bg-white/20'
-              }`} 
-            />
-          ))}
+        {/* Animated Step Progress Track */}
+        <div className="mb-5">
+          {/* Step pill labels */}
+          <div className="flex justify-between items-center mb-2 px-1">
+            {STEPS.map((name, i) => (
+              <motion.div
+                key={i}
+                animate={{
+                  scale: i === step ? 1.1 : 1,
+                  opacity: i === step ? 1 : i < step ? 0.7 : 0.3,
+                }}
+                transition={{ duration: 0.3 }}
+                className={`text-[9px] font-black uppercase tracking-wider ${
+                  i === step ? 'text-[#FF6A39]' : i < step ? 'text-[#FF6A39]/70' : 'text-[#1C1917]/30'
+                }`}
+              >
+                {i < step ? '✓' : i === step ? name.slice(0, 5) : ''}
+              </motion.div>
+            ))}
+          </div>
+          {/* Animated segmented progress bar */}
+          <div className="flex gap-1.5 items-center">
+            {STEPS.map((_, i) => (
+              <motion.div
+                key={i}
+                className="h-1.5 rounded-full"
+                animate={{
+                  flex: i === step ? 3 : 1,
+                  backgroundColor: i < step ? '#FF6A39' : i === step ? '#FF6A39' : 'rgba(28,25,23,0.1)',
+                  boxShadow: i === step ? '0 0 10px rgba(255,106,57,0.6)' : 'none',
+                }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              />
+            ))}
+          </div>
+          <div className="flex justify-between px-0.5 mt-1.5">
+            <span className="text-[10px] font-bold text-[#1C1917]/40">Step {step + 1} of {STEPS.length}</span>
+            <span className="text-[10px] font-bold text-[#FF6A39]">{STEPS[step]}</span>
+          </div>
         </div>
 
         {/* Main Panel */}
-        <div className="backdrop-blur-xl bg-white/90 border border-white/20 p-6 sm:p-8 md:p-10 rounded-[32px] shadow-[0_30px_60px_rgba(0,0,0,0.25)] flex flex-col">
+        <div className="backdrop-blur-xl bg-white/92 border border-white/30 p-6 sm:p-8 md:p-10 rounded-[32px] shadow-[0_30px_80px_rgba(0,0,0,0.22),0_0_0_1px_rgba(255,255,255,0.6)_inset] flex flex-col relative overflow-hidden">
+          {/* Decorative radial glow accent top-right */}
+          <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/8 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-gradient-to-tr from-[#FFB88C]/10 to-transparent blur-2xl pointer-events-none" />
           
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={step}
               custom={direction}
-              initial={{ opacity: 0, x: direction > 0 ? 40 : -40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: direction > 0 ? -40 : 40 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, x: direction > 0 ? 50 : -50, scale: 0.97 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: direction > 0 ? -50 : 50, scale: 0.97 }}
+              transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
               className="flex-1"
             >
               
               {/* Step 0 — Account */}
               {step === 0 && (
                 <div className="flex flex-col gap-5">
-                  <div>
-                    <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Create Your Account</h2>
-                    <p className="text-sm font-medium text-[#1C1917]/50">Credentials to log back into your profile</p>
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Lock size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Create Your Account</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Credentials to log back into your profile</p>
+                    </div>
                   </div>
 
                   <div className="mt-2 flex flex-col gap-4">
@@ -742,9 +953,19 @@ export default function SignupPage() {
               {/* Step 1 — Basic Info */}
               {step === 1 && (
                 <div className="flex flex-col gap-6">
-                  <div>
-                    <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Tell Us About You</h2>
-                    <p className="text-sm font-medium text-[#1C1917]/50">Let's set up the core details of your profile</p>
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <User size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Tell Us About You</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Let's set up the core details of your profile</p>
+                    </div>
                   </div>
                   
                   <div className="flex flex-col gap-5 max-h-[460px] overflow-y-auto pr-1">
@@ -760,29 +981,10 @@ export default function SignupPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Age</label>
-                        <input
-                          type="number"
-                          min="18"
-                          max="60"
-                          value={form.age}
-                          onChange={e => {
-                            const v = e.target.value;
-                            // Allow empty or valid digits only
-                            if (v === '' || /^\d{0,2}$/.test(v)) set('age', v);
-                          }}
-                          onBlur={e => {
-                            const num = parseInt(e.target.value);
-                            if (!isNaN(num)) {
-                              if (num < 18) set('age', '18');
-                              else if (num > 60) set('age', '60');
-                            }
-                          }}
-                          placeholder="25"
-                          className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
+                        <DrumWheelPicker
+                          value={form.age || '25'}
+                          onChange={v => set('age', v)}
                         />
-                        {form.age && (parseInt(form.age) < 18 || parseInt(form.age) > 60) && (
-                          <p className="text-[#FF5A26] text-[11px] font-semibold mt-1.5 px-1">Age must be between 18 and 60</p>
-                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Gender</label>
@@ -881,27 +1083,33 @@ export default function SignupPage() {
 
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Looking For</label>
-                      <div className="flex flex-col gap-2">
+                      <div className="grid grid-cols-1 gap-2">
                         {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
                           const isSelected = form.looking_for === opt;
                           return (
-                            <button
+                            <motion.button
                               key={opt}
                               type="button"
                               onClick={() => set('looking_for', opt)}
-                              className={`flex items-center justify-between w-full px-4 py-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
+                              whileTap={{ scale: 0.97 }}
+                              className={`flex items-center gap-3 w-full px-4 py-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                                 isSelected
-                                  ? 'bg-gradient-to-r from-[#FF7E53]/10 to-[#FF5A26]/10 border-[#FF6A39] text-[#FF6A39]'
+                                  ? 'bg-gradient-to-r from-[#FF7E53]/10 to-[#FF5A26]/10 border-[#FF6A39] shadow-[0_4px_14px_rgba(255,106,57,0.12)]'
                                   : 'bg-white/50 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white/80'
                               }`}
                             >
-                              <span className="text-sm font-semibold">{opt}</span>
+                              <span className="text-xl leading-none">{GOAL_ICONS[opt] || '💝'}</span>
+                              <span className={`text-sm font-bold flex-1 ${isSelected ? 'text-[#FF6A39]' : ''}`}>{opt}</span>
                               {isSelected && (
-                                <span className="w-4 h-4 rounded-full bg-[#FF6A39] flex items-center justify-center flex-shrink-0">
+                                <motion.span
+                                  initial={{ scale: 0 }}
+                                  animate={{ scale: 1 }}
+                                  className="w-5 h-5 rounded-full bg-[#FF6A39] flex items-center justify-center flex-shrink-0"
+                                >
                                   <svg width="8" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                                </span>
+                                </motion.span>
                               )}
-                            </button>
+                            </motion.button>
                           );
                         })}
                       </div>
@@ -914,9 +1122,19 @@ export default function SignupPage() {
               {/* Step 2 — Lifestyle */}
               {step === 2 && (
                 <div className="flex flex-col gap-6">
-                  <div>
-                    <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Lifestyle</h2>
-                    <p className="text-sm font-medium text-[#1C1917]/50">Help us narrow down your perfect matches</p>
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Briefcase size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Your Lifestyle</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Help us narrow down your perfect matches</p>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1">
@@ -961,8 +1179,20 @@ export default function SignupPage() {
               {/* Step 3 — Interests */}
               {step === 3 && (
                 <div>
-                  <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Interests</h2>
-                  <p className="text-sm font-medium text-[#1C1917]/50 mb-5">Pick 3–10 things you enjoy doing</p>
+                  <div className="flex items-start gap-4 mb-5">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Heart size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Your Interests</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Pick 3–10 things you enjoy doing</p>
+                    </div>
+                  </div>
                   
                   <div className="flex flex-col gap-6 max-h-[440px] overflow-y-auto pr-1">
                     {INTEREST_CATEGORIES.map(category => (
@@ -974,34 +1204,72 @@ export default function SignupPage() {
                           {category.interests.map(i => {
                             const isSelected = form.interests.includes(i);
                             return (
-                              <button
+                              <motion.button
                                 key={i}
                                 type="button"
                                 onClick={() => toggleInterest(i)}
-                                className={`px-4 py-2 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer ${
+                                whileTap={{ scale: 0.9 }}
+                                animate={isSelected ? { scale: [1, 1.12, 1] } : { scale: 1 }}
+                                transition={{ duration: 0.25 }}
+                                className={`px-4 py-2 rounded-full text-xs font-bold border transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                                   isSelected
-                                    ? 'bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] border-[#FF6A39] text-white shadow-[0_4px_10px_rgba(255,106,57,0.2)]'
-                                    : 'bg-white/60 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white'
+                                    ? 'bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] border-[#FF6A39] text-white shadow-[0_4px_14px_rgba(255,106,57,0.3)]'
+                                    : 'bg-white/60 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white hover:shadow-sm'
                                 }`}
                               >
-                                {i}
-                              </button>
+                                <span>{INTERESTS_EMOJIS[i] || '✨'}</span>
+                                <span>{i}</span>
+                                {isSelected && (
+                                  <motion.span
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    className="w-3.5 h-3.5 rounded-full bg-white/30 flex items-center justify-center"
+                                  >
+                                    <svg width="6" height="5" viewBox="0 0 8 6" fill="none"><path d="M1 3L3 5L7 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                  </motion.span>
+                                )}
+                              </motion.button>
                             );
                           })}
                         </div>
                       </div>
                     ))}
                   </div>
-                  <p className="text-xs font-bold text-[#1C1917]/40 mt-5">{form.interests.length}/10 selected (minimum 3 required)</p>
+                  {/* Live counter */}
+                  <div className="flex items-center justify-between mt-4">
+                    <p className="text-xs font-bold text-[#1C1917]/40">{form.interests.length}/10 selected</p>
+                    {form.interests.length >= 3 ? (
+                      <motion.span
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className="text-[10px] font-black text-[#FF6A39] bg-[#FF6A39]/10 px-2.5 py-1 rounded-full"
+                      >
+                        ✓ Good to go!
+                      </motion.span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-[#1C1917]/30">Pick {3 - form.interests.length} more</span>
+                    )}
+                  </div>
+
                 </div>
               )}
 
               {/* Step 4 — Prompts */}
               {step === 4 && (
                 <div className="flex flex-col gap-5">
-                  <div>
-                    <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Prompts</h2>
-                    <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine ✨</p>
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Sparkles size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Your Prompts</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine ✨</p>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-5">
@@ -1053,8 +1321,20 @@ export default function SignupPage() {
               {/* Step 5 — Photos */}
               {step === 5 && (
                 <div>
-                  <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Your Photos</h2>
-                  <p className="text-sm font-medium text-[#1C1917]/50 mb-4">Upload 2–6 photos. First one will be your cover photo.</p>
+                  <div className="flex items-start gap-4 mb-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Camera size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Your Photos</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Upload 2–6 photos. First one will be your cover photo.</p>
+                    </div>
+                  </div>
                   
                   <div className="mb-5 bg-[#FF5A26]/5 border border-[#FF5A26]/10 rounded-2xl p-4 flex items-start gap-2.5">
                     <span className="text-lg leading-none mt-0.5">⚠️</span>

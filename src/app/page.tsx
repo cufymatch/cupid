@@ -43,6 +43,10 @@ export default function LandingPage() {
   const [isAppMode, setIsAppMode] = useState(false);
   const [centerCollegeIdx, setCenterCollegeIdx] = useState(0);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+  const handleImageError = (url: string) => {
+    setImageErrors(prev => ({ ...prev, [url]: true }));
+  };
 
   // Connection network state
   const [orbiters, setOrbiters] = useState<Orbiter[]>([]);
@@ -77,23 +81,28 @@ export default function LandingPage() {
     fetchAppConfig().then(setPrices);
   }, []);
 
-  // Check if standalone PWA mode
+  // Check if standalone PWA mode or mobile viewport width
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true;
-    if (isStandalone) {
-      setIsAppMode(true);
-    }
-    setIsInstalled(false);
-
+    const checkAppMode = () => {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true ||
+        window.innerWidth < 768; // Enable on mobile screen widths
+      setIsAppMode(isStandalone);
+    };
+    checkAppMode();
+    window.addEventListener('resize', checkAppMode);
+    
     // Capture browser install prompt
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e);
     };
     window.addEventListener('beforeinstallprompt', handler as EventListener);
-    return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
+    return () => {
+      window.removeEventListener('resize', checkAppMode);
+      window.removeEventListener('beforeinstallprompt', handler as EventListener);
+    };
   }, []);
 
   useEffect(() => {
@@ -379,11 +388,21 @@ export default function LandingPage() {
                   transition={{ duration: 0.5, ease: "easeInOut" }}
                   className="w-full h-full relative"
                 >
-                  <img
-                    src={CAMPUSES[centerCollegeIdx].img}
-                    className="w-full h-full object-cover"
-                    alt=""
-                  />
+                  {imageErrors[CAMPUSES[centerCollegeIdx].img] ? (
+                    <div className="w-full h-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] flex flex-col items-center justify-center text-white pb-3.5">
+                      <span className="font-serif text-3xl font-extrabold tracking-tight drop-shadow-md">
+                        {CAMPUSES[centerCollegeIdx].code}
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={CAMPUSES[centerCollegeIdx].img}
+                      className="w-full h-full object-cover"
+                      alt=""
+                      onError={() => handleImageError(CAMPUSES[centerCollegeIdx].img)}
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
                   {/* Subtle bottom gradient shadow overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent flex flex-col justify-end pb-3.5 text-center">
                     <span className="font-sans text-sm font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
@@ -410,11 +429,21 @@ export default function LandingPage() {
                   style={{ top: orb.top, left: orb.left }}
                 >
                   <div className="w-full h-full relative">
-                    <img
-                      src={orb.college.img}
-                      className="w-full h-full object-cover"
-                      alt=""
-                    />
+                    {imageErrors[orb.college.img] ? (
+                      <div className="w-full h-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] flex items-center justify-center text-white">
+                        <span className="font-sans text-xs font-black tracking-widest uppercase drop-shadow-md">
+                          {orb.college.code}
+                        </span>
+                      </div>
+                    ) : (
+                      <img
+                        src={orb.college.img}
+                        className="w-full h-full object-cover"
+                        alt=""
+                        onError={() => handleImageError(orb.college.img)}
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
                     {/* Subtle bottom shadow overlay with tiny initials code badge */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-center pb-1 text-center">
                       <span className="font-sans text-[7.5px] font-black text-white tracking-widest uppercase drop-shadow-md">
