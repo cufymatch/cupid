@@ -5,11 +5,67 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Instagram, Heart, Check, HelpCircle, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import { fetchAppConfig } from '@/lib/config';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Audio Tick Sound (Web Audio API)
+// ─────────────────────────────────────────────────────────────────────────────
+let audioCtx: AudioContext | null = null;
+
+function playTickSound() {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.03);
+
+    gain.gain.setValueAtTime(0.012, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.03);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.03);
+  } catch (e) {
+    // Fail silently
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Instagram Icon Component (Custom inline SVG to resolve compilation error)
+// ─────────────────────────────────────────────────────────────────────────────
+function InstagramIcon({ size = 20, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+    </svg>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DrumWheelPicker — Hinge-style slot-machine age picker
@@ -45,7 +101,13 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
   // Animate to target index
   const snapTo = useCallback((idx: number) => {
     const clamped = Math.max(0, Math.min(ages.length - 1, idx));
-    setSnapIdx(clamped);
+    setSnapIdx(prev => {
+      if (clamped !== prev) {
+        playTickSound();
+        return clamped;
+      }
+      return prev;
+    });
     setCurrentOffset(getTranslateY(clamped));
     onChange(String(ages[clamped]));
   }, [ages, onChange]);
@@ -55,7 +117,89 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep currentOffset and snapTo in refs to prevent stale closures in vanilla touch event handlers
+  const currentOffsetRef = useRef(currentOffset);
+  useEffect(() => {
+    currentOffsetRef.current = currentOffset;
+  }, [currentOffset]);
+
+  const snapToRef = useRef(snapTo);
+  useEffect(() => {
+    snapToRef.current = snapTo;
+  }, [snapTo]);
+
+  // Handle touch events manually to prevent browser scroll gestures on mobile devices
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let startTouchY = 0;
+    let startOffset = 0;
+    let localIsDragging = false;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      localIsDragging = true;
+      setIsDragging(true);
+      startTouchY = e.touches[0].clientY;
+      startOffset = currentOffsetRef.current;
+      
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!localIsDragging) return;
+      
+      // Unconditionally prevent default page scrolling
+      e.preventDefault();
+      
+      const touch = e.touches[0];
+      const deltaY = touch.clientY - startTouchY;
+      const raw = startOffset + deltaY;
+      
+      const minT = getTranslateY(ages.length - 1);
+      const maxT = getTranslateY(0);
+      // Rubber-band resistance at extremes
+      const clamped = Math.max(minT - 40, Math.min(maxT + 40, raw));
+      
+      setCurrentOffset(clamped);
+      currentOffsetRef.current = clamped; // immediate update for touchend sync
+
+      const activeIdx = Math.round((getTranslateY(0) - clamped) / ITEM_H);
+      const clampedIdx = Math.max(0, Math.min(ages.length - 1, activeIdx));
+      setSnapIdx(prev => {
+        if (clampedIdx !== prev) {
+          playTickSound();
+          return clampedIdx;
+        }
+        return prev;
+      });
+    };
+
+    const handleTouchEnd = () => {
+      if (!localIsDragging) return;
+      localIsDragging = false;
+      setIsDragging(false);
+      
+      const rawIdx = Math.round((getTranslateY(0) - currentOffsetRef.current) / ITEM_H);
+      snapToRef.current(rawIdx);
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [ages]);
+
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return; // Handled by touch events
     setIsDragging(true);
     setStartY(e.clientY - currentOffset);
     if (animRef.current) cancelAnimationFrame(animRef.current);
@@ -63,6 +207,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return; // Handled by touch events
     if (!isDragging) return;
     const raw = e.clientY - startY;
     const minT = getTranslateY(ages.length - 1);
@@ -70,9 +215,20 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
     // Rubber-band resistance at extremes
     const clamped = Math.max(minT - 40, Math.min(maxT + 40, raw));
     setCurrentOffset(clamped);
+
+    const activeIdx = Math.round((getTranslateY(0) - clamped) / ITEM_H);
+    const clampedIdx = Math.max(0, Math.min(ages.length - 1, activeIdx));
+    setSnapIdx(prev => {
+      if (clampedIdx !== prev) {
+        playTickSound();
+        return clampedIdx;
+      }
+      return prev;
+    });
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return; // Handled by touch events
     if (!isDragging) return;
     setIsDragging(false);
     // Snap to nearest
@@ -91,11 +247,12 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
   return (
     <div className="flex flex-col items-center gap-2">
       <div
-        style={{ height: visibleHeight, overflow: 'hidden', position: 'relative', userSelect: 'none', cursor: isDragging ? 'grabbing' : 'grab', width: '100%' }}
+        style={{ height: visibleHeight, overflow: 'hidden', position: 'relative', userSelect: 'none', cursor: isDragging ? 'grabbing' : 'grab', width: '100%', touchAction: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
         ref={containerRef}
         className="rounded-2xl bg-white/30 border border-black/5 relative select-none"
@@ -196,15 +353,15 @@ const INTERESTS_EMOJIS: Record<string, string> = {
 
 const INTEREST_CATEGORIES = [
   {
-    name: 'Active & Outdoors 🏔️',
+    name: 'Active & Outdoors',
     interests: ['Hiking', 'Gym', 'Yoga', 'Cricket', 'Mountains', 'Beaches', 'Travel']
   },
   {
-    name: 'Creativity & Arts 🎨',
+    name: 'Creativity & Arts',
     interests: ['Art', 'Photography', 'Dancing', 'Music', 'Reading']
   },
   {
-    name: 'Lifestyle & Hobbies ☕',
+    name: 'Lifestyle & Hobbies',
     interests: ['Coffee dates', 'Movies', 'Cooking', 'Gaming', 'Food', 'Netflix', 'Pets', 'Startups']
   }
 ];
@@ -383,7 +540,21 @@ function CustomSelect({
 }
 
 const STEPS = [
-  'Account', 'Basic Info', 'Lifestyle', 'Interests', 'Prompts', 'Photos', 'Preview'
+  'Account',
+  'Your Name',
+  'Your Age',
+  'Your Gender',
+  'Your City',
+  'Your Bio',
+  'Your Vitals',
+  'Career & Education',
+  'Instagram',
+  'Looking For',
+  'Lifestyle',
+  'Interests',
+  'Prompts',
+  'Photos',
+  'Preview'
 ];
 
 export default function SignupPage() {
@@ -809,14 +980,22 @@ export default function SignupPage() {
 
   const canNext = () => {
     if (step === 0) return form.email && form.password.length >= 6 && form.password === form.confirmPassword && form.phone;
-    if (step === 1) {
+    if (step === 1) return !!form.full_name.trim();
+    if (step === 2) {
       const ageNum = parseInt(form.age);
-      return form.full_name && form.age && !isNaN(ageNum) && ageNum >= 18 && ageNum <= 60 && form.gender && form.city;
+      return form.age && !isNaN(ageNum) && ageNum >= 18 && ageNum <= 60;
     }
-    if (step === 2) return true;
-    if (step === 3) return form.interests.length >= 3;
-    if (step === 4) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
-    if (step === 5) return form.photos.length >= 2;
+    if (step === 3) return !!form.gender && !!form.interested_in;
+    if (step === 4) return !!form.city.trim();
+    if (step === 5) return true;
+    if (step === 6) return true;
+    if (step === 7) return true;
+    if (step === 8) return !!form.instagram_id.trim();
+    if (step === 9) return true;
+    if (step === 10) return true;
+    if (step === 11) return form.interests.length >= 3;
+    if (step === 12) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
+    if (step === 13) return form.photos.length >= 2;
     return true;
   };
 
@@ -950,7 +1129,7 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 1 — Basic Info */}
+              {/* Step 1 — Your Name */}
               {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div className="flex items-start gap-4">
@@ -963,164 +1142,298 @@ export default function SignupPage() {
                       <User size={22} className="text-[#FF6A39]" />
                     </motion.div>
                     <div>
-                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Tell Us About You</h2>
-                      <p className="text-sm font-medium text-[#1C1917]/50">Let's set up the core details of your profile</p>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">What is your name?</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">This will be shown on your profile</p>
                     </div>
                   </div>
-                  
-                  <div className="flex flex-col gap-5 max-h-[460px] overflow-y-auto pr-1">
-                    
-                    {/* Identity Heading */}
-                    <h3 className="text-xs font-black text-[#FF6A39] uppercase tracking-widest mt-2 border-b border-black/5 pb-1">Identity</h3>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Full Name</label>
-                      <input value={form.full_name} onChange={e => set('full_name', e.target.value)} placeholder="Your name" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Age</label>
-                        <DrumWheelPicker
-                          value={form.age || '25'}
-                          onChange={v => set('age', v)}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Gender</label>
-                        <CustomSelect
-                          value={form.gender}
-                          onChange={val => set('gender', val)}
-                          options={[
-                            { value: 'man', label: 'Man' },
-                            { value: 'woman', label: 'Woman' },
-                            { value: 'non-binary', label: 'Non-binary' }
-                          ]}
-                          placeholder="Select"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Who do you want to date?</label>
-                        <CustomSelect
-                          value={form.interested_in}
-                          onChange={val => set('interested_in', val)}
-                          options={[
-                            { value: 'woman', label: 'Woman' },
-                            { value: 'man', label: 'Man' },
-                            { value: 'everyone', label: 'Everyone' }
-                          ]}
-                          placeholder="Select"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">City</label>
-                        <input value={form.city} onChange={e => set('city', e.target.value)} placeholder="Delhi, Mumbai, Bangalore..." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Bio <span className="text-[#1C1917]/40">(max 300 chars)</span></label>
-                      <textarea value={form.bio} onChange={e => set('bio', e.target.value.slice(0, 300))} placeholder="Write something genuine about yourself..." className="cupid-textarea bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300 text-sm font-medium" />
-                      <p className="text-right text-[11px] font-bold text-[#1C1917]/40 mt-1">{form.bio.length}/300</p>
-                    </div>
-
-                    {/* Vitals Heading */}
-                    <h3 className="text-xs font-black text-[#FF6A39] uppercase tracking-widest mt-3 border-b border-black/5 pb-1">Details & Vitals</h3>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Height</label>
-                        <CustomSelect
-                          value={form.height}
-                          onChange={val => set('height', val)}
-                          options={["4'10\"","4'11\"","5'0\"","5'1\"","5'2\"","5'3\"","5'4\"","5'5\"","5'6\"","5'7\"","5'8\"","5'9\"","5'10\"","5'11\"","6'0\"","6'1\"","6'2\"","6'3\"","6'4\"","6'5\"+"]}
-                          placeholder="Select"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Mother Tongue</label>
-                        <CustomSelect
-                          value={form.mother_tongue}
-                          onChange={val => set('mother_tongue', val)}
-                          options={['Hindi','English','Bengali','Marathi','Tamil','Telugu','Gujarati','Kannada','Malayalam','Punjabi','Urdu','Odia','Other']}
-                          placeholder="Select"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Occupation</label>
-                        <input value={form.occupation} onChange={e => set('occupation', e.target.value)} placeholder="Software Engineer..." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Education</label>
-                        <CustomSelect
-                          value={form.education}
-                          onChange={val => set('education', val)}
-                          options={['High School','Diploma','Bachelor\'s','Master\'s','PhD','Other']}
-                          placeholder="Select"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">College Name</label>
-                        <input value={form.college_name} onChange={e => set('college_name', e.target.value)} placeholder="IIT, DU, etc." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Instagram ID</label>
-                        <input value={form.instagram_id} onChange={e => set('instagram_id', e.target.value)} placeholder="@username" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
-                      </div>
-                    </div>
-
-                    {/* Goal Heading */}
-                    <h3 className="text-xs font-black text-[#FF6A39] uppercase tracking-widest mt-3 border-b border-black/5 pb-1">Intentions</h3>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Looking For</label>
-                      <div className="grid grid-cols-1 gap-2">
-                        {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
-                          const isSelected = form.looking_for === opt;
-                          return (
-                            <motion.button
-                              key={opt}
-                              type="button"
-                              onClick={() => set('looking_for', opt)}
-                              whileTap={{ scale: 0.97 }}
-                              className={`flex items-center gap-3 w-full px-4 py-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
-                                isSelected
-                                  ? 'bg-gradient-to-r from-[#FF7E53]/10 to-[#FF5A26]/10 border-[#FF6A39] shadow-[0_4px_14px_rgba(255,106,57,0.12)]'
-                                  : 'bg-white/50 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white/80'
-                              }`}
-                            >
-                              <span className="text-xl leading-none">{GOAL_ICONS[opt] || '💝'}</span>
-                              <span className={`text-sm font-bold flex-1 ${isSelected ? 'text-[#FF6A39]' : ''}`}>{opt}</span>
-                              {isSelected && (
-                                <motion.span
-                                  initial={{ scale: 0 }}
-                                  animate={{ scale: 1 }}
-                                  className="w-5 h-5 rounded-full bg-[#FF6A39] flex items-center justify-center flex-shrink-0"
-                                >
-                                  <svg width="8" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                                </motion.span>
-                              )}
-                            </motion.button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
+                  <div className="mt-4">
+                    <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Full Name</label>
+                    <input value={form.full_name} onChange={e => set('full_name', e.target.value)} placeholder="Your name" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
                   </div>
                 </div>
               )}
 
-              {/* Step 2 — Lifestyle */}
+              {/* Step 2 — Your Age */}
               {step === 2 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Calendar size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">How old are you?</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">You must be 18 or older to use Cupid</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col items-center">
+                    <div className="w-full max-w-[260px]">
+                      <DrumWheelPicker
+                        value={form.age || '25'}
+                        onChange={v => set('age', v)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3 — Your Gender */}
+              {step === 3 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Heart size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Gender & Preference</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Tell us about your gender and who you would like to meet</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">My Gender</label>
+                      <CustomSelect
+                        value={form.gender}
+                        onChange={val => set('gender', val)}
+                        options={[
+                          { value: 'man', label: 'Man' },
+                          { value: 'woman', label: 'Woman' },
+                          { value: 'non-binary', label: 'Non-binary' }
+                        ]}
+                        placeholder="Select your gender"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Who do you want to date?</label>
+                      <CustomSelect
+                        value={form.interested_in}
+                        onChange={val => set('interested_in', val)}
+                        options={[
+                          { value: 'woman', label: 'Woman' },
+                          { value: 'man', label: 'Man' },
+                          { value: 'everyone', label: 'Everyone' }
+                        ]}
+                        placeholder="Select preference"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4 — Your City */}
+              {step === 4 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <MapPin size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Where do you live?</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Matches will be suggested nearby</p>
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">City</label>
+                    <input value={form.city} onChange={e => set('city', e.target.value)} placeholder="Delhi, Mumbai, Bangalore..." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
+                  </div>
+                </div>
+              )}
+
+              {/* Step 5 — Your Bio */}
+              {step === 5 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <MessageSquare size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Write a short bio</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Introduce yourself to your potential matches</p>
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Bio <span className="text-[#1C1917]/40 font-medium">(Optional, max 300 chars)</span></label>
+                    <textarea value={form.bio} onChange={e => set('bio', e.target.value.slice(0, 300))} placeholder="Write something genuine about yourself..." className="cupid-textarea bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300 text-sm font-medium" />
+                    <p className="text-right text-[11px] font-bold text-[#1C1917]/40 mt-1">{form.bio.length}/300</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 6 — Your Vitals */}
+              {step === 6 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Activity size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Select your vitals</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Height and Mother Tongue help matches know you better</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Height <span className="text-[#1C1917]/40 font-medium">(Optional)</span></label>
+                      <CustomSelect
+                        value={form.height}
+                        onChange={val => set('height', val)}
+                        options={["4'10\"","4'11\"","5'0\"","5'1\"","5'2\"","5'3\"","5'4\"","5'5\"","5'6\"","5'7\"","5'8\"","5'9\"","5'10\"","5'11\"","6'0\"","6'1\"","6'2\"","6'3\"","6'4\"","6'5\"+"]}
+                        placeholder="Select height"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Mother Tongue <span className="text-[#1C1917]/40 font-medium">(Optional)</span></label>
+                      <CustomSelect
+                        value={form.mother_tongue}
+                        onChange={val => set('mother_tongue', val)}
+                        options={['Hindi','English','Bengali','Marathi','Tamil','Telugu','Gujarati','Kannada','Malayalam','Punjabi','Urdu','Odia','Other']}
+                        placeholder="Select tongue"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 7 — Career & Education */}
+              {step === 7 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <GraduationCap size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Work & Study</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Share your professional and educational background</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Occupation <span className="text-[#1C1917]/40 font-medium">(Optional)</span></label>
+                      <input value={form.occupation} onChange={e => set('occupation', e.target.value)} placeholder="Software Engineer, Designer..." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Education <span className="text-[#1C1917]/40 font-medium">(Optional)</span></label>
+                        <CustomSelect
+                          value={form.education}
+                          onChange={val => set('education', val)}
+                          options={['High School','Diploma','Bachelor\'s','Master\'s','PhD','Other']}
+                          placeholder="Select level"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">College Name <span className="text-[#1C1917]/40 font-medium">(Optional)</span></label>
+                        <input value={form.college_name} onChange={e => set('college_name', e.target.value)} placeholder="IIT, DU, etc." className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 8 — Instagram */}
+              {step === 8 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <InstagramIcon size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Instagram Connection</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Show matches who you are on social media</p>
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Instagram ID <span className="text-[#FF6A39] font-black">*</span></label>
+                    <input value={form.instagram_id} onChange={e => set('instagram_id', e.target.value)} placeholder="@username" className="cupid-input bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300" />
+                  </div>
+                </div>
+              )}
+
+              {/* Step 9 — Looking For */}
+              {step === 9 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
+                    <motion.div
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
+                      className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
+                    >
+                      <Heart size={22} className="text-[#FF6A39]" />
+                    </motion.div>
+                    <div>
+                      <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">What are you looking for?</h2>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Select your relationship intentions</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-2">
+                    {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
+                      const isSelected = form.looking_for === opt;
+                      return (
+                        <motion.button
+                          key={opt}
+                          type="button"
+                          onClick={() => set('looking_for', opt)}
+                          whileTap={{ scale: 0.97 }}
+                          className={`flex items-center gap-3 w-full px-4 py-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
+                            isSelected
+                              ? 'bg-gradient-to-r from-[#FF7E53]/10 to-[#FF5A26]/10 border-[#FF6A39] shadow-[0_4px_14px_rgba(255,106,57,0.12)]'
+                              : 'bg-white/50 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white/80'
+                          }`}
+                        >
+                          <span className={`text-sm font-bold flex-1 ${isSelected ? 'text-[#FF6A39]' : ''}`}>{opt}</span>
+                          {isSelected && (
+                            <motion.span
+                              initial={{ scale: 0 }}
+                              animate={{ scale: 1 }}
+                              className="w-5 h-5 rounded-full bg-[#FF6A39] flex items-center justify-center flex-shrink-0"
+                            >
+                              <svg width="8" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                            </motion.span>
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 10 — Lifestyle */}
+              {step === 10 && (
                 <div className="flex flex-col gap-6">
                   <div className="flex items-start gap-4">
                     <motion.div
@@ -1176,8 +1489,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 3 — Interests */}
-              {step === 3 && (
+              {/* Step 11 — Interests */}
+              {step === 11 && (
                 <div>
                   <div className="flex items-start gap-4 mb-5">
                     <motion.div
@@ -1198,7 +1511,7 @@ export default function SignupPage() {
                     {INTEREST_CATEGORIES.map(category => (
                       <div key={category.name} className="flex flex-col gap-3">
                         <h4 className="text-[11px] font-black text-[#FF6A39] uppercase tracking-wider border-b border-black/5 pb-1">
-                          {category.name.replace(/ [^ ]*$/, '')}
+                          {category.name}
                         </h4>
                         <div className="flex flex-wrap gap-2">
                           {category.interests.map(i => {
@@ -1217,7 +1530,6 @@ export default function SignupPage() {
                                     : 'bg-white/60 border-black/5 text-[#1C1917]/70 hover:border-[#FF6A39]/30 hover:bg-white hover:shadow-sm'
                                 }`}
                               >
-                                <span>{INTERESTS_EMOJIS[i] || '✨'}</span>
                                 <span>{i}</span>
                                 {isSelected && (
                                   <motion.span
@@ -1254,8 +1566,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 4 — Prompts */}
-              {step === 4 && (
+              {/* Step 12 — Prompts */}
+              {step === 12 && (
                 <div className="flex flex-col gap-5">
                   <div className="flex items-start gap-4">
                     <motion.div
@@ -1264,11 +1576,11 @@ export default function SignupPage() {
                       transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.1 }}
                       className="w-14 h-14 flex-shrink-0 rounded-2xl bg-gradient-to-br from-[#FF6A39]/15 to-[#581C3F]/10 border border-[#FF6A39]/20 flex items-center justify-center shadow-sm"
                     >
-                      <Sparkles size={22} className="text-[#FF6A39]" />
+                      <HelpCircle size={22} className="text-[#FF6A39]" />
                     </motion.div>
                     <div>
                       <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-0.5">Your Prompts</h2>
-                      <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine ✨</p>
+                      <p className="text-sm font-medium text-[#1C1917]/50">Answer 3 questions. Let your personality shine</p>
                     </div>
                   </div>
 
@@ -1293,7 +1605,7 @@ export default function SignupPage() {
                         />
 
                         <div className="flex flex-col gap-1.5">
-                          <label className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider px-1">Your Answer</label>
+                          <label className="block text-[10px] font-bold text-[#1C1917]/50 uppercase tracking-wider px-1">Your Answer</label>
                           <textarea
                             value={p.answer}
                             onChange={e => {
@@ -1301,14 +1613,10 @@ export default function SignupPage() {
                               prompts[i] = { ...prompts[i], answer: e.target.value.slice(0, 150) };
                               set('prompts', prompts);
                             }}
-                            placeholder="Type your answer here..."
-                            rows={3}
-                            className="w-full bg-white border border-[#1C1917]/10 rounded-2xl p-4 text-sm font-medium text-[#1C1917] placeholder-[#1C1917]/30 focus:bg-white focus:border-[#FF6A39] focus:shadow-[0_0_0_3px_rgba(255,106,57,0.1)] outline-none transition-all duration-300 resize-none leading-relaxed"
+                            placeholder="Write your answer..."
+                            className="w-full min-h-[76px] p-3.5 rounded-2xl border border-black/5 bg-white/40 focus:bg-white focus:border-[#FF6A39] transition-all duration-300 text-sm font-medium outline-none resize-none"
                           />
-                          <div className="flex justify-between items-center px-1">
-                            <span className="text-[10px] font-bold text-[#1C1917]/30">Shown on your profile</span>
-                            <span className={`text-[10px] font-bold ${p.answer.length >= 140 ? 'text-[#FF5A26]' : 'text-[#FF6A39]/60'}`}>{p.answer.length}/150</span>
-                          </div>
+                          <p className="text-right text-[9px] font-bold text-[#1C1917]/35 px-1">{p.answer.length}/150</p>
                         </div>
 
                       </div>
@@ -1317,11 +1625,10 @@ export default function SignupPage() {
                 </div>
               )}
 
-
-              {/* Step 5 — Photos */}
-              {step === 5 && (
-                <div>
-                  <div className="flex items-start gap-4 mb-4">
+              {/* Step 13 — Photos */}
+              {step === 13 && (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-start gap-4">
                     <motion.div
                       initial={{ scale: 0, rotate: -20 }}
                       animate={{ scale: 1, rotate: 0 }}
@@ -1337,7 +1644,7 @@ export default function SignupPage() {
                   </div>
                   
                   <div className="mb-5 bg-[#FF5A26]/5 border border-[#FF5A26]/10 rounded-2xl p-4 flex items-start gap-2.5">
-                    <span className="text-lg leading-none mt-0.5">⚠️</span>
+                    <AlertTriangle size={18} className="text-[#FF6A39] mt-0.5 flex-shrink-0" />
                     <p className="text-xs font-bold text-red-900 leading-relaxed">
                       Do NOT upload fake, random, or stock photos. Upload your real, clear face photos only — fake profiles are instantly rejected.
                     </p>
@@ -1398,11 +1705,10 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 6 — Preview */}
-              {step === 6 && (
+              {/* Step 14 — Preview */}
+              {step === 14 && (
                 <div className="flex flex-col gap-6">
                   <div className="text-center">
-                    <div className="text-4xl mb-2 animate-bounce">🎉</div>
                     <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-1">Looks Perfect, {form.full_name}!</h2>
                     <p className="text-sm font-medium text-[#1C1917]/60 leading-relaxed max-w-sm mx-auto">
                       Here is a preview of your profile. Click Complete below when you're ready!
@@ -1448,7 +1754,6 @@ export default function SignupPage() {
                       <div className="flex flex-col gap-3">
                         {form.looking_for && (
                           <div className="inline-flex self-start items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FF6A39]/10 border border-[#FF6A39]/20 text-[#FF6A39] text-xs font-black uppercase tracking-wider">
-                            <span>{GOAL_ICONS[form.looking_for] || '💝'}</span>
                             <span>{form.looking_for}</span>
                           </div>
                         )}
@@ -1476,7 +1781,6 @@ export default function SignupPage() {
                           <div className="flex flex-wrap gap-1.5">
                             {form.interests.map(i => (
                               <div key={i} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-black/5 shadow-sm text-xs font-bold text-[#1C1917]/85">
-                                <span>{INTERESTS_EMOJIS[i] || '✨'}</span>
                                 <span>{i}</span>
                               </div>
                             ))}
@@ -1489,18 +1793,18 @@ export default function SignupPage() {
                         <h4 className="text-[10px] font-black text-[#1C1917]/40 uppercase tracking-widest">About Me</h4>
                         <div className="flex flex-wrap gap-1.5">
                           {[
-                            form.height ? `📏 ${form.height}` : null,
-                            form.occupation ? `💼 ${form.occupation}` : null,
-                            form.education ? `🎓 ${form.education}` : null,
-                            form.college_name ? `🏫 ${form.college_name}` : null,
-                            form.mother_tongue ? `🗣️ ${form.mother_tongue}` : null,
-                            form.zodiac ? `✨ ${form.zodiac}` : null,
-                            form.religion ? `📿 ${form.religion}` : null,
-                            form.diet ? `🥗 ${form.diet}` : null,
-                            form.drinking ? `🍷 Alcohol: ${form.drinking}` : null,
-                            form.smoking ? `🚬 Smoke: ${form.smoking}` : null,
-                            form.pets ? `🐾 Pets: ${form.pets}` : null,
-                            form.political_views ? `🗳️ Politics: ${form.political_views}` : null,
+                            form.height ? `Height: ${form.height}` : null,
+                            form.occupation ? `Work: ${form.occupation}` : null,
+                            form.education ? `Education: ${form.education}` : null,
+                            form.college_name ? `College: ${form.college_name}` : null,
+                            form.mother_tongue ? `Tongue: ${form.mother_tongue}` : null,
+                            form.zodiac ? `Zodiac: ${form.zodiac}` : null,
+                            form.religion ? `Religion: ${form.religion}` : null,
+                            form.diet ? `Diet: ${form.diet}` : null,
+                            form.drinking ? `Alcohol: ${form.drinking}` : null,
+                            form.smoking ? `Smoke: ${form.smoking}` : null,
+                            form.pets ? `Pets: ${form.pets}` : null,
+                            form.political_views ? `Politics: ${form.political_views}` : null,
                           ].filter(Boolean).map((vital, idx) => (
                             <div key={idx} className="px-3 py-1.5 rounded-full bg-white border border-black/5 shadow-sm text-xs font-bold text-[#1C1917]/75">
                               {vital}
@@ -1581,7 +1885,7 @@ export default function SignupPage() {
                 disabled={loading} 
                 className="btn-primary flex items-center gap-1.5 bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] hover:from-[#FF8E66] hover:to-[#FF6B3B] text-white px-7 py-3 rounded-full font-bold shadow-[0_10px_20px_rgba(255,106,57,0.25)] transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
-                {loading ? 'Creating...' : <><Sparkles size={16} /> Complete Profile</>}
+                {loading ? 'Creating...' : <><Check size={16} /> Complete Profile</>}
               </button>
             )}
           </div>

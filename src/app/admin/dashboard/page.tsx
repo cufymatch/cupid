@@ -131,6 +131,16 @@ export default function AdminDashboard() {
     return p.prompts?.find((pr: any) => pr.question === '_metadata_instagram')?.answer || '';
   };
 
+  const getInstagramLink = (p: any) => {
+    const handle = getProfileInstagram(p);
+    if (!handle) return '';
+    const trimmed = handle.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return `https://instagram.com/${trimmed.replace(/^@/, '')}`;
+  };
+
   useEffect(() => {
     setGenderTab('female'); // reset gender tab whenever filter changes
     if (filter === 'reports') {
@@ -1991,9 +2001,15 @@ export default function AdminDashboard() {
                             </span>
                           )}
                           {getProfileInstagram(p) && (
-                            <span style={{ fontSize: 11, fontWeight: 600, background: '#FDF4FF', color: '#9333EA', border: '1px solid #E9D5FF', borderRadius: 999, padding: '2px 8px' }}>
+                            <a
+                              href={getInstagramLink(p)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:bg-[#FAE8FF] hover:underline transition-all duration-200"
+                              style={{ fontSize: 11, fontWeight: 600, background: '#FDF4FF', color: '#9333EA', border: '1px solid #E9D5FF', borderRadius: 999, padding: '2px 8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                            >
                               📸 @{getProfileInstagram(p).replace(/^@/, '')}
-                            </span>
+                            </a>
                           )}
                           {(() => {
                             const planPrompt = p.prompts?.find((pr: any) => pr.question === '_metadata_selected_plan');
