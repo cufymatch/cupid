@@ -31,6 +31,7 @@ export default function AdminDashboard() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [screenshotModal, setScreenshotModal] = useState<string | null>(null);
   const [genderTab, setGenderTab] = useState<'female' | 'male' | 'others'>('female');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Rejection modal states
   const [rejectingProfile, setRejectingProfile] = useState<{ id: string; name: string } | null>(null);
@@ -143,6 +144,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     setGenderTab('female'); // reset gender tab whenever filter changes
+    setSearchQuery(''); // reset search query whenever filter changes
     if (filter === 'reports') {
       fetchReports();
     } else if (filter === 'agents') {
@@ -482,6 +484,16 @@ export default function AdminDashboard() {
     } else if (filter === 'settings' || filter === 'reports' || filter === 'overview') {
       filtered = [];
     }
+
+    // Sort: payment_screenshot first, then created_at desc
+    filtered.sort((a, b) => {
+      const hasA = !!a.payment_screenshot;
+      const hasB = !!b.payment_screenshot;
+      if (hasA && !hasB) return -1;
+      if (!hasA && hasB) return 1;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+
     setProfiles(filtered);
 
     // Compute metrics
@@ -1913,13 +1925,44 @@ export default function AdminDashboard() {
               <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No profiles in {filter}</p>
             </div>
           ) : (() => {
-            // Split by gender for section tabs
-            const femaleProfiles = profiles.filter(p => isFemale(p.gender));
-            const maleProfiles = profiles.filter(p => isMale(p.gender));
-            const otherProfiles = profiles.filter(p => !isFemale(p.gender) && !isMale(p.gender));
+            // Split by gender for section tabs after applying search query filter
+            const filteredBySearch = searchQuery.trim() === ''
+              ? profiles
+              : profiles.filter(p => {
+                  const q = searchQuery.toLowerCase();
+                  const name = (p.full_name || '').toLowerCase();
+                  const email = (getProfileEmail(p) || '').toLowerCase();
+                  const college = (getProfileCollege(p) || '').toLowerCase();
+                  const insta = (getProfileInstagram(p) || '').toLowerCase();
+                  return name.includes(q) || email.includes(q) || college.includes(q) || insta.includes(q);
+                });
+            const femaleProfiles = filteredBySearch.filter(p => isFemale(p.gender));
+            const maleProfiles = filteredBySearch.filter(p => isMale(p.gender));
+            const otherProfiles = filteredBySearch.filter(p => !isFemale(p.gender) && !isMale(p.gender));
             const displayedProfiles = genderTab === 'female' ? femaleProfiles : genderTab === 'male' ? maleProfiles : otherProfiles;
             return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              {/* Search input */}
+              <div style={{ marginBottom: 20 }}>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="🔍 Search profiles by name, email, college, or Instagram..."
+                  style={{
+                    width: '100%',
+                    padding: '12px 18px',
+                    borderRadius: '14px',
+                    border: '1px solid #E5E7EB',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    outline: 'none',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                    transition: 'all 0.2s',
+                    color: '#1F2937'
+                  }}
+                />
+              </div>
               {/* Gender section tabs */}
               <div style={{ display: 'flex', gap: 0, marginBottom: 20, background: 'white', borderRadius: 16, border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
                 {[
@@ -1953,7 +1996,11 @@ export default function AdminDashboard() {
               {displayedProfiles.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
                   <div style={{ fontSize: 40, marginBottom: 10 }}>🔍</div>
-                  <p style={{ color: '#6B7280', fontSize: 15, fontWeight: 500 }}>No {genderTab} profiles in {filter}</p>
+                  <p style={{ color: '#6B7280', fontSize: 15, fontWeight: 500 }}>
+                    {searchQuery.trim() !== ''
+                      ? `No matches for "${searchQuery}" in ${genderTab} profiles`
+                      : `No ${genderTab} profiles in ${filter}`}
+                  </p>
                 </div>
 ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
