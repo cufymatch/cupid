@@ -251,29 +251,10 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Fullscreen trigger for mobile edge-to-edge view
-  useEffect(() => {
-    if (!isAppMode) return;
-    const enterFullscreen = () => {
-      const docEl = document.documentElement as any;
-      if (docEl.requestFullscreen && !document.fullscreenElement) {
-        docEl.requestFullscreen().catch(() => {});
-      } else if (docEl.webkitRequestFullscreen && !(document as any).webkitFullscreenElement) {
-        docEl.webkitRequestFullscreen().catch(() => {});
-      }
-    };
-    window.addEventListener('touchstart', enterFullscreen, { once: true });
-    window.addEventListener('click', enterFullscreen, { once: true });
-    return () => {
-      window.removeEventListener('touchstart', enterFullscreen);
-      window.removeEventListener('click', enterFullscreen);
-    };
-  }, [isAppMode]);
-
   // Conditional Render: App Mode — signup.png full-screen + spring bottom sheet
   if (isAppMode) {
     return (
-      <div className="fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-black select-none">
+      <div className="fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-[#E36833] select-none">
 
         {/* Full-screen signup.png */}
         <img
