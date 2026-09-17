@@ -305,13 +305,14 @@ export default function LandingPage() {
             >
 
               <h1
-                className="relative text-white leading-[0.88]"
+                className="relative text-white"
                 style={{
-                  fontFamily: "'Nunito', 'Plus Jakarta Sans', sans-serif",
-                  fontSize: 'clamp(4rem, 19vw, 5.5rem)',
-                  fontWeight: 900,
-                  letterSpacing: '-0.01em',
-                  textShadow: '0 3px 20px rgba(0,0,0,0.55)',
+                  fontFamily: "'Fredoka One', cursive",
+                  fontSize: 'clamp(4.2rem, 20vw, 6rem)',
+                  fontWeight: 400,
+                  lineHeight: 0.92,
+                  letterSpacing: '0.01em',
+                  textShadow: '0 3px 24px rgba(0,0,0,0.6)',
                 }}
               >
                 WE<br/>CROSSED<br/>PATHS
@@ -361,9 +362,10 @@ export default function LandingPage() {
           <h2
             className="text-[#1C1917] font-black leading-tight mb-3"
             style={{
-              fontFamily: "'Nunito', 'Plus Jakarta Sans', sans-serif",
-              fontSize: 'clamp(1.55rem, 7vw, 1.95rem)',
-              letterSpacing: '-0.02em',
+              fontFamily: "'Fredoka One', cursive",
+              fontSize: 'clamp(1.6rem, 7.5vw, 2rem)',
+              fontWeight: 400,
+              letterSpacing: '0.01em',
             }}
           >
             Your Perfect Match Is<br/>One Swipe Away
