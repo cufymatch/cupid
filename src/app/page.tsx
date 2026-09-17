@@ -354,23 +354,23 @@ export default function LandingPage() {
             Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
           </p>
 
-          {/* SaaS-Level Micro-Animated Swipe Track */}
+          {/* SaaS-Level Micro-Animated Swipe Track - Vibrant Brand Sunset Orange Gradient (NO BLACK) */}
           <div
             ref={swipeTrackRef}
             className="relative w-full h-[60px] rounded-full flex items-center px-[5px] overflow-hidden select-none"
             style={{
-              background: 'linear-gradient(135deg, #241C2C 0%, #14101A 100%)',
-              border: '1px solid rgba(255,106,57,0.3)',
-              boxShadow: '0 12px 36px rgba(28,24,35,0.28), inset 0 1px 1px rgba(255,255,255,0.1)'
+              background: 'linear-gradient(135deg, #FF6A39 0%, #E05325 100%)',
+              boxShadow: '0 12px 36px rgba(255,106,57,0.38), inset 0 1px 1px rgba(255,255,255,0.35)',
+              border: '1px solid rgba(255,255,255,0.25)'
             }}
           >
-            {/* Dynamic Swipe Progress Trail (fills with brand gradient as you swipe right) */}
+            {/* Dynamic Swipe Progress Trail (fills with deep brand plum glow as you swipe right) */}
             <motion.div
               className="absolute left-0 top-0 bottom-0 rounded-full pointer-events-none"
               style={{
                 width: swipeFillWidth,
-                background: 'linear-gradient(90deg, #581C3F 0%, #FF6A39 70%, #FF8A5B 100%)',
-                boxShadow: '0 0 20px rgba(255,106,57,0.5)'
+                background: 'linear-gradient(90deg, #581C3F 0%, #7A2457 100%)',
+                boxShadow: '0 0 20px rgba(88,28,63,0.5)'
               }}
             />
 
@@ -380,12 +380,8 @@ export default function LandingPage() {
               className="absolute inset-0 flex items-center justify-center pointer-events-none gap-1.5"
             >
               <span
-                className="font-black text-xs sm:text-sm tracking-widest uppercase"
+                className="font-black text-xs sm:text-sm tracking-widest uppercase text-white drop-shadow-sm"
                 style={{
-                  background: 'linear-gradient(90deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0.45) 100%)',
-                  backgroundSize: '200% 100%',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
                   fontFamily: "'Plus Jakarta Sans', sans-serif"
                 }}
               >
@@ -394,7 +390,7 @@ export default function LandingPage() {
               <motion.span
                 animate={{ x: [0, 4, 0] }}
                 transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-                className="text-xs text-[#FF6A39] font-black"
+                className="text-xs text-white/90 font-black"
               >
                 ››
               </motion.span>
@@ -418,15 +414,15 @@ export default function LandingPage() {
               style={{
                 width: 50,
                 height: 50,
-                background: 'linear-gradient(135deg, #FFFFFF 0%, #F5F4F8 100%)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.3), 0 0 12px rgba(255,106,57,0.3)'
+                background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F0 100%)',
+                boxShadow: '0 4px 18px rgba(88,28,63,0.22), 0 0 10px rgba(255,255,255,0.8)'
               }}
             >
               {/* Pulsing halo ring around knob */}
               <motion.div
-                animate={{ scale: [1, 1.35, 1], opacity: [0.5, 0, 0.5] }}
+                animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
                 transition={{ repeat: Infinity, duration: 1.8 }}
-                className="absolute -inset-1 rounded-full bg-[#FF6A39]/35 blur-[2px] pointer-events-none"
+                className="absolute -inset-1 rounded-full bg-white/40 blur-[2px] pointer-events-none"
               />
               <ArrowRight size={22} color="#FF6A39" strokeWidth={2.8} />
             </motion.div>
