@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Cupid',
     description: "India's most premium dating experience.",
     start_url: '/',
-    display: 'standalone',
+    display: 'fullscreen',
     background_color: '#FCFBF7',
     theme_color: '#E36A34',
     orientation: 'portrait',

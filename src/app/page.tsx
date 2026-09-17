@@ -254,7 +254,7 @@ export default function LandingPage() {
   // Conditional Render: App Mode — signup.png full-screen + spring bottom sheet
   if (isAppMode) {
     return (
-      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-[#1C1917] select-none">
+      <div className="fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-[#E36A34] select-none">
 
         {/* Full-screen signup.png */}
         <img
