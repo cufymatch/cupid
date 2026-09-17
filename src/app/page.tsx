@@ -50,6 +50,16 @@ export default function LandingPage() {
   };
 
   const swipeTrackRef = useRef<HTMLDivElement>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  const handleSwipeComplete = () => {
+    if (isNavigating) return;
+    setIsNavigating(true);
+    setTimeout(() => {
+      router.push('/login');
+    }, 280);
+  };
+
   // Randomly pick one of the proven Mixkit couple video URLs
   const [heroVideoUrl] = useState(() => {
     const VIDS = [
@@ -259,38 +269,70 @@ export default function LandingPage() {
         <ThemeColor color="#E36833" />
 
         {/* Full-screen signup.png */}
-        <img
+        <motion.img
+          initial={{ scale: 1, filter: 'blur(0px)' }}
+          animate={{
+            scale: isNavigating ? 1.06 : 1,
+            filter: isNavigating ? 'blur(8px)' : 'blur(0px)'
+          }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           src="/signup.png"
           alt="Cupid"
           className="absolute inset-0 w-full h-full object-cover object-top z-0"
         />
 
-        {/* Bottom sheet — springs up from below */}
+        {/* Smooth transition curtain when swiped */}
+        <AnimatePresence>
+          {isNavigating && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.28 }}
+              className="fixed inset-0 z-50 bg-gradient-to-t from-[#FCFBF7] via-[#FCFBF7]/90 to-transparent pointer-events-none"
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Bottom sheet — compact, lower position so background photo is fully visible */}
         <motion.div
           initial={{ y: '100%' }}
-          animate={{ y: 0 }}
-          transition={{ type: 'spring', stiffness: 68, damping: 17, delay: 0.15 }}
-          className="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[44px] px-7 pt-5 pb-10"
-          style={{ boxShadow: '0 -24px 80px rgba(0,0,0,0.32)' }}
+          animate={{
+            y: isNavigating ? '120%' : 0,
+            opacity: isNavigating ? 0 : 1,
+            scale: isNavigating ? 0.95 : 1
+          }}
+          transition={{
+            type: 'spring',
+            stiffness: isNavigating ? 120 : 68,
+            damping: isNavigating ? 24 : 17,
+            delay: isNavigating ? 0 : 0.15
+          }}
+          className="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[36px] px-6 pt-3.5 pb-7 flex flex-col items-center"
+          style={{ boxShadow: '0 -20px 60px rgba(0,0,0,0.22)' }}
         >
           {/* Drag handle */}
-          <div className="w-10 h-[5px] rounded-full bg-[#1C1917]/10 mx-auto mb-6" />
+          <div className="w-9 h-[4px] rounded-full bg-[#1C1917]/15 mx-auto mb-4" />
 
-          {/* Headline */}
+          {/* Headline - Center-aligned with brand color accent */}
           <h2
-            className="text-[#1C1917] leading-tight mb-3"
+            className="text-center leading-tight mb-2 select-none"
             style={{
               fontFamily: "'Fredoka Variable', sans-serif",
-              fontSize: 'clamp(1.6rem, 7.5vw, 2rem)',
+              fontSize: 'clamp(1.45rem, 6.8vw, 1.85rem)',
               fontWeight: 700,
               letterSpacing: '0.01em',
+              color: '#581C3F',
             }}
           >
-            Your Perfect Match Is<br/>One Swipe Away
+            Your Perfect Match Is<br />
+            <span style={{ color: '#FF6A39' }}>One Swipe Away</span>
           </h2>
+
+          {/* Subtext - Center-aligned */}
           <p
-            className="text-sm leading-relaxed mb-7"
-            style={{ color: 'rgba(28,25,23,0.5)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            className="text-center text-xs sm:text-sm leading-relaxed mb-5 max-w-[300px]"
+            style={{ color: 'rgba(88,28,63,0.65)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
           </p>
@@ -298,11 +340,11 @@ export default function LandingPage() {
           {/* Swipe-to-start button */}
           <div
             ref={swipeTrackRef}
-            className="relative w-full h-[64px] rounded-full flex items-center px-[6px] overflow-hidden"
+            className="relative w-full h-[58px] rounded-full flex items-center px-[5px] overflow-hidden"
             style={{ background: '#1C1917' }}
           >
             <span
-              className="absolute inset-0 flex items-center justify-center font-bold text-sm pointer-events-none"
+              className="absolute inset-0 flex items-center justify-center font-bold text-xs sm:text-sm pointer-events-none"
               style={{ color: 'rgba(255,255,255,0.55)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Get Started
@@ -314,23 +356,25 @@ export default function LandingPage() {
               dragMomentum={false}
               onDragEnd={(_, info) => {
                 const tw = swipeTrackRef.current?.offsetWidth ?? 300;
-                if (info.offset.x > tw * 0.52) router.push('/login');
+                if (info.offset.x > tw * 0.42 || isNavigating) {
+                  handleSwipeComplete();
+                }
               }}
               whileDrag={{ scale: 0.93 }}
               className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
-              style={{ width: 52, height: 52, background: 'white', boxShadow: '0 4px 16px rgba(0,0,0,0.22)' }}
+              style={{ width: 48, height: 48, background: 'white', boxShadow: '0 4px 16px rgba(0,0,0,0.22)' }}
             >
-              <ArrowRight size={22} color="#1C1917" strokeWidth={2.5} />
+              <ArrowRight size={20} color="#1C1917" strokeWidth={2.5} />
             </motion.div>
           </div>
 
           {/* Sign-up + policy */}
-          <div className="mt-5 flex flex-col items-center gap-2">
-            <p className="text-xs font-semibold" style={{ color: 'rgba(28,25,23,0.4)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+          <div className="mt-4 flex flex-col items-center gap-1.5 text-center">
+            <p className="text-xs font-semibold" style={{ color: 'rgba(28,25,23,0.5)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
               New here?{' '}
-              <Link href="/signup" className="font-black" style={{ color: '#FF6A39' }}>Create an account</Link>
+              <Link href="/signup" className="font-black hover:underline" style={{ color: '#FF6A39' }}>Create an account</Link>
             </p>
-            <p className="text-[9px] text-center" style={{ color: 'rgba(28,25,23,0.25)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+            <p className="text-[9px]" style={{ color: 'rgba(28,25,23,0.3)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
               By continuing you agree to our{' '}
               <Link href="/terms" className="underline">Terms</Link>{' '}&amp;{' '}
               <Link href="/privacy" className="underline">Privacy Policy</Link>
