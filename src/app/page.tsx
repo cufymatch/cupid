@@ -240,273 +240,123 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode Welcome Screen (No scroll, SaaS level network web constellation)
+  // Conditional Render: App Mode Welcome Screen (Happn-style split layout)
   if (isAppMode) {
     return (
-      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between p-6 bg-[#FCFBF7] select-none text-[#1C1917]">
-        {/* Soft, blended couple video background */}
-        <BackgroundVideo />
+      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col bg-[#FCFBF7] select-none text-[#1C1917]">
 
-        {/* Header - Brand Icon & Logo */}
-        <header className="relative z-10 w-full flex items-center justify-center pt-2">
-          <div onClick={handleLogoClick} className="flex items-center gap-2 group cursor-pointer">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-              </svg>
+        {/* ── TOP SECTION: Full-bleed video hero with text overlay ── */}
+        <div className="relative flex-1 min-h-0 overflow-hidden">
+          {/* Background Video */}
+          <BackgroundVideo />
+
+          {/* Stronger overlay gradient so text pops */}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/5 z-10 pointer-events-none" />
+
+          {/* Header brand pill */}
+          <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center pt-10">
+            <div onClick={handleLogoClick} className="flex items-center gap-2 cursor-pointer">
+              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="text-white">
+                  <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
+                </svg>
+              </div>
+              <span className="font-sans text-base font-black tracking-tight text-white drop-shadow-md">Cupid</span>
             </div>
-            <span className="font-sans text-lg font-black tracking-tight">Cupid</span>
-          </div>
-        </header>
+          </header>
 
-        {/* Dynamic Campus Network Connections Grid */}
-        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-center items-center py-6">
-          
-          {/* Drifting Love Particles in background */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {[...Array(4)].map((_, i) => (
+          {/* Bold Happn-style headline overlay */}
+          <div className="absolute bottom-8 left-0 right-0 z-20 px-7">
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+              className="text-white font-black leading-[0.92] tracking-tight"
+              style={{
+                fontSize: 'clamp(3rem, 14vw, 4.5rem)',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                textShadow: '0 4px 24px rgba(0,0,0,0.35)',
+                WebkitTextStroke: '0.5px rgba(255,255,255,0.15)',
+              }}
+            >
+              WE<br />CROSSED<br />PATHS
+            </motion.h1>
+
+            {/* Floating love particles */}
+            {[...Array(3)].map((_, i) => (
               <motion.div
                 key={i}
-                initial={{ opacity: 0, y: 60, x: 0 }}
-                animate={{ 
-                  opacity: [0, 0.4, 0], 
-                  y: -100, 
-                  x: [0, (i % 2 === 0 ? 30 : -30), 0] 
-                }}
-                transition={{ 
-                  duration: 5 + i, 
-                  repeat: Infinity, 
-                  delay: i * 1.8, 
-                  ease: "easeInOut" 
-                }}
+                initial={{ opacity: 0, y: 0 }}
+                animate={{ opacity: [0, 0.7, 0], y: -60 }}
+                transition={{ duration: 3 + i, repeat: Infinity, delay: i * 1.5, ease: 'easeOut' }}
                 className="absolute"
-                style={{
-                  top: '55%',
-                  left: `${25 + i * 18}%`,
-                  transform: 'translate(-50%, -50%)'
-                }}
+                style={{ bottom: `${20 + i * 30}px`, left: `${60 + i * 25}%` }}
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-[#FF6A39]/30">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-white/60">
                   <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                 </svg>
               </motion.div>
             ))}
           </div>
+        </div>
 
-          <div className="relative w-64 h-64 flex items-center justify-center">
-            
-            {/* SVG Network Lines drawing connections from center to bubbles */}
-            <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
-              <defs>
-                <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#FF6A39" stopOpacity="0.85" />
-                  <stop offset="100%" stopColor="#581C3F" stopOpacity="0.15" />
-                </linearGradient>
-              </defs>
-              
-              {/* SaaS level Network Web animation */}
-              {showOrbiters && orbiters.length === 4 && (
-                <>
-                  {/* Radial spokes to drifting node hubs */}
-                  <motion.line x1="50%" y1="50%" x2="35%" y2="30%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="50%" y1="50%" x2="65%" y2="30%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="50%" y1="50%" x2="35%" y2="70%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="50%" y1="50%" x2="65%" y2="70%" stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-
-                  {/* Intermediary hubs connecting to college bubbles */}
-                  <motion.line x1="35%" y1="30%" x2={getCenterCoord(orbiters[0].left, orbiters[0].offset)} y2={getCenterCoord(orbiters[0].top, orbiters[0].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="65%" y1="30%" x2={getCenterCoord(orbiters[1].left, orbiters[1].offset)} y2={getCenterCoord(orbiters[1].top, orbiters[1].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="35%" y1="70%" x2={getCenterCoord(orbiters[2].left, orbiters[2].offset)} y2={getCenterCoord(orbiters[2].top, orbiters[2].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-                  <motion.line x1="65%" y1="70%" x2={getCenterCoord(orbiters[3].left, orbiters[3].offset)} y2={getCenterCoord(orbiters[3].top, orbiters[3].offset)} stroke="url(#lineGrad)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: showLines ? 1 : 0 }} transition={{ duration: 0.6 }} />
-
-                  {/* Bubble to Bubble outer connection perimeter grid (mesh) */}
-                  <motion.line
-                    x1={getCenterCoord(orbiters[0].left, orbiters[0].offset)}
-                    y1={getCenterCoord(orbiters[0].top, orbiters[0].offset)}
-                    x2={getCenterCoord(orbiters[1].left, orbiters[1].offset)}
-                    y2={getCenterCoord(orbiters[1].top, orbiters[1].offset)}
-                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
-                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
-                  />
-                  <motion.line
-                    x1={getCenterCoord(orbiters[1].left, orbiters[1].offset)}
-                    y1={getCenterCoord(orbiters[1].top, orbiters[1].offset)}
-                    x2={getCenterCoord(orbiters[3].left, orbiters[3].offset)}
-                    y2={getCenterCoord(orbiters[3].top, orbiters[3].offset)}
-                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
-                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
-                  />
-                  <motion.line
-                    x1={getCenterCoord(orbiters[3].left, orbiters[3].offset)}
-                    y1={getCenterCoord(orbiters[3].top, orbiters[3].offset)}
-                    x2={getCenterCoord(orbiters[2].left, orbiters[2].offset)}
-                    y2={getCenterCoord(orbiters[2].top, orbiters[2].offset)}
-                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
-                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
-                  />
-                  <motion.line
-                    x1={getCenterCoord(orbiters[2].left, orbiters[2].offset)}
-                    y1={getCenterCoord(orbiters[2].top, orbiters[2].offset)}
-                    x2={getCenterCoord(orbiters[0].left, orbiters[0].offset)}
-                    y2={getCenterCoord(orbiters[0].top, orbiters[0].offset)}
-                    stroke="url(#lineGrad)" strokeWidth="1.2" strokeDasharray="5, 5"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: showLines ? 1 : 0, strokeDashoffset: showLines ? [0, -20] : 0 }}
-                    transition={{ pathLength: { duration: 0.7 }, strokeDashoffset: { duration: 2, repeat: Infinity, ease: "linear" } }}
-                  />
-                </>
-              )}
-            </svg>
-
-            {/* Drifting Constellation Node Hubs (Tiny orange glowing points) */}
-            {showOrbiters && (
-              <>
-                <motion.div animate={{ x: [0, 6, -6, 0], y: [0, -6, 6, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '30%', left: '35%' }} />
-                <motion.div animate={{ x: [0, -5, 5, 0], y: [0, 5, -5, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '30%', left: '65%' }} />
-                <motion.div animate={{ x: [0, 8, -8, 0], y: [0, -4, 4, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '70%', left: '35%' }} />
-                <motion.div animate={{ x: [0, -6, 6, 0], y: [0, 8, -8, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }} className="absolute w-1.5 h-1.5 rounded-full bg-[#FF6A39] shadow-[0_0_8px_#FF6A39] z-10" style={{ top: '70%', left: '65%' }} />
-              </>
-            )}
-
-            {/* Background glowing circle pulse */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] opacity-10 blur-xl animate-pulse" />
-
-            {/* Central Circle - Cycling Colleges */}
-            <div className="w-36 h-36 rounded-full border-4 border-white shadow-2xl overflow-hidden relative z-10 bg-white flex items-center justify-center">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={centerCollegeIdx}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.1 }}
-                  transition={{ duration: 0.5, ease: "easeInOut" }}
-                  className="w-full h-full relative"
-                >
-                  {imageErrors[CAMPUSES[centerCollegeIdx].img] ? (
-                    <div className="w-full h-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] flex flex-col items-center justify-center text-white pb-3.5">
-                      <span className="font-serif text-3xl font-extrabold tracking-tight drop-shadow-md">
-                        {CAMPUSES[centerCollegeIdx].code}
-                      </span>
-                    </div>
-                  ) : (
-                    <img
-                      src={CAMPUSES[centerCollegeIdx].img}
-                      className="w-full h-full object-cover"
-                      alt=""
-                      onError={() => handleImageError(CAMPUSES[centerCollegeIdx].img)}
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  {/* Subtle bottom gradient shadow overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent flex flex-col justify-end pb-3.5 text-center">
-                    <span className="font-sans text-sm font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
-                      {CAMPUSES[centerCollegeIdx].code}
-                    </span>
-                    <span className="text-[7px] font-bold text-white/90 uppercase tracking-widest px-2 mt-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]">
-                      {CAMPUSES[centerCollegeIdx].name}
-                    </span>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            {/* Render 4 Spawning / Shrinking Outer Campus Bubbles */}
-            <AnimatePresence>
-              {showOrbiters && orbiters.map((orb) => (
-                <motion.div
-                  key={orb.id}
-                  initial={{ opacity: 0, scale: 0 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0 }}
-                  transition={{ duration: 0.45, ease: "easeInOut" }}
-                  className={`absolute rounded-full border-2 border-white shadow-lg overflow-hidden bg-white z-20 ${orb.sizeClass}`}
-                  style={{ top: orb.top, left: orb.left }}
-                >
-                  <div className="w-full h-full relative">
-                    {imageErrors[orb.college.img] ? (
-                      <div className="w-full h-full bg-gradient-to-tr from-[#FF6A39] to-[#581C3F] flex items-center justify-center text-white">
-                        <span className="font-sans text-xs font-black tracking-widest uppercase drop-shadow-md">
-                          {orb.college.code}
-                        </span>
-                      </div>
-                    ) : (
-                      <img
-                        src={orb.college.img}
-                        className="w-full h-full object-cover"
-                        alt=""
-                        onError={() => handleImageError(orb.college.img)}
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    {/* Subtle bottom shadow overlay with tiny initials code badge */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-center pb-1 text-center">
-                      <span className="font-sans text-[7.5px] font-black text-white tracking-widest uppercase drop-shadow-md">
-                        {orb.college.code}
-                      </span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-
+        {/* ── BOTTOM SECTION: White card with tagline + CTA ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 bg-white/95 backdrop-blur-xl rounded-t-[36px] px-7 pt-7 pb-8 shadow-[0_-8px_40px_rgba(28,25,23,0.10)] flex flex-col gap-5"
+        >
+          {/* Tagline */}
+          <div>
+            <h2
+              className="font-black text-[#1C1917] leading-tight mb-2"
+              style={{
+                fontSize: 'clamp(1.5rem, 6.5vw, 1.9rem)',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+              }}
+            >
+              Your Perfect Match Is<br />One Swipe Away
+            </h2>
+            <p className="text-sm font-medium text-[#1C1917]/50 leading-relaxed">
+              Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
+            </p>
           </div>
-        </div>
 
-        {/* Minimalist Heading Tagline */}
-        <div className="relative z-10 w-full text-center px-6 mb-2">
-          <h1 className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917] leading-tight">
-            Find Your Spark.
-          </h1>
-          <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-widest mt-2.5">
-            Campus Matchmaking • Verified Chemistry
+          {/* Get Started CTA */}
+          <Link
+            href="/login"
+            className="flex items-center gap-3 w-full bg-[#1C1917] text-white rounded-full py-4 px-5 font-bold text-base shadow-[0_8px_24px_rgba(28,25,23,0.25)] hover:bg-[#2D2A28] active:scale-[0.98] transition-all duration-200"
+          >
+            <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+              <ArrowRight size={18} className="text-white" />
+            </span>
+            <span className="flex-1 text-center pr-9">Get Started</span>
+          </Link>
+
+          {/* Sign up link */}
+          <p className="text-center text-xs font-medium text-[#1C1917]/40">
+            New here?{' '}
+            <Link href="/signup" className="text-[#FF6A39] font-bold hover:text-[#E05325] transition-colors">
+              Create an account
+            </Link>
           </p>
-        </div>
 
-        {/* Funky Interactive Badges Row */}
-        <div className="relative z-10 w-full flex justify-center gap-2 px-4 mb-6">
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
-            <Heart size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
-            High Intent
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
-            <Shield size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
-            100% Verified
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-white/70 border border-[#FF6A39]/10 text-[9px] font-extrabold text-[#1C1917]/70 shadow-sm flex items-center gap-1.5">
-            <Users size={10} className="text-[#FF6A39] fill-[#FF6A39]" />
-            No Bots
-          </span>
-        </div>
-
-        {/* CTA Buttons */}
-        <div className="relative z-10 w-full max-w-xs mx-auto flex flex-col gap-3 px-4 mb-3">
-          <Link href="/login" className="w-full py-4 text-center font-bold text-white bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] rounded-full text-sm shadow-lg shadow-[#FF6A39]/20 hover:scale-[1.02] active:scale-98 transition-all duration-300">
-            Log in
-          </Link>
-          <Link href="/signup" className="w-full py-4 text-center font-bold text-[#1C1917] bg-white/40 backdrop-blur-md border border-[#1C1917]/10 rounded-full text-sm hover:bg-white/60 active:scale-98 transition-all duration-300">
-            Sign up
-          </Link>
-        </div>
-
-        {/* Footer Policy Consent */}
-        <p className="relative z-10 text-[8px] font-medium text-[#1C1917]/35 text-center px-6 pb-2">
-          By signing up you agree to Cupid's{' '}
-          <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms & Conditions Guideline</Link>{' '}
-          and our{' '}
-          <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
-        </p>
+          {/* Footer policy */}
+          <p className="text-[8px] font-medium text-[#1C1917]/30 text-center leading-relaxed -mt-1">
+            By continuing you agree to Cupid&apos;s{' '}
+            <Link href="/terms" className="underline hover:text-[#FF6A39]">Terms &amp; Conditions</Link>
+            {' '}and{' '}
+            <Link href="/privacy" className="underline hover:text-[#FF6A39]">Privacy Policy</Link>
+          </p>
+        </motion.div>
 
       </div>
     );
   }
 
   // Web Mode Render (Original Desktop-Optimized Website)
+
   return (
     <div className="min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative">
       
@@ -517,7 +367,7 @@ export default function LandingPage() {
           zIndex: 9999, width: 'calc(100% - 32px)', maxWidth: 520,
           background: 'linear-gradient(135deg, #581C3F, #FF6A39)',
           borderRadius: 20, padding: '14px 18px',
-          display: 'flex', items: 'center', gap: 14,
+          display: 'flex', alignItems: 'center', gap: 14,
           boxShadow: '0 16px 50px rgba(255,106,57,0.45)',
           animation: 'bannerSlideUp 0.5s cubic-bezier(0.16,1,0.3,1) both',
         }}>

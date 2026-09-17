@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
       // remove used backup code
       parsed.backup_codes.splice(codeIndex, 1);
-      await adminClient.from('profiles').update({ prompts: profile.prompts.map((p: any) => p.question === '_metadata_2fa' ? { question: '_metadata_2fa', answer: JSON.stringify(parsed) } : p) }).eq('id', user.id);
+      if (profile) await adminClient.from('profiles').update({ prompts: profile.prompts.map((p: any) => p.question === '_metadata_2fa' ? { question: '_metadata_2fa', answer: JSON.stringify(parsed) } : p) }).eq('id', user.id);
     }
 
     // On success, set short-lived httpOnly cookie marking 2FA verified
