@@ -307,9 +307,9 @@ export default function LandingPage() {
               <h1
                 className="relative text-white"
                 style={{
-                  fontFamily: "'Fredoka One', cursive",
+                  fontFamily: "'Fredoka', 'Plus Jakarta Sans', sans-serif",
                   fontSize: 'clamp(4.2rem, 20vw, 6rem)',
-                  fontWeight: 400,
+                  fontWeight: 700,
                   lineHeight: 0.92,
                   letterSpacing: '0.01em',
                   textShadow: '0 3px 24px rgba(0,0,0,0.6)',
@@ -360,11 +360,11 @@ export default function LandingPage() {
 
           {/* Tagline */}
           <h2
-            className="text-[#1C1917] font-black leading-tight mb-3"
+            className="text-[#1C1917] leading-tight mb-3"
             style={{
-              fontFamily: "'Fredoka One', cursive",
+              fontFamily: "'Fredoka', 'Plus Jakarta Sans', sans-serif",
               fontSize: 'clamp(1.6rem, 7.5vw, 2rem)',
-              fontWeight: 400,
+              fontWeight: 700,
               letterSpacing: '0.01em',
             }}
           >
