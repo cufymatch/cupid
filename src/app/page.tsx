@@ -251,114 +251,51 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode Welcome Screen (Happn-style: full-bleed image + spring bottom sheet + swipe CTA)
+  // Conditional Render: App Mode — signup.png full-screen + spring bottom sheet
   if (isAppMode) {
     return (
-      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden flex flex-col bg-black select-none">
+      <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-[#1C1917] select-none">
 
-        {/* ── HERO: Full-bleed couple image ── */}
-        <div className="relative flex-[1.6] min-h-0 overflow-hidden">
+        {/* Full-screen signup.png */}
+        <img
+          src="/signup.png"
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-center z-0"
+        />
 
-          {/* Layer 1: App-theme warm gradient — always visible even before video loads */}
-          <div
-            className="absolute inset-0 z-0"
-            style={{ background: 'linear-gradient(150deg, #FF8A65 0%, #FF5722 30%, #C0392B 65%, #581C3F 100%)' }}
-          />
+        {/* Subtle gradient at top so logo stays readable */}
+        <div
+          className="absolute top-0 left-0 right-0 h-40 z-10 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.38) 0%, transparent 100%)' }}
+        />
 
-          {/* Layer 2: Full-opacity couple video filling the hero */}
-          <video
-            src={heroVideoUrl}
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="absolute inset-0 w-full h-full object-cover object-center z-[1]"
-          />
-
-          {/* Gradient: dark at top for logo, transparent in middle, dark at bottom for text */}
-          <div className="absolute inset-0 z-10 pointer-events-none"
-            style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, transparent 35%, transparent 50%, rgba(0,0,0,0.55) 100%)' }}
-          />
-
-          {/* Logo */}
-          <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center pt-12">
-            <div onClick={handleLogoClick} className="flex items-center gap-2 cursor-pointer">
-              <div className="w-8 h-8 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                  <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-                </svg>
-              </div>
-              <span
-                className="text-white font-black text-lg drop-shadow-md tracking-tight"
-                style={{ fontFamily: "'Nunito', 'Plus Jakarta Sans', sans-serif" }}
-              >Cupid</span>
+        {/* Cupid Logo */}
+        <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center pt-12">
+          <div onClick={handleLogoClick} className="flex items-center gap-2 cursor-pointer">
+            <div className="w-8 h-8 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
+                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
+              </svg>
             </div>
-          </header>
-
-          {/* WE CROSSED PATHS — Nunito Black with frosted blur slab behind */}
-          <div className="absolute bottom-0 left-0 right-0 z-20 px-6 pb-6">
-            <motion.div
-              initial={{ opacity: 0, y: 32 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="relative inline-block"
-            >
-
-              <h1
-                className="relative text-white"
-                style={{
-                  fontFamily: "'Fredoka Variable', sans-serif",
-                  fontSize: 'clamp(4.2rem, 20vw, 6rem)',
-                  fontWeight: 700,
-                  lineHeight: 0.92,
-                  letterSpacing: '0.01em',
-                  textShadow: '0 3px 24px rgba(0,0,0,0.6)',
-                }}
-              >
-                WE<br/>CROSSED<br/>PATHS
-              </h1>
-
-              {/* Sparkle accent — positioned top-left near WE like Happn */}
-              <motion.span
-                initial={{ scale: 0, rotate: -30, opacity: 0 }}
-                animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                transition={{ delay: 1.0, type: 'spring', stiffness: 260, damping: 14 }}
-                className="absolute -top-5 -left-1 text-lg select-none"
-              >
-                ✦
-              </motion.span>
-            </motion.div>
-
-            {/* Floating tiny hearts */}
-            {[...Array(3)].map((_, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 0 }}
-                animate={{ opacity: [0, 0.8, 0], y: -55 }}
-                transition={{ duration: 2.8 + i, repeat: Infinity, delay: 1.5 + i * 1.4, ease: 'easeOut' }}
-                className="absolute pointer-events-none"
-                style={{ bottom: `${30 + i * 20}px`, left: `${55 + i * 18}%` }}
-              >
-                <svg width="9" height="9" viewBox="0 0 24 24" fill="#FF6A39" className="opacity-80">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                </svg>
-              </motion.div>
-            ))}
+            <span
+              className="text-white font-black text-lg drop-shadow-md tracking-tight"
+              style={{ fontFamily: "'Fredoka Variable', sans-serif", fontWeight: 700 }}
+            >Cupid</span>
           </div>
-        </div>
+        </header>
 
-        {/* ── BOTTOM SHEET: Springs up from below ── */}
+        {/* Bottom sheet — springs up from below */}
         <motion.div
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
-          transition={{ type: 'spring', stiffness: 68, damping: 17, delay: 0.1 }}
-          className="relative z-30 bg-white rounded-t-[44px] px-7 pt-5 pb-10"
-          style={{ boxShadow: '0 -24px 80px rgba(0,0,0,0.28)' }}
+          transition={{ type: 'spring', stiffness: 68, damping: 17, delay: 0.15 }}
+          className="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[44px] px-7 pt-5 pb-10"
+          style={{ boxShadow: '0 -24px 80px rgba(0,0,0,0.32)' }}
         >
-          {/* Pull handle */}
+          {/* Drag handle */}
           <div className="w-10 h-[5px] rounded-full bg-[#1C1917]/10 mx-auto mb-6" />
 
-          {/* Tagline */}
+          {/* Headline */}
           <h2
             className="text-[#1C1917] leading-tight mb-3"
             style={{
@@ -377,21 +314,18 @@ export default function LandingPage() {
             Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
           </p>
 
-          {/* ── SWIPE-TO-START BUTTON ── */}
+          {/* Swipe-to-start button */}
           <div
             ref={swipeTrackRef}
             className="relative w-full h-[64px] rounded-full flex items-center px-[6px] overflow-hidden"
             style={{ background: '#1C1917' }}
           >
-            {/* Label fades out as thumb moves */}
             <span
               className="absolute inset-0 flex items-center justify-center font-bold text-sm pointer-events-none"
               style={{ color: 'rgba(255,255,255,0.55)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Get Started
             </span>
-
-            {/* Draggable thumb */}
             <motion.div
               drag="x"
               dragConstraints={swipeTrackRef}
@@ -399,9 +333,7 @@ export default function LandingPage() {
               dragMomentum={false}
               onDragEnd={(_, info) => {
                 const tw = swipeTrackRef.current?.offsetWidth ?? 300;
-                if (info.offset.x > tw * 0.52) {
-                  router.push('/login');
-                }
+                if (info.offset.x > tw * 0.52) router.push('/login');
               }}
               whileDrag={{ scale: 0.93 }}
               className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
