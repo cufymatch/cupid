@@ -52,12 +52,16 @@ export default function LandingPage() {
   const swipeTrackRef = useRef<HTMLDivElement>(null);
   const [isNavigating, setIsNavigating] = useState(false);
 
+  useEffect(() => {
+    if (isAppMode) {
+      router.prefetch('/login');
+    }
+  }, [isAppMode, router]);
+
   const handleSwipeComplete = () => {
     if (isNavigating) return;
     setIsNavigating(true);
-    setTimeout(() => {
-      router.push('/login');
-    }, 280);
+    router.push('/login');
   };
 
   // Randomly pick one of the proven Mixkit couple video URLs
@@ -341,11 +345,14 @@ export default function LandingPage() {
           <div
             ref={swipeTrackRef}
             className="relative w-full h-[58px] rounded-full flex items-center px-[5px] overflow-hidden"
-            style={{ background: '#1C1917' }}
+            style={{
+              background: 'linear-gradient(135deg, #581C3F 0%, #FF6A39 100%)',
+              boxShadow: '0 8px 24px rgba(255,106,57,0.32)'
+            }}
           >
             <span
-              className="absolute inset-0 flex items-center justify-center font-bold text-xs sm:text-sm pointer-events-none"
-              style={{ color: 'rgba(255,255,255,0.55)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              className="absolute inset-0 flex items-center justify-center font-bold text-xs sm:text-sm pointer-events-none tracking-wide"
+              style={{ color: '#FFFFFF', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Get Started
             </span>
@@ -364,7 +371,7 @@ export default function LandingPage() {
               className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
               style={{ width: 48, height: 48, background: 'white', boxShadow: '0 4px 16px rgba(0,0,0,0.22)' }}
             >
-              <ArrowRight size={20} color="#1C1917" strokeWidth={2.5} />
+              <ArrowRight size={20} color="#FF6A39" strokeWidth={2.5} />
             </motion.div>
           </div>
 
