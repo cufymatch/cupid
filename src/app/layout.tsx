@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "@fontsource-variable/fredoka";
 import { Toaster } from "react-hot-toast";
 import PushInitializer from "@/components/PushInitializer";
 

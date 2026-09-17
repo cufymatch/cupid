@@ -307,7 +307,7 @@ export default function LandingPage() {
               <h1
                 className="relative text-white"
                 style={{
-                  fontFamily: "'Fredoka', 'Plus Jakarta Sans', sans-serif",
+                  fontFamily: "'Fredoka Variable', sans-serif",
                   fontSize: 'clamp(4.2rem, 20vw, 6rem)',
                   fontWeight: 700,
                   lineHeight: 0.92,
@@ -362,7 +362,7 @@ export default function LandingPage() {
           <h2
             className="text-[#1C1917] leading-tight mb-3"
             style={{
-              fontFamily: "'Fredoka', 'Plus Jakarta Sans', sans-serif",
+              fontFamily: "'Fredoka Variable', sans-serif",
               fontSize: 'clamp(1.6rem, 7.5vw, 2rem)',
               fontWeight: 700,
               letterSpacing: '0.01em',
