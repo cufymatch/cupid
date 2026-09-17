@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Shield, Lock, Eye, EyeOff, Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Shield, Lock, Eye, EyeOff, Heart } from 'lucide-react';
+import ThemeColor from '@/components/ThemeColor';
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
 
@@ -85,6 +86,7 @@ export default function AdminLoginPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#0d0010', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <ThemeColor color="#0d0010" />
       <div style={{ position: 'fixed', top: '20%', left: '10%', width: 350, height: 350, borderRadius: '50%', background: 'radial-gradient(circle, rgba(233,30,99,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
       <div style={{ width: '100%', maxWidth: 400 }}>

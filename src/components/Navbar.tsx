@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Heart, Search, MessageCircle, User, LogOut, Menu, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
+import ThemeColor from '@/components/ThemeColor';
+
 type NavProps = { active?: 'browse' | 'matches' | 'profile' };
 
 export default function Navbar({ active }: NavProps) {
@@ -168,6 +170,7 @@ export default function Navbar({ active }: NavProps) {
 
   return (
     <>
+      <ThemeColor color="#FCFBF7" />
       <style>{styleTag}</style>
       
       {/* ─── Top Navbar (Hidden in PWA) ─── */}

@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { fetchAppConfig } from '@/lib/config';
 import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban } from 'lucide-react';
+import ThemeColor from '@/components/ThemeColor';
 
 type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents';
 
@@ -1200,7 +1201,8 @@ export default function AdminDashboard() {
 
   return (
     <>
-    <div style={{ minHeight: '100vh', background: '#F8F7F4', fontFamily: 'Inter, sans-serif' }}>
+      <ThemeColor color="#F8F7F4" />
+      <div style={{ minHeight: '100vh', background: '#F8F7F4', fontFamily: 'Inter, sans-serif' }}>
 
       {/* Screenshot modal */}
       {screenshotModal && (

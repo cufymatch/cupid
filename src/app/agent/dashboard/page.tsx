@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Users, CheckCircle, Clock, TrendingUp, LogOut, Image as ImageIcon, X, ArrowUpCircle, ChevronUp, Save, Wallet } from 'lucide-react';
+import ThemeColor from '@/components/ThemeColor';
 import { format } from 'date-fns';
 
 interface ReferredUser {
@@ -172,6 +173,7 @@ export default function AgentDashboardPage() {
 
   return (
     <div className="min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative pb-16">
+      <ThemeColor color="#FCFBF7" />
       <div className="absolute top-[10%] left-[5%] orb-purple pointer-events-none z-0" />
       <div className="absolute bottom-[10%] right-[5%] orb-orange pointer-events-none z-0" />
 

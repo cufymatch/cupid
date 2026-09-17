@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, Gr
 import ImageCropper from '@/components/ImageCropper';
 import { fetchAppConfig } from '@/lib/config';
 import BackgroundVideo from '@/components/BackgroundVideo';
+import ThemeColor from '@/components/ThemeColor';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1001,6 +1002,7 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      <ThemeColor color="#FCFBF7" />
       {/* Video Background */}
       <BackgroundVideo />
 

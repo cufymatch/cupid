@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import BackgroundVideo from '@/components/BackgroundVideo';
+import ThemeColor from '@/components/ThemeColor';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -88,6 +89,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+      <ThemeColor color="#FCFBF7" />
       {/* Video Background */}
       <BackgroundVideo />
 

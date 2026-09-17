@@ -6,6 +6,7 @@ import { fetchAppConfig } from '@/lib/config';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin } from 'lucide-react';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence } from 'framer-motion';
+import ThemeColor from '@/components/ThemeColor';
 
 const TESTIMONIALS = [
   { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy! 🧡', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
@@ -255,6 +256,7 @@ export default function LandingPage() {
   if (isAppMode) {
     return (
       <div className="fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-[#E36833] select-none">
+        <ThemeColor color="#E36833" />
 
         {/* Full-screen signup.png */}
         <img
@@ -344,6 +346,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative">
+      <ThemeColor color="#FCFBF7" />
       
       {/* PWA Install Banner */}
       {!bannerDismissed && (

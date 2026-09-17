@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import ThemeColor from '@/components/ThemeColor';
 
 export default function AgentLoginPage() {
   const router = useRouter();
@@ -24,11 +25,10 @@ export default function AgentLoginPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Login failed');
       }
-      localStorage.removeItem('cupid_agent_token');
-      toast.success('Logged in successfully!');
+      toast.success('Agent login successful!');
       router.push('/agent/dashboard');
     } catch (err: any) {
-      toast.error(err.message || 'Invalid credentials');
+      toast.error(err.message || 'Login failed');
     } finally {
       setLoading(false);
     }
@@ -36,6 +36,7 @@ export default function AgentLoginPage() {
 
   return (
     <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
+      <ThemeColor color="#FCFBF7" />
       <div className="absolute top-[15%] left-[10%] orb-purple pointer-events-none" />
       <div className="absolute bottom-[15%] right-[10%] orb-orange pointer-events-none" />
 
