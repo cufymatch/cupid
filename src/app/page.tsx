@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { fetchAppConfig } from '@/lib/config';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin } from 'lucide-react';
 import BackgroundVideo from '@/components/BackgroundVideo';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
 
 const TESTIMONIALS = [
@@ -51,6 +51,9 @@ export default function LandingPage() {
 
   const swipeTrackRef = useRef<HTMLDivElement>(null);
   const [isNavigating, setIsNavigating] = useState(false);
+  const dragX = useMotionValue(0);
+  const swipeFillWidth = useTransform(dragX, [0, 230], ['0%', '100%']);
+  const textShimmerOpacity = useTransform(dragX, [0, 130], [1, 0]);
 
   useEffect(() => {
     if (isAppMode) {
@@ -318,60 +321,114 @@ export default function LandingPage() {
           {/* Drag handle */}
           <div className="w-9 h-[4px] rounded-full bg-[#1C1917]/15 mx-auto mb-4" />
 
-          {/* Headline - Center-aligned with brand color accent */}
+          {/* Bubbly Headline - Bolder 800 weight, larger clamp size, vibrant brand orange gradient fill */}
           <h2
-            className="text-center leading-tight mb-2 select-none"
+            className="text-center leading-[1.12] mb-2 select-none"
             style={{
-              fontFamily: "'Fredoka Variable', sans-serif",
-              fontSize: 'clamp(1.45rem, 6.8vw, 1.85rem)',
+              fontFamily: "'Fredoka Variable', 'Fredoka', sans-serif",
+              fontSize: 'clamp(1.7rem, 7.6vw, 2.15rem)',
               fontWeight: 700,
               letterSpacing: '0.01em',
               color: '#581C3F',
             }}
           >
             Your Perfect Match Is<br />
-            <span style={{ color: '#FF6A39' }}>One Swipe Away</span>
+            <span
+              className="inline-block mt-0.5"
+              style={{
+                background: 'linear-gradient(135deg, #FF6A39 0%, #FF8A5B 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                filter: 'drop-shadow(0 3px 10px rgba(255,106,57,0.25))'
+              }}
+            >
+              One Swipe Away
+            </span>
           </h2>
 
           {/* Subtext - Center-aligned */}
           <p
-            className="text-center text-xs sm:text-sm leading-relaxed mb-5 max-w-[300px]"
+            className="text-center text-xs sm:text-sm leading-relaxed mb-5 max-w-[310px]"
             style={{ color: 'rgba(88,28,63,0.65)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
           </p>
 
-          {/* Swipe-to-start button */}
+          {/* SaaS-Level Micro-Animated Swipe Track */}
           <div
             ref={swipeTrackRef}
-            className="relative w-full h-[58px] rounded-full flex items-center px-[5px] overflow-hidden"
+            className="relative w-full h-[60px] rounded-full flex items-center px-[5px] overflow-hidden select-none"
             style={{
-              background: 'linear-gradient(135deg, #581C3F 0%, #FF6A39 100%)',
-              boxShadow: '0 8px 24px rgba(255,106,57,0.32)'
+              background: 'linear-gradient(135deg, #241C2C 0%, #14101A 100%)',
+              border: '1px solid rgba(255,106,57,0.3)',
+              boxShadow: '0 12px 36px rgba(28,24,35,0.28), inset 0 1px 1px rgba(255,255,255,0.1)'
             }}
           >
-            <span
-              className="absolute inset-0 flex items-center justify-center font-bold text-xs sm:text-sm pointer-events-none tracking-wide"
-              style={{ color: '#FFFFFF', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            {/* Dynamic Swipe Progress Trail (fills with brand gradient as you swipe right) */}
+            <motion.div
+              className="absolute left-0 top-0 bottom-0 rounded-full pointer-events-none"
+              style={{
+                width: swipeFillWidth,
+                background: 'linear-gradient(90deg, #581C3F 0%, #FF6A39 70%, #FF8A5B 100%)',
+                boxShadow: '0 0 20px rgba(255,106,57,0.5)'
+              }}
+            />
+
+            {/* Animated Shimmer Text */}
+            <motion.div
+              style={{ opacity: textShimmerOpacity }}
+              className="absolute inset-0 flex items-center justify-center pointer-events-none gap-1.5"
             >
-              Get Started
-            </span>
+              <span
+                className="font-black text-xs sm:text-sm tracking-widest uppercase"
+                style={{
+                  background: 'linear-gradient(90deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0.45) 100%)',
+                  backgroundSize: '200% 100%',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  fontFamily: "'Plus Jakarta Sans', sans-serif"
+                }}
+              >
+                Get Started
+              </span>
+              <motion.span
+                animate={{ x: [0, 4, 0] }}
+                transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
+                className="text-xs text-[#FF6A39] font-black"
+              >
+                ››
+              </motion.span>
+            </motion.div>
+
+            {/* Draggable Circle Knob with Pulsing Halo Ring */}
             <motion.div
               drag="x"
-              dragConstraints={swipeTrackRef}
-              dragElastic={0.03}
+              dragConstraints={{ left: 0, right: 230 }}
+              dragElastic={0.02}
               dragMomentum={false}
+              style={{ x: dragX }}
               onDragEnd={(_, info) => {
                 const tw = swipeTrackRef.current?.offsetWidth ?? 300;
                 if (info.offset.x > tw * 0.42 || isNavigating) {
                   handleSwipeComplete();
                 }
               }}
-              whileDrag={{ scale: 0.93 }}
+              whileDrag={{ scale: 0.94 }}
               className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
-              style={{ width: 48, height: 48, background: 'white', boxShadow: '0 4px 16px rgba(0,0,0,0.22)' }}
+              style={{
+                width: 50,
+                height: 50,
+                background: 'linear-gradient(135deg, #FFFFFF 0%, #F5F4F8 100%)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.3), 0 0 12px rgba(255,106,57,0.3)'
+              }}
             >
-              <ArrowRight size={20} color="#FF6A39" strokeWidth={2.5} />
+              {/* Pulsing halo ring around knob */}
+              <motion.div
+                animate={{ scale: [1, 1.35, 1], opacity: [0.5, 0, 0.5] }}
+                transition={{ repeat: Infinity, duration: 1.8 }}
+                className="absolute -inset-1 rounded-full bg-[#FF6A39]/35 blur-[2px] pointer-events-none"
+              />
+              <ArrowRight size={22} color="#FF6A39" strokeWidth={2.8} />
             </motion.div>
           </div>
 
