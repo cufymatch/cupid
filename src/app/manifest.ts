@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "India's most premium dating experience.",
     start_url: '/',
     display: 'fullscreen',
-    background_color: '#FCFBF7',
-    theme_color: '#E36A34',
+    background_color: '#000000',
+    theme_color: '#000000',
     orientation: 'portrait',
     icons: [
       {
