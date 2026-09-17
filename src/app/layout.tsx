@@ -9,7 +9,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#FF6A39",
+  viewportFit: "cover",
+  themeColor: "#E36A34",
 };
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   keywords: "dating, india, premium dating, find love, relationships, Cupid",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Cupid",
   },
   formatDetection: {

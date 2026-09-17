@@ -259,30 +259,9 @@ export default function LandingPage() {
         {/* Full-screen signup.png */}
         <img
           src="/signup.png"
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover object-center z-0"
+          alt="Cupid"
+          className="absolute inset-0 w-full h-full object-cover object-top z-0"
         />
-
-        {/* Subtle gradient at top so logo stays readable */}
-        <div
-          className="absolute top-0 left-0 right-0 h-40 z-10 pointer-events-none"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.38) 0%, transparent 100%)' }}
-        />
-
-        {/* Cupid Logo */}
-        <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center pt-12">
-          <div onClick={handleLogoClick} className="flex items-center gap-2 cursor-pointer">
-            <div className="w-8 h-8 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-              </svg>
-            </div>
-            <span
-              className="text-white font-black text-lg drop-shadow-md tracking-tight"
-              style={{ fontFamily: "'Fredoka Variable', sans-serif", fontWeight: 700 }}
-            >Cupid</span>
-          </div>
-        </header>
 
         {/* Bottom sheet — springs up from below */}
         <motion.div
