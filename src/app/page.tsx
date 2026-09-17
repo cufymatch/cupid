@@ -48,15 +48,15 @@ export default function LandingPage() {
     setImageErrors(prev => ({ ...prev, [url]: true }));
   };
 
-  // Swipe-to-start ref & random hero image
   const swipeTrackRef = useRef<HTMLDivElement>(null);
-  const [heroImg] = useState(() => {
-    const HERO = [
-      'https://images.unsplash.com/photo-1621252179027-94459d278660?w=900&q=90',
-      'https://images.unsplash.com/photo-1583639685159-7b69f5568df5?w=900&q=90',
-      'https://images.unsplash.com/photo-1514315384763-ba401779410f?w=900&q=90',
+  // Randomly pick one of the proven Mixkit couple video URLs
+  const [heroVideoUrl] = useState(() => {
+    const VIDS = [
+      'https://assets.mixkit.co/videos/preview/mixkit-romantic-couple-enjoying-the-sunset-41580-large.mp4',
+      'https://assets.mixkit.co/videos/preview/mixkit-couple-in-love-walking-together-in-nature-41584-large.mp4',
+      'https://assets.mixkit.co/videos/preview/mixkit-couple-holding-hands-walking-in-a-field-41595-large.mp4',
     ];
-    return HERO[Math.floor(Math.random() * HERO.length)];
+    return VIDS[Math.floor(Math.random() * VIDS.length)];
   });
 
   // Connection network state
@@ -259,11 +259,20 @@ export default function LandingPage() {
         {/* ── HERO: Full-bleed couple image ── */}
         <div className="relative flex-[1.6] min-h-0 overflow-hidden">
 
-          {/* Full-bleed romantic image */}
-          <img
-            src={heroImg}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover object-center"
+          {/* Layer 1: App-theme warm gradient — always visible even before video loads */}
+          <div
+            className="absolute inset-0 z-0"
+            style={{ background: 'linear-gradient(150deg, #FF8A65 0%, #FF5722 30%, #C0392B 65%, #581C3F 100%)' }}
+          />
+
+          {/* Layer 2: Full-opacity couple video filling the hero */}
+          <video
+            src={heroVideoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-0 w-full h-full object-cover object-center z-[1]"
           />
 
           {/* Gradient: dark at top for logo, transparent in middle, dark at bottom for text */}
@@ -294,16 +303,7 @@ export default function LandingPage() {
               transition={{ duration: 0.85, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
               className="relative inline-block"
             >
-              {/* Soft frosted glass slab behind the text */}
-              <div
-                className="absolute rounded-2xl"
-                style={{
-                  inset: '-10px -14px',
-                  backdropFilter: 'blur(14px)',
-                  WebkitBackdropFilter: 'blur(14px)',
-                  background: 'rgba(0,0,0,0.18)',
-                }}
-              />
+
               <h1
                 className="relative text-white leading-[0.88]"
                 style={{
@@ -317,14 +317,14 @@ export default function LandingPage() {
                 WE<br/>CROSSED<br/>PATHS
               </h1>
 
-              {/* Sparkle accent */}
+              {/* Sparkle accent — positioned top-left near WE like Happn */}
               <motion.span
                 initial={{ scale: 0, rotate: -30, opacity: 0 }}
                 animate={{ scale: 1, rotate: 0, opacity: 1 }}
                 transition={{ delay: 1.0, type: 'spring', stiffness: 260, damping: 14 }}
-                className="absolute -top-4 right-0 text-xl select-none"
+                className="absolute -top-5 -left-1 text-lg select-none"
               >
-                ✨
+                ✦
               </motion.span>
             </motion.div>
 
