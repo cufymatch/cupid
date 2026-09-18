@@ -584,22 +584,6 @@ export default function LandingPage() {
         
         {/* Left Side: Mock Hinge Profile of Priya */}
         <div className="lg:col-span-5 flex justify-center relative hero-animate-3">
-          {/* Floating Kinetic Badges */}
-          <motion.div
-            animate={{ y: [0, -10, 0] }}
-            transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
-            className="hidden sm:flex absolute -top-4 -left-6 z-40 items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/90 backdrop-blur-md border border-white/60 shadow-xl text-xs font-black text-[#581C3F] select-none"
-          >
-            <span>✨</span> 100% Verified Profiles
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 0.5 }}
-            className="hidden sm:flex absolute -bottom-6 -right-6 z-40 items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/90 backdrop-blur-md border border-white/60 shadow-xl text-xs font-black text-[#FF6A39] select-none"
-          >
-            <span>💖</span> Real Intent Matches
-          </motion.div>
-
           <div className="iphone-mockup card-animate">
             <div className="dynamic-island" />
             <div className="iphone-screen">
