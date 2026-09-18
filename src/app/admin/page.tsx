@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { Shield, Lock, Eye, EyeOff, Heart } from 'lucide-react';
+import { Shield, Lock, Eye, EyeOff, Mail, ArrowRight } from 'lucide-react';
+import { motion } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
 
 const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'cupid.livepro@gmail.com';
@@ -26,22 +27,16 @@ export default function AdminLoginPage() {
     }
 
     try {
-      // Sign in dynamically using user-typed credentials
       const { data: authData, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (signInError) {
-        throw signInError;
-      }
+      if (signInError) throw signInError;
 
       const adminUser = authData.user;
-      if (!adminUser) {
-        throw new Error('Failed to retrieve session user.');
-      }
+      if (!adminUser) throw new Error('Failed to retrieve session user.');
 
-      // Ensure profile exists
       try {
         const { data: existingProfile } = await supabase.from('profiles').select('id').eq('id', adminUser.id).maybeSingle();
         if (!existingProfile) {
@@ -62,9 +57,8 @@ export default function AdminLoginPage() {
         console.warn('Admin profile db initialization skipped/failed:', dbErr);
       }
 
-      toast.success('Welcome, Admin!');
+      toast.success('Welcome, Admin');
       try {
-        // check if admin has 2FA enabled and redirect to verify step if so
         const { data: existingProfile } = await supabase.from('profiles').select('prompts').eq('id', adminUser.id).maybeSingle();
         const meta = existingProfile?.prompts?.find((p: any) => p.question === '_metadata_2fa');
         const parsed = meta ? JSON.parse(meta.answer) : null;
@@ -85,47 +79,94 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0d0010', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <ThemeColor color="#0d0010" />
-      <div style={{ position: 'fixed', top: '20%', left: '10%', width: 350, height: 350, borderRadius: '50%', background: 'radial-gradient(circle, rgba(233,30,99,0.1) 0%, transparent 70%)', pointerEvents: 'none' }} />
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#0D0B12]">
+      <ThemeColor color="#0D0B12" />
 
-      <div style={{ width: '100%', maxWidth: 400 }}>
-        <div style={{ textAlign: 'center', marginBottom: 36 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'linear-gradient(135deg, #e91e63, #880e4f)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 25px rgba(233,30,99,0.5)' }}>
-              <Heart size={22} color="white" fill="white" />
-            </div>
+      {/* Ambient Radial Glow */}
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-[#581C3F]/30 to-[#FF6A39]/20 blur-[140px] pointer-events-none" />
+
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-[420px] relative z-10"
+      >
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-white/80 uppercase tracking-widest mb-6">
+            <Shield size={14} className="text-[#FF6A39]" /> Secure Admin Portal
           </div>
-          <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: 28, fontWeight: 700, color: 'white', marginBottom: 6 }}>Cupid Admin</h1>
-          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)' }}>Restricted access — admins only</p>
+          <h1 className="text-3xl font-black tracking-tight text-white">Cupid Control</h1>
+          <p className="text-xs font-medium text-white/50 mt-2">Authorized administration access only</p>
         </div>
 
-        <div className="glass" style={{ padding: 36 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28, padding: '12px 16px', background: 'rgba(233,30,99,0.08)', borderRadius: 10, border: '1px solid rgba(233,30,99,0.2)' }}>
-            <Shield size={16} color="#e91e63" />
-            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>Secure Admin Area</span>
-          </div>
-
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {/* Card */}
+        <div className="bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-[32px] p-8 sm:p-10 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.5)]">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Admin Email</label>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@email.com" required className="cupid-input" />
+              <label className="block text-[11px] font-bold text-white/60 uppercase tracking-widest mb-2">
+                Admin Email
+              </label>
+              <div className="relative">
+                <Mail size={18} className="text-white/30 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="admin@email.com"
+                  required
+                  className="w-full pl-11 pr-4 py-3.5 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white placeholder:text-white/30 focus:outline-none focus:bg-white/10 focus:border-[#FF6A39] focus:ring-4 focus:ring-[#FF6A39]/20 transition-all duration-200"
+                />
+              </div>
             </div>
+
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Password</label>
-              <div style={{ position: 'relative' }}>
-                <input type={showPass ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required className="cupid-input" style={{ paddingRight: 44 }} />
-                <button type="button" onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)' }}>
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+              <label className="block text-[11px] font-bold text-white/60 uppercase tracking-widest mb-2">
+                Password
+              </label>
+              <div className="relative">
+                <Lock size={18} className="text-white/30 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  className="w-full pl-11 pr-12 py-3.5 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white placeholder:text-white/30 focus:outline-none focus:bg-white/10 focus:border-[#FF6A39] focus:ring-4 focus:ring-[#FF6A39]/20 transition-all duration-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors p-1"
+                >
+                  {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
-            <button type="submit" disabled={loading} className="btn-primary" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 }}>
-              <Lock size={16} /> {loading ? 'Verifying...' : 'Access Dashboard'}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-6 py-4 px-6 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-[#FF6A39] to-[#E05325] hover:from-[#FF794B] hover:to-[#EB5D2F] active:scale-[0.99] shadow-[0_12px_28px_-6px_rgba(255,106,57,0.4)] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 disabled:pointer-events-none"
+            >
+              {loading ? (
+                <div className="flex items-center gap-2">
+                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  <span>Authenticating...</span>
+                </div>
+              ) : (
+                <>
+                  <span>Access Admin Dashboard</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
           </form>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

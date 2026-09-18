@@ -41,7 +41,6 @@ export default function LoginPage() {
     }
   }, [logoClicks, router]);
 
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -49,13 +48,11 @@ export default function LoginPage() {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
 
-      // Check if admin
       if (email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
         router.push('/admin/dashboard');
         return;
       }
 
-      // Get profile
       const { data: profile } = await supabase.from('profiles').select('status, gender, payment_screenshot').eq('id', data.user.id).single();
       if (!profile) { router.push('/signup'); return; }
       if (profile.status === 'archived') {
@@ -88,67 +85,74 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#FCFBF7]">
       <ThemeColor color="#FCFBF7" />
-      {/* Video Background */}
       <BackgroundVideo />
 
+      {/* Subtle Background Glow Orbs */}
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-[#FF6A39]/10 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-[#581C3F]/10 blur-[120px] pointer-events-none" />
+
       <motion.div 
-        initial={{ opacity: 0, y: 25 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-[420px] relative z-10"
       >
-        
-        {/* Logo */}
+        {/* Header / Brand */}
         <div className="text-center mb-8">
           <div onClick={handleLogoClick} className="inline-flex flex-col items-center gap-3 group cursor-pointer">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" className="text-white">
                 <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
               </svg>
             </div>
-            <span className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+            <span className="font-sans text-3xl font-black tracking-tight text-[#1C1917]">Cupid</span>
           </div>
-          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Welcome back ✨</p>
+          <h1 className="text-2xl font-black text-[#1C1917] mt-6 tracking-tight">Welcome Back</h1>
+          <p className="text-xs font-semibold text-[#1C1917]/50 mt-1">Sign in with your email and password</p>
         </div>
 
-        {/* Login Panel */}
-        <div className="glass p-8 md:p-10">
-          <h2 className="font-serif text-2xl font-extrabold text-[#1C1917] mb-8 text-center">Sign In</h2>
-          
-          <form onSubmit={handleLogin} className="flex flex-col gap-5">
+        {/* Card */}
+        <div className="bg-white/80 backdrop-blur-2xl border border-stone-200/80 rounded-[32px] p-8 sm:p-10 shadow-[0_25px_70px_-15px_rgba(28,25,23,0.07)]">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Email Address</label>
+              <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-widest mb-2">
+                Email Address
+              </label>
               <div className="relative">
-                <Mail size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+                <Mail size={18} className="text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="your@email.com"
+                  placeholder="name@example.com"
                   required
-                  className="cupid-input pl-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
+                  className="w-full pl-11 pr-4 py-3.5 bg-stone-50/80 border border-stone-200 rounded-2xl text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#FF6A39] focus:ring-4 focus:ring-[#FF6A39]/10 transition-all duration-200"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2">Password</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-widest">
+                  Password
+                </label>
+              </div>
               <div className="relative">
-                <Lock size={18} className="text-[#1C1917]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+                <Lock size={18} className="text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Enter your password"
                   required
-                  className="cupid-input pl-12 pr-12 bg-white/50 border border-black/5 rounded-2xl focus:bg-white focus:border-[#FF6A39] transition-all duration-300"
+                  className="w-full pl-11 pr-12 py-3.5 bg-stone-50/80 border border-stone-200 rounded-2xl text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#FF6A39] focus:ring-4 focus:ring-[#FF6A39]/10 transition-all duration-200"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition-colors p-1"
                 >
                   {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -158,25 +162,35 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full mt-4 flex items-center justify-center gap-2 bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] hover:from-[#FF8E66] hover:to-[#FF6B3B] text-white py-3.5 rounded-full font-bold shadow-[0_10px_20px_rgba(255,106,57,0.25)] hover:shadow-[0_12px_24px_rgba(255,106,57,0.35)] transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full mt-6 py-4 px-6 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-[#FF6A39] to-[#E05325] hover:from-[#FF794B] hover:to-[#EB5D2F] active:scale-[0.99] shadow-[0_12px_28px_-6px_rgba(255,106,57,0.35)] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 disabled:pointer-events-none"
             >
-              {loading ? 'Signing in...' : <><span>Sign In</span><ArrowRight size={18} /></>}
+              {loading ? (
+                <div className="flex items-center gap-2">
+                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  <span>Signing in...</span>
+                </div>
+              ) : (
+                <>
+                  <span>Sign In</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="h-[1px] bg-black/10 my-8" />
+          <div className="h-px bg-stone-200/70 my-8" />
 
-          <p className="text-center text-sm font-medium text-[#1C1917]/60">
-            New to Cupid?{' '}
+          <p className="text-center text-xs font-semibold text-stone-500">
+            Don't have an account?{' '}
             <Link href="/signup" className="text-[#FF6A39] font-bold hover:text-[#E05325] transition-colors">
               Create Account
             </Link>
           </p>
         </div>
-
       </motion.div>
     </div>
   );
 }
-
