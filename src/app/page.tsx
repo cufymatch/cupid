@@ -3,8 +3,10 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
+import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
-import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
@@ -616,7 +618,6 @@ export default function LandingPage() {
                     dragConstraints={{ left: 0, right: 230 }}
                     dragElastic={0.02}
                     dragMomentum={false}
-                    style={{ x: dragX }}
                     onDragEnd={(_, info) => {
                       const tw = swipeTrackRef.current?.offsetWidth ?? 300;
                       if (info.offset.x > tw * 0.42) {
@@ -626,6 +627,7 @@ export default function LandingPage() {
                     whileDrag={{ scale: 0.94 }}
                     className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
                     style={{
+                      x: dragX,
                       width: 50,
                       height: 50,
                       background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F0 100%)',
