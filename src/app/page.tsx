@@ -3,12 +3,151 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import { fetchAppConfig } from '@/lib/config';
-import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin } from 'lucide-react';
+import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen } from 'lucide-react';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/MagneticButton';
+import BooksShowcase, { BookCfg } from '@/components/ui/books-showcase';
+
+const ABOUT_BOOKS: BookCfg[] = [
+  {
+    id: 'cupid-manifesto',
+    title: 'The Cupid Manifesto',
+    author: 'Cupid Founders',
+    year: '2026',
+    stars: 5,
+    desc: 'Why we built Cupid: Replacing swipe addiction, fake profiles, and bot networks with 100% human-verified, high-intent connections built for authentic relationships.',
+    spineBg: '#581C3F',
+    spineInk: '#FFD700',
+    backBg: '#3A1028',
+    backInk: '255, 255, 255',
+    spineFont: '700 24px Georgia',
+    front: (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#581C3F');
+      grad.addColorStop(1, '#2D0A1E');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.4)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+
+      ctx.fillStyle = '#FF6A39';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('💘 CUPID ORIGIN', w / 2, h * 0.28);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 64px Georgia';
+      ctx.fillText('The Cupid', w / 2, h * 0.45);
+      ctx.fillText('Manifesto', w / 2, h * 0.55);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.font = 'italic 28px Georgia';
+      ctx.fillText('Vol. I • Human Verified Dating', w / 2, h * 0.70);
+    },
+    chapters: [
+      'The Swipe Trap Economy',
+      'Why Manual Admin Checks Matter',
+      'High Intent Pool Filtering',
+      'Zero Lockouts & Instant Chat',
+      'Building Long-term Trust'
+    ]
+  },
+  {
+    id: 'matching-science',
+    title: 'Rules of Genuine Love',
+    author: 'Matchmaking Philosophy',
+    year: '2026',
+    stars: 5,
+    desc: 'How Cupid matches real intent singles. Detailed profile prompts, lifestyle alignment, verified star badges, and zero auto-renewing hidden charges.',
+    spineBg: '#FF6A39',
+    spineInk: '#FFFFFF',
+    backBg: '#D84E20',
+    backInk: '255, 255, 255',
+    spineFont: '700 24px Georgia',
+    front: (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#FF6A39');
+      grad.addColorStop(1, '#C84015');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨ INTENT FIRST', w / 2, h * 0.28);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 60px Georgia';
+      ctx.fillText('Rules of', w / 2, h * 0.45);
+      ctx.fillText('Genuine Love', w / 2, h * 0.55);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.font = 'italic 28px Georgia';
+      ctx.fillText('Vol. II • The Matching Science', w / 2, h * 0.70);
+    },
+    chapters: [
+      'Depth Over Superficiality',
+      'Detailed Prompts & Hobbies',
+      'Transparent Pricing Integrity',
+      'Privacy & Direct UPI Safety',
+      'The Path to First Dates'
+    ]
+  },
+  {
+    id: 'real-bonds',
+    title: 'Real Stories, Real Bonds',
+    author: 'Cupid Community',
+    year: '2026',
+    stars: 5,
+    desc: 'Heartwarming journeys of real couples who found their lifetime partners on Cupid. Proof that when you bring high-intent verified people together, magic happens.',
+    spineBg: '#1C1917',
+    spineInk: '#FF6A39',
+    backBg: '#12100F',
+    backInk: '255, 255, 255',
+    spineFont: '700 24px Georgia',
+    front: (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#1C1917');
+      grad.addColorStop(1, '#000000');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(255, 106, 57, 0.5)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+
+      ctx.fillStyle = '#FF6A39';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('❤️ REAL COUPLES', w / 2, h * 0.28);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 60px Georgia';
+      ctx.fillText('Real Stories,', w / 2, h * 0.45);
+      ctx.fillText('Real Bonds', w / 2, h * 0.55);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.font = 'italic 28px Georgia';
+      ctx.fillText('Vol. III • Community Impact', w / 2, h * 0.70);
+    },
+    chapters: [
+      'Coffee Dates to Weddings',
+      'Member Testimonials & Trust',
+      'Community Guidelines & Respect',
+      'Safety & Admin Vigilance',
+      'Your Next Chapter Begins'
+    ]
+  }
+];
 
 const TESTIMONIALS = [
   { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy! 🧡', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
@@ -559,6 +698,7 @@ export default function LandingPage() {
           </div>
 
           <nav className="hidden md:flex items-center gap-10">
+            <a href="#about" className="text-sm font-bold text-[#1C1917]/70 hover:text-[#FF6A39] transition">About Us</a>
             <a href="#features" className="text-sm font-bold text-[#1C1917]/70 hover:text-[#FF6A39] transition">Features</a>
             <a href="#pricing" className="text-sm font-bold text-[#1C1917]/70 hover:text-[#FF6A39] transition">Pricing</a>
             <a href="#stories" className="text-sm font-bold text-[#1C1917]/70 hover:text-[#FF6A39] transition">Success Stories</a>
@@ -717,6 +857,47 @@ export default function LandingPage() {
           </div>
         </div>
 
+      </section>
+
+      {/* About Us 3D Books Showcase Section */}
+      <section id="about" className="py-24 border-t border-[#1C1917]/5 relative z-10 bg-[#FCFBF7]/50">
+        <div className="max-w-7xl mx-auto px-6 md:px-12">
+          
+          <div className="text-center max-w-3xl mx-auto mb-14 reveal-up reveal-on-scroll">
+            <span className="px-4 py-1.5 rounded-full text-xs font-black bg-[#FF6A39]/10 text-[#FF6A39] uppercase tracking-widest inline-flex items-center gap-2 mb-4">
+              <BookOpen size={14} /> Our Story & Philosophy
+            </span>
+            <h2 className="font-serif text-4xl md:text-5xl font-bold text-[#1C1917]">
+              The Story Behind Cupid
+            </h2>
+            <p className="text-sm text-gray-550 mt-3 leading-relaxed max-w-2xl mx-auto">
+              Explore our 3-volume interactive 3D books showcase below to understand our vision, matchmaking philosophy, and genuine community impact.
+            </p>
+          </div>
+
+          <div className="w-full h-[620px] rounded-[36px] overflow-hidden border border-[#1C1917]/10 shadow-2xl relative bg-[#1C1917] reveal-up reveal-on-scroll">
+            <BooksShowcase 
+              books={ABOUT_BOOKS}
+              heroTitle="ABOUT CUPID"
+              navTitle="3-Volume Overview"
+              showNav={true}
+              showDetailPanel={true}
+              showCarousel={true}
+              themeColors={{
+                navy: '#1C1917',
+                pink: '#FF6A39',
+                cream: '#FCFBF7',
+                lav: '#E2D9F3',
+                peri: '#FF6A39',
+                bgLight: '#1C1917',
+                bgDark: '#1C1917',
+                foregroundLight: '#FFFFFF',
+                foregroundDark: '#FFFFFF'
+              }}
+            />
+          </div>
+
+        </div>
       </section>
 
       {/* Visual Gallery Showcase Section */}
@@ -941,6 +1122,7 @@ export default function LandingPage() {
           </p>
 
           <div className="flex gap-8 text-xs font-bold text-gray-500">
+            <a href="#about" className="hover:text-[#FF6A39] transition">About Us</a>
             <Link href="/login" className="hover:text-[#FF6A39] transition">Login</Link>
             <Link href="/signup" className="hover:text-[#FF6A39] transition">Register</Link>
             <Link href="/admin" className="hover:text-[#FF6A39] transition">Admin Dashboard</Link>
