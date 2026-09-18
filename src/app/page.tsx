@@ -7,6 +7,8 @@ import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, Mes
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
+import SpotlightCard from '@/components/SpotlightCard';
+import MagneticButton from '@/components/MagneticButton';
 
 const TESTIMONIALS = [
   { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy! 🧡', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
@@ -566,11 +568,13 @@ export default function LandingPage() {
             <Link href="/login" className="text-xs sm:text-sm font-bold text-[#1C1917]/80 hover:text-[#FF6A39] transition">
               Login
             </Link>
-            <Link href="/signup" className="btn-premium-orange !px-3.5 !py-2.5 sm:!px-7 sm:!py-3.5 !gap-1.5 sm:!gap-2 text-xs sm:text-sm">
-              <Heart size={14} fill="currentColor" className="sm:w-[15px] sm:h-[15px]" />
-              <span className="hidden sm:inline">Find your match</span>
-              <span className="inline sm:hidden">Find Match</span>
-            </Link>
+            <MagneticButton>
+              <Link href="/signup" className="btn-premium-orange !px-3.5 !py-2.5 sm:!px-7 sm:!py-3.5 !gap-1.5 sm:!gap-2 text-xs sm:text-sm">
+                <Heart size={14} fill="currentColor" className="sm:w-[15px] sm:h-[15px]" />
+                <span className="hidden sm:inline">Find your match</span>
+                <span className="inline sm:hidden">Find Match</span>
+              </Link>
+            </MagneticButton>
           </div>
         </div>
       </header>
@@ -580,6 +584,22 @@ export default function LandingPage() {
         
         {/* Left Side: Mock Hinge Profile of Priya */}
         <div className="lg:col-span-5 flex justify-center relative hero-animate-3">
+          {/* Floating Kinetic Badges */}
+          <motion.div
+            animate={{ y: [0, -10, 0] }}
+            transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
+            className="hidden sm:flex absolute -top-4 -left-6 z-40 items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/90 backdrop-blur-md border border-white/60 shadow-xl text-xs font-black text-[#581C3F] select-none"
+          >
+            <span>✨</span> 100% Verified Profiles
+          </motion.div>
+          <motion.div
+            animate={{ y: [0, 10, 0] }}
+            transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 0.5 }}
+            className="hidden sm:flex absolute -bottom-6 -right-6 z-40 items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/90 backdrop-blur-md border border-white/60 shadow-xl text-xs font-black text-[#FF6A39] select-none"
+          >
+            <span>💖</span> Real Intent Matches
+          </motion.div>
+
           <div className="iphone-mockup card-animate">
             <div className="dynamic-island" />
             <div className="iphone-screen">
@@ -802,18 +822,19 @@ export default function LandingPage() {
               { icon: Users, title: 'High Intent Singles Only', desc: 'The verification fee filters out time-wasters, spammers, and fake profile networks, assuring you browse high-quality intent pools.' },
               { icon: Zap, title: 'Instant Mutual Chat', desc: 'Zero lockouts. Get instant message channels unlocked directly as soon as two verified members like each other.' }
             ].map((col, idx) => (
-              <div key={idx} 
-                className="p-8 rounded-[32px] glass-card flex flex-col justify-between group hover:shadow-xl hover:border-[#FF6A39]/30 transition-all duration-500 reveal-up reveal-on-scroll"
+              <SpotlightCard 
+                key={idx} 
+                className="p-8 flex flex-col justify-between group hover:border-[#FF6A39]/40 reveal-up reveal-on-scroll"
                 style={{ transitionDelay: `${idx * 0.15}s` }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#FF6A39]/5 flex items-center justify-center mb-6 group-hover:scale-105 transition">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FF6A39]/10 flex items-center justify-center mb-6 group-hover:scale-110 transition duration-300">
                     <col.icon size={22} className="text-[#FF6A39]" />
                   </div>
                   <h3 className="text-lg font-bold text-gray-900 mb-2">{col.title}</h3>
                   <p className="text-xs text-gray-555 leading-relaxed">{col.desc}</p>
                 </div>
-              </div>
+              </SpotlightCard>
             ))}
           </div>
 
@@ -831,8 +852,9 @@ export default function LandingPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {TESTIMONIALS.map((t, idx) => (
-            <div key={idx} 
-              className="p-8 rounded-[32px] glass-card flex flex-col justify-between hover:shadow-xl hover:border-[#FF6A39]/30 transition-all duration-500 reveal-up reveal-on-scroll"
+            <SpotlightCard 
+              key={idx} 
+              className="p-8 flex flex-col justify-between hover:border-[#FF6A39]/40 reveal-up reveal-on-scroll"
               style={{ transitionDelay: `${idx * 0.15}s` }}
             >
               <div>
@@ -850,7 +872,7 @@ export default function LandingPage() {
                   <p className="text-[10px] text-gray-400">{t.city}</p>
                 </div>
               </div>
-            </div>
+            </SpotlightCard>
           ))}
         </div>
       </section>
