@@ -197,16 +197,62 @@ export default function LandingPage() {
   const swipeFillWidth = useTransform(dragX, [0, 230], ['0%', '100%']);
   const textShimmerOpacity = useTransform(dragX, [0, 130], [1, 0]);
 
-  useEffect(() => {
-    if (isAppMode) {
-      router.prefetch('/login');
-    }
-  }, [isAppMode, router]);
+  // App mode sheet state: 'start' | 'login'
+  const [appSheetState, setAppSheetState] = useState<'start' | 'login'>('start');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
 
   const handleSwipeComplete = () => {
-    if (isNavigating) return;
-    setIsNavigating(true);
-    router.push('/login');
+    setAppSheetState('login');
+  };
+
+  const handleAppLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail || !loginPassword) return;
+    setLoginLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: loginPassword,
+      });
+      if (error) throw error;
+
+      if (loginEmail === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+        router.push('/admin/dashboard');
+        return;
+      }
+
+      const { data: profile } = await supabase.from('profiles').select('status, gender, payment_screenshot').eq('id', data.user.id).single();
+      if (!profile) { router.push('/signup'); return; }
+      if (profile.status === 'archived') {
+        await supabase.auth.signOut();
+        toast.error('This account has been deleted.');
+        return;
+      }
+      if (profile.status === 'pending') {
+        const isMale = (g: string) => {
+          if (!g) return false;
+          const lower = g.toLowerCase();
+          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+        };
+        const config = await fetchAppConfig();
+        const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
+        if (price > 0 && !profile.payment_screenshot) {
+          router.push('/payment');
+          return;
+        }
+        router.push('/pending');
+        return;
+      }
+      if (profile.status === 'rejected') { router.push('/pending'); return; }
+      router.push('/browse');
+    } catch (err: any) {
+      toast.error(err.message || 'Login failed');
+    } finally {
+      setLoginLoading(false);
+    }
   };
 
   // Randomly pick one of the proven Mixkit couple video URLs
@@ -443,6 +489,27 @@ export default function LandingPage() {
           )}
         </AnimatePresence>
 
+        {/* Top Floating Back Button when in login sheet state */}
+        <AnimatePresence>
+          {appSheetState === 'login' && (
+            <motion.button
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              onClick={() => {
+                setAppSheetState('start');
+                dragX.set(0);
+              }}
+              className="fixed top-5 left-5 z-40 w-11 h-11 rounded-full bg-white/40 backdrop-blur-md border border-white/50 shadow-lg flex items-center justify-center text-[#581C3F] active:scale-90 transition-all duration-200"
+              title="Go back"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </motion.button>
+          )}
+        </AnimatePresence>
+
         {/* Bottom sheet — compact, lower position so background photo is fully visible */}
         <motion.div
           initial={{ y: '100%' }}
@@ -460,128 +527,211 @@ export default function LandingPage() {
           className="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[36px] px-6 pt-3.5 pb-7 flex flex-col items-center"
           style={{ boxShadow: '0 -20px 60px rgba(0,0,0,0.22)' }}
         >
-          {/* Drag handle */}
-          <div className="w-9 h-[4px] rounded-full bg-[#1C1917]/15 mx-auto mb-4" />
-
-          {/* Bubbly Headline - Bolder 800 weight, larger clamp size, vibrant brand orange gradient fill */}
-          <h2
-            className="text-center leading-[1.12] mb-2 select-none"
-            style={{
-              fontFamily: "'Fredoka Variable', 'Fredoka', sans-serif",
-              fontSize: 'clamp(1.7rem, 7.6vw, 2.15rem)',
-              fontWeight: 700,
-              letterSpacing: '0.01em',
-              color: '#581C3F',
-            }}
-          >
-            Your Perfect Match Is<br />
-            <span
-              className="inline-block mt-0.5"
-              style={{
-                background: 'linear-gradient(135deg, #FF6A39 0%, #FF8A5B 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                filter: 'drop-shadow(0 3px 10px rgba(255,106,57,0.25))'
-              }}
-            >
-              One Swipe Away
-            </span>
-          </h2>
-
-          {/* Subtext - Center-aligned */}
-          <p
-            className="text-center text-xs sm:text-sm leading-relaxed mb-5 max-w-[310px]"
-            style={{ color: 'rgba(88,28,63,0.65)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-          >
-            Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
-          </p>
-
-          {/* SaaS-Level Micro-Animated Swipe Track - Vibrant Brand Sunset Orange Gradient (NO BLACK) */}
-          <div
-            ref={swipeTrackRef}
-            className="relative w-full h-[60px] rounded-full flex items-center px-[5px] overflow-hidden select-none"
-            style={{
-              background: 'linear-gradient(135deg, #FF6A39 0%, #E05325 100%)',
-              boxShadow: '0 12px 36px rgba(255,106,57,0.38), inset 0 1px 1px rgba(255,255,255,0.35)',
-              border: '1px solid rgba(255,255,255,0.25)'
-            }}
-          >
-            {/* Dynamic Swipe Progress Trail (fills with deep brand plum glow as you swipe right) */}
-            <motion.div
-              className="absolute left-0 top-0 bottom-0 rounded-full pointer-events-none"
-              style={{
-                width: swipeFillWidth,
-                background: 'linear-gradient(90deg, #581C3F 0%, #7A2457 100%)',
-                boxShadow: '0 0 20px rgba(88,28,63,0.5)'
-              }}
-            />
-
-            {/* Animated Shimmer Text */}
-            <motion.div
-              style={{ opacity: textShimmerOpacity }}
-              className="absolute inset-0 flex items-center justify-center pointer-events-none gap-1.5"
-            >
-              <span
-                className="font-black text-xs sm:text-sm tracking-widest uppercase text-white drop-shadow-sm"
-                style={{
-                  fontFamily: "'Plus Jakarta Sans', sans-serif"
-                }}
-              >
-                Get Started
-              </span>
-              <motion.span
-                animate={{ x: [0, 4, 0] }}
-                transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-                className="text-xs text-white/90 font-black"
-              >
-                ››
-              </motion.span>
-            </motion.div>
-
-            {/* Draggable Circle Knob with Pulsing Halo Ring */}
-            <motion.div
-              drag="x"
-              dragConstraints={{ left: 0, right: 230 }}
-              dragElastic={0.02}
-              dragMomentum={false}
-              style={{ x: dragX }}
-              onDragEnd={(_, info) => {
-                const tw = swipeTrackRef.current?.offsetWidth ?? 300;
-                if (info.offset.x > tw * 0.42 || isNavigating) {
-                  handleSwipeComplete();
-                }
-              }}
-              whileDrag={{ scale: 0.94 }}
-              className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
-              style={{
-                width: 50,
-                height: 50,
-                background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F0 100%)',
-                boxShadow: '0 4px 18px rgba(88,28,63,0.22), 0 0 10px rgba(255,255,255,0.8)'
-              }}
-            >
-              {/* Pulsing halo ring around knob */}
+          <AnimatePresence mode="wait">
+            {appSheetState === 'start' ? (
               <motion.div
-                animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
-                transition={{ repeat: Infinity, duration: 1.8 }}
-                className="absolute -inset-1 rounded-full bg-white/40 blur-[2px] pointer-events-none"
-              />
-              <ArrowRight size={22} color="#FF6A39" strokeWidth={2.8} />
-            </motion.div>
-          </div>
+                key="start-sheet"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.25 }}
+                className="w-full flex flex-col items-center"
+              >
+                {/* Drag handle */}
+                <div className="w-9 h-[4px] rounded-full bg-[#1C1917]/15 mx-auto mb-4" />
 
-          {/* Sign-up + policy */}
-          <div className="mt-4 flex flex-col items-center gap-1.5 text-center">
-            <p className="text-xs font-semibold" style={{ color: 'rgba(28,25,23,0.5)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              New here?{' '}
-              <Link href="/signup" className="font-black hover:underline" style={{ color: '#FF6A39' }}>Create an account</Link>
-            </p>
-            <p className="text-[9px]" style={{ color: 'rgba(28,25,23,0.3)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              By continuing you agree to our{' '}
-              <Link href="/terms" className="underline">Terms</Link>{' '}&amp;{' '}
-              <Link href="/privacy" className="underline">Privacy Policy</Link>
-            </p>
-          </div>
+                {/* Bubbly Headline */}
+                <h2
+                  className="text-center leading-[1.12] mb-2 select-none"
+                  style={{
+                    fontFamily: "'Fredoka Variable', 'Fredoka', sans-serif",
+                    fontSize: 'clamp(1.7rem, 7.6vw, 2.15rem)',
+                    fontWeight: 700,
+                    letterSpacing: '0.01em',
+                    color: '#581C3F',
+                  }}
+                >
+                  Your Perfect Match Is<br />
+                  <span
+                    className="inline-block mt-0.5"
+                    style={{
+                      background: 'linear-gradient(135deg, #FF6A39 0%, #FF8A5B 100%)',
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      filter: 'drop-shadow(0 3px 10px rgba(255,106,57,0.25))'
+                    }}
+                  >
+                    One Swipe Away
+                  </span>
+                </h2>
+
+                {/* Subtext */}
+                <p
+                  className="text-center text-xs sm:text-sm leading-relaxed mb-5 max-w-[310px]"
+                  style={{ color: 'rgba(88,28,63,0.65)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Discover genuine connections, meaningful chats, and exciting dating opportunities ahead
+                </p>
+
+                {/* Micro-Animated Swipe Track */}
+                <div
+                  ref={swipeTrackRef}
+                  className="relative w-full h-[60px] rounded-full flex items-center px-[5px] overflow-hidden select-none"
+                  style={{
+                    background: 'linear-gradient(135deg, #FF6A39 0%, #E05325 100%)',
+                    boxShadow: '0 12px 36px rgba(255,106,57,0.38), inset 0 1px 1px rgba(255,255,255,0.35)',
+                    border: '1px solid rgba(255,255,255,0.25)'
+                  }}
+                >
+                  <motion.div
+                    className="absolute left-0 top-0 bottom-0 rounded-full pointer-events-none"
+                    style={{
+                      width: swipeFillWidth,
+                      background: 'linear-gradient(90deg, #581C3F 0%, #7A2457 100%)',
+                      boxShadow: '0 0 20px rgba(88,28,63,0.5)'
+                    }}
+                  />
+
+                  <motion.div
+                    style={{ opacity: textShimmerOpacity }}
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none gap-1.5"
+                  >
+                    <span className="font-black text-xs sm:text-sm tracking-widest uppercase text-white drop-shadow-sm">
+                      Get Started
+                    </span>
+                    <motion.span
+                      animate={{ x: [0, 4, 0] }}
+                      transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
+                      className="text-xs text-white/90 font-black"
+                    >
+                      ››
+                    </motion.span>
+                  </motion.div>
+
+                  <motion.div
+                    drag="x"
+                    dragConstraints={{ left: 0, right: 230 }}
+                    dragElastic={0.02}
+                    dragMomentum={false}
+                    style={{ x: dragX }}
+                    onDragEnd={(_, info) => {
+                      const tw = swipeTrackRef.current?.offsetWidth ?? 300;
+                      if (info.offset.x > tw * 0.42) {
+                        handleSwipeComplete();
+                      }
+                    }}
+                    whileDrag={{ scale: 0.94 }}
+                    className="relative z-10 flex-shrink-0 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing"
+                    style={{
+                      width: 50,
+                      height: 50,
+                      background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F0 100%)',
+                      boxShadow: '0 4px 18px rgba(88,28,63,0.22), 0 0 10px rgba(255,255,255,0.8)'
+                    }}
+                  >
+                    <motion.div
+                      animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
+                      transition={{ repeat: Infinity, duration: 1.8 }}
+                      className="absolute -inset-1 rounded-full bg-white/40 blur-[2px] pointer-events-none"
+                    />
+                    <ArrowRight size={22} color="#FF6A39" strokeWidth={2.8} />
+                  </motion.div>
+                </div>
+
+                <div className="mt-4 flex flex-col items-center gap-1 text-center">
+                  <p className="text-xs font-semibold" style={{ color: 'rgba(28,25,23,0.6)' }}>
+                    Already have an account?{' '}
+                    <span onClick={() => setAppSheetState('login')} className="font-black hover:underline cursor-pointer" style={{ color: '#FF6A39' }}>Sign In</span>
+                  </p>
+                  <p className="text-[9px]" style={{ color: 'rgba(28,25,23,0.35)' }}>
+                    By continuing you agree to our{' '}
+                    <Link href="/terms" className="underline">Terms</Link>{' '}&amp;{' '}
+                    <Link href="/privacy" className="underline">Privacy Policy</Link>
+                  </p>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="login-sheet"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.25 }}
+                className="w-full flex flex-col items-center"
+              >
+                {/* Drag handle */}
+                <div className="w-9 h-[4px] rounded-full bg-[#1C1917]/15 mx-auto mb-3" />
+
+                <h2 className="text-center text-2xl font-black text-[#581C3F] tracking-tight mb-1" style={{ fontFamily: "'Fredoka Variable', sans-serif" }}>
+                  Welcome <span className="text-[#FF6A39]">Back</span>
+                </h2>
+
+                <p className="text-center text-xs text-[#581C3F]/70 mb-4 leading-relaxed max-w-[280px]">
+                  Sign in to continue your journey and find new connections ♡
+                </p>
+
+                <form onSubmit={handleAppLoginSubmit} className="w-full space-y-3">
+                  <div className="relative w-full">
+                    <Mail size={18} className="text-[#581C3F]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      value={loginEmail}
+                      onChange={e => setLoginEmail(e.target.value)}
+                      placeholder="Email address"
+                      required
+                      className="w-full pl-11 pr-4 py-3 bg-[#FAF7F5] border border-[#581C3F]/10 rounded-full text-xs font-semibold text-[#1C1917] placeholder:text-[#1C1917]/40 focus:outline-none focus:bg-white focus:border-[#FF6A39] transition"
+                    />
+                  </div>
+
+                  <div className="relative w-full">
+                    <Lock size={18} className="text-[#581C3F]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showLoginPass ? 'text' : 'password'}
+                      value={loginPassword}
+                      onChange={e => setLoginPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      required
+                      className="w-full pl-11 pr-12 py-3 bg-[#FAF7F5] border border-[#581C3F]/10 rounded-full text-xs font-semibold text-[#1C1917] placeholder:text-[#1C1917]/40 focus:outline-none focus:bg-white focus:border-[#FF6A39] transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPass(!showLoginPass)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[#581C3F]/40 hover:text-[#FF6A39] transition p-1"
+                    >
+                      {showLoginPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+
+                  <div className="text-right w-full pr-2">
+                    <span className="text-[10px] font-bold text-[#FF6A39] hover:underline cursor-pointer">
+                      Forgot Password?
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    className="w-full py-3.5 rounded-full text-white font-extrabold text-sm flex items-center justify-center gap-3 shadow-[0_10px_25px_rgba(255,106,57,0.35)] active:scale-95 transition-all duration-200"
+                    style={{
+                      background: 'linear-gradient(135deg, #FF6A39 0%, #E05325 100%)'
+                    }}
+                  >
+                    <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center shadow-sm text-[#FF6A39]">
+                      <ArrowRight size={15} strokeWidth={3} />
+                    </div>
+                    <span>{loginLoading ? 'Signing In...' : 'Sign In'}</span>
+                  </button>
+                </form>
+
+                <p className="text-center text-xs font-medium text-[#1C1917]/60 mt-3.5">
+                  Don't have an account?{' '}
+                  <Link href="/signup" className="font-bold text-[#FF6A39] hover:underline">
+                    Create Account
+                  </Link>
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
 
       </div>
