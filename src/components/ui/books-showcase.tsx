@@ -512,38 +512,37 @@ export function BooksShowcase({
         h = 1536,
         c = mkCanvas(w, h),
         x = c.getContext('2d')!;
-      x.fillStyle = '#f4efdf';
+      x.fillStyle = '#fdfbf7';
       x.fillRect(0, 0, w, h);
-      x.fillStyle = 'rgba(130,110,80,0.07)';
+      x.fillStyle = 'rgba(130,110,80,0.05)';
       for (let i = 0; i < 1600; i++) x.fillRect(Math.random() * w, Math.random() * h, 1.1, 1.1);
-      x.fillStyle = '#2f2a23';
+      x.fillStyle = '#1C1917';
       x.textAlign = 'center';
-      x.font = '700 84px Georgia';
-      x.fillText('INDEX', w / 2, 190);
-      x.globalAlpha = 0.26;
-      x.fillRect(220, 225, w - 440, 3);
+      x.font = '800 72px Georgia';
+      x.fillText('HIGHLIGHTS', w / 2, 180);
+      x.fillStyle = '#FF6A39';
+      x.font = 'bold 28px sans-serif';
+      x.fillText('CUPID VERIFIED INSIGHTS', w / 2, 230);
+      x.globalAlpha = 0.2;
+      x.fillRect(180, 255, w - 360, 3);
       x.globalAlpha = 1;
 
       const list = chapters && chapters.length
         ? chapters
-        : ['Introduction', 'Main Ideas', 'Practical Lessons', 'Case Studies', 'Takeaways', 'Final Notes'];
+        : ['Introduction', 'Main Ideas', 'Practical Lessons', 'Case Studies', 'Takeaways'];
       x.textAlign = 'left';
-      x.font = '500 46px Georgia';
-      let y = 318;
+      x.font = '600 42px Georgia';
+      let y = 350;
       for (let i = 0; i < list.length; i++) {
-        const n = String(i + 1).padStart(2, '0');
-        const pageNo = String(7 + i * 14).padStart(3, ' ');
-        const left = n + '. ' + trimToWidth(x, list[i], 650);
-        x.fillStyle = '#2f2a23';
-        x.fillText(left, 150, y);
-        x.textAlign = 'right';
-        x.fillStyle = '#5d5043';
-        x.fillText(pageNo, w - 150, y);
-        x.textAlign = 'left';
-        x.globalAlpha = 0.22;
-        x.fillRect(150, y + 16, w - 300, 2);
+        const itemText = trimToWidth(x, list[i], 760);
+        x.fillStyle = '#FF6A39';
+        x.fillText('✦', 120, y);
+        x.fillStyle = '#1C1917';
+        x.fillText(itemText, 170, y);
+        x.globalAlpha = 0.15;
+        x.fillRect(120, y + 20, w - 240, 2);
         x.globalAlpha = 1;
-        y += 112;
+        y += 120;
       }
       return tex(c);
     }
@@ -1806,34 +1805,28 @@ export function BooksShowcase({
               ))}
             </div>
             <div className="h-6 w-px bg-[var(--bs-lav)]/[0.28]" />
-            <div className="text-[19px] italic text-[#98a4d6]">Goodreads</div>
-            <div className="ml-auto text-[19px] italic text-[#98a4d6]">{selectedCfg?.year}</div>
+            <div className="text-[17px] font-bold text-[#FF6A39]">Verified Cupid Rating</div>
+            <div className="ml-auto text-[17px] font-bold text-[#98a4d6]">{selectedCfg?.year}</div>
           </div>
           <div className={`mt-[26px] border-t border-[var(--bs-lav)]/[0.18] @max-[760px]:mt-4 ${dpChild(270)}`} />
           <div
-            className={`pointer-events-auto mt-8 inline-flex items-center gap-[10px] rounded-full bg-[#1a2140] p-[10px] shadow-[0_24px_60px_rgba(0,0,0,0.45)] @max-[760px]:mt-[18px] @max-[760px]:flex-wrap @max-[760px]:rounded-[28px] ${dpChild(330)}`}
+            className={`pointer-events-auto mt-8 inline-flex items-center gap-[12px] rounded-full bg-[#1C1917]/90 backdrop-blur-md border border-white/10 p-[10px] shadow-[0_24px_60px_rgba(0,0,0,0.45)] @max-[760px]:mt-[18px] @max-[760px]:flex-wrap @max-[760px]:rounded-[28px] ${dpChild(330)}`}
           >
-            <button className="inline-flex h-[54px] items-center gap-[10px] rounded-full bg-[var(--bs-cream)] px-[26px] text-[16.5px] font-semibold text-[var(--bs-navy)] transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-105 @max-[760px]:h-12 @max-[760px]:px-5 @max-[760px]:text-[15px]">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} className="h-5 w-5">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3c2.8 2.6 2.8 15.4 0 18M12 3c-2.8 2.6-2.8 15.4 0 18" />
-              </svg>
-              <span>English</span>
-            </button>
-            <button className="inline-flex h-[54px] items-center gap-[10px] rounded-full bg-[var(--bs-peri)] px-[26px] text-[16.5px] font-semibold text-[#10152c] transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-105 @max-[760px]:h-12 @max-[760px]:px-5 @max-[760px]:text-[15px]">
-              Buy Now
-            </button>
-            <button className="inline-flex h-[54px] items-center gap-[10px] rounded-full bg-[var(--bs-peri)] px-[26px] text-[16.5px] font-semibold text-[#10152c] transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-105 @max-[760px]:h-12 @max-[760px]:px-5 @max-[760px]:text-[15px]">
-              Buy Audiobook
-            </button>
-            <button
-              aria-label="Save"
-              className="inline-flex h-[54px] w-[54px] items-center justify-center gap-[10px] rounded-full bg-[#242c50] px-0 text-[var(--bs-lav)] transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-105"
+            <a
+              href="/signup"
+              className="inline-flex h-[54px] items-center gap-[10px] rounded-full bg-gradient-to-r from-[#FF6A39] to-[#E05220] px-[28px] text-[16px] font-extrabold text-white transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-110 @max-[760px]:h-12 @max-[760px]:px-5 @max-[760px]:text-[15px]"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} className="h-5 w-5">
-                <path d="M7 3h10v18l-5-4-5 4z" />
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
               </svg>
-            </button>
+              <span>Join Cupid Free</span>
+            </a>
+            <a
+              href="#pricing"
+              className="inline-flex h-[54px] items-center gap-[10px] rounded-full bg-[#581C3F] px-[26px] text-[16px] font-extrabold text-white transition-[transform,filter] duration-[220ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.04] hover:brightness-110 @max-[760px]:h-12 @max-[760px]:px-5 @max-[760px]:text-[15px]"
+            >
+              <span>Explore Verification Plans</span>
+            </a>
           </div>
         </div>
       )}

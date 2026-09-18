@@ -10,15 +10,16 @@ import ThemeColor from '@/components/ThemeColor';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/MagneticButton';
 import BooksShowcase, { BookCfg } from '@/components/ui/books-showcase';
+import FlipFadeText from '@/components/ui/flip-fade-text';
 
 const ABOUT_BOOKS: BookCfg[] = [
   {
     id: 'cupid-manifesto',
     title: 'The Cupid Manifesto',
-    author: 'Cupid Founders',
-    year: '2026',
+    author: 'Cupid Origin & Vision',
+    year: '2026 Edition',
     stars: 5,
-    desc: 'Why we built Cupid: Replacing swipe addiction, fake profiles, and bot networks with 100% human-verified, high-intent connections built for authentic relationships.',
+    desc: 'Built to eliminate swipe addiction, fake profile networks, and generic AI bots. Live human support admins manually audit and approve every single member profile before match browsing goes active.',
     spineBg: '#581C3F',
     spineInk: '#FFD700',
     backBg: '#3A1028',
@@ -50,20 +51,20 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillText('Vol. I • Human Verified Dating', w / 2, h * 0.70);
     },
     chapters: [
-      'The Swipe Trap Economy',
-      'Why Manual Admin Checks Matter',
-      'High Intent Pool Filtering',
-      'Zero Lockouts & Instant Chat',
-      'Building Long-term Trust'
+      '100% Manual Human Admin Verification',
+      'Zero Automatic Bot Accounts',
+      'Anti-Swipe Addiction Philosophy',
+      'Transparent Fees, No Auto-Billing',
+      'Complete Privacy & Data Safety'
     ]
   },
   {
     id: 'matching-science',
     title: 'Rules of Genuine Love',
     author: 'Matchmaking Philosophy',
-    year: '2026',
+    year: '2026 Edition',
     stars: 5,
-    desc: 'How Cupid matches real intent singles. Detailed profile prompts, lifestyle alignment, verified star badges, and zero auto-renewing hidden charges.',
+    desc: 'Matchmaking designed around depth. Comprehensive prompts, lifestyle alignment, verified star badges, and instant mutual chat channels unlocked as soon as two verified members like each other.',
     spineBg: '#FF6A39',
     spineInk: '#FFFFFF',
     backBg: '#D84E20',
@@ -95,20 +96,20 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillText('Vol. II • The Matching Science', w / 2, h * 0.70);
     },
     chapters: [
-      'Depth Over Superficiality',
-      'Detailed Prompts & Hobbies',
-      'Transparent Pricing Integrity',
-      'Privacy & Direct UPI Safety',
-      'The Path to First Dates'
+      'Detailed Lifestyle & Mindset Prompts',
+      'High-Intent Single Filtering',
+      'Instant Mutual Chat Unlocks',
+      'Verified Campus & Career Badges',
+      'Direct UPI Payment Transparency'
     ]
   },
   {
     id: 'real-bonds',
     title: 'Real Stories, Real Bonds',
     author: 'Cupid Community',
-    year: '2026',
+    year: '2026 Edition',
     stars: 5,
-    desc: 'Heartwarming journeys of real couples who found their lifetime partners on Cupid. Proof that when you bring high-intent verified people together, magic happens.',
+    desc: 'Cupid has successfully matched 6,200+ couples across 50+ premier colleges (IIT Delhi, VIT, LNMIIT, IGDTUW, JECRC, NIET, Sharda Uni) and major Indian cities, and counting!',
     spineBg: '#1C1917',
     spineInk: '#FF6A39',
     backBg: '#12100F',
@@ -128,7 +129,7 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillStyle = '#FF6A39';
       ctx.font = 'bold 36px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('❤️ REAL COUPLES', w / 2, h * 0.28);
+      ctx.fillText('❤️ 6200+ COUPLES', w / 2, h * 0.28);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '900 60px Georgia';
@@ -140,11 +141,11 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillText('Vol. III • Community Impact', w / 2, h * 0.70);
     },
     chapters: [
-      'Coffee Dates to Weddings',
-      'Member Testimonials & Trust',
-      'Community Guidelines & Respect',
-      'Safety & Admin Vigilance',
-      'Your Next Chapter Begins'
+      '6,200+ Verified Couple Matches',
+      '50+ Premier Campus Networks',
+      '100% Real Human Success Stories',
+      'From Coffee Dates to Weddings',
+      'Building India\'s Safest Intent Pool'
     ]
   }
 ];
@@ -860,26 +861,43 @@ export default function LandingPage() {
       </section>
 
       {/* About Us 3D Books Showcase Section */}
-      <section id="about" className="py-24 border-t border-[#1C1917]/5 relative z-10 bg-[#FCFBF7]/50">
+      <section id="about" className="py-24 border-t border-[#1C1917]/5 relative z-10 bg-[#FCFBF7]/80 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 md:px-12">
           
-          <div className="text-center max-w-3xl mx-auto mb-14 reveal-up reveal-on-scroll">
+          <div className="text-center max-w-3xl mx-auto mb-10 reveal-up reveal-on-scroll">
             <span className="px-4 py-1.5 rounded-full text-xs font-black bg-[#FF6A39]/10 text-[#FF6A39] uppercase tracking-widest inline-flex items-center gap-2 mb-4">
               <BookOpen size={14} /> Our Story & Philosophy
             </span>
-            <h2 className="font-serif text-4xl md:text-5xl font-bold text-[#1C1917]">
+            <h2 className="font-serif text-4xl md:text-5xl font-bold text-[#1C1917] mb-2">
               The Story Behind Cupid
             </h2>
-            <p className="text-sm text-gray-550 mt-3 leading-relaxed max-w-2xl mx-auto">
-              Explore our 3-volume interactive 3D books showcase below to understand our vision, matchmaking philosophy, and genuine community impact.
+            
+            {/* FlipFadeText 3D Text Animation */}
+            <div className="my-2">
+              <FlipFadeText 
+                words={[
+                  "6200+ COUPLES MATCHED",
+                  "50+ PREMIER CAMPUSES",
+                  "100% HUMAN VERIFIED",
+                  "ZERO BOT PROFILES",
+                  "HIGH INTENT SINGLES"
+                ]}
+                interval={2800}
+                className="min-h-[60px]"
+                textClassName="text-xl md:text-2xl font-black text-[#FF6A39] tracking-wider"
+              />
+            </div>
+
+            <p className="text-sm text-gray-550 mt-2 leading-relaxed max-w-2xl mx-auto">
+              Click any book below to open and explore our origin, matchmaking science, and 6,200+ verified couple success stories.
             </p>
           </div>
 
-          <div className="w-full h-[620px] rounded-[36px] overflow-hidden border border-[#1C1917]/10 shadow-2xl relative bg-[#1C1917] reveal-up reveal-on-scroll">
+          <div className="w-full h-[680px] rounded-[40px] overflow-hidden border border-[#1C1917]/10 shadow-2xl relative bg-[#1C1917] reveal-up reveal-on-scroll">
             <BooksShowcase 
               books={ABOUT_BOOKS}
-              heroTitle="ABOUT CUPID"
-              navTitle="3-Volume Overview"
+              heroTitle="CUPID STORY"
+              navTitle="Click a book to open & explore"
               showNav={true}
               showDetailPanel={true}
               showCarousel={true}
