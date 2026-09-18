@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
@@ -9,8 +10,10 @@ import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-mo
 import ThemeColor from '@/components/ThemeColor';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/MagneticButton';
-import BooksShowcase, { BookCfg } from '@/components/ui/books-showcase';
+import type { BookCfg } from '@/components/ui/books-showcase';
 import FlipFadeText from '@/components/ui/flip-fade-text';
+
+const BooksShowcase = dynamic(() => import('@/components/ui/books-showcase'), { ssr: false });
 
 const ABOUT_BOOKS: BookCfg[] = [
   {
