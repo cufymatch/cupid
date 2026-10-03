@@ -25,12 +25,12 @@ export default function MaintenanceWrapper({ children }: { children: React.React
       {/* Fullscreen Hero Image Background */}
       <div className="absolute inset-0 z-0">
         <img 
-          src="/signup.png" 
+          src="/hold.jpeg" 
           alt="Cupid Upgrade" 
           className="w-full h-full object-cover object-top filter brightness-[0.98]"
         />
         {/* Soft top gradient to ensure text readability */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/20 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/20 pointer-events-none" />
       </div>
 
       {/* Top Header Text Overlay */}
