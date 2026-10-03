@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import { Sparkles, ShieldCheck, Clock, CheckCircle2 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Calendar, PauseCircle, CheckCircle2 } from 'lucide-react';
 
 export default function MaintenanceWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -20,77 +21,95 @@ export default function MaintenanceWrapper({ children }: { children: React.React
   }
 
   return (
-    <div className="fixed inset-0 z-[9999999] flex items-center justify-center bg-[#0a0512] text-white p-4 sm:p-6 overflow-y-auto font-sans selection:bg-rose-500 selection:text-white">
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[500px] h-[320px] sm:h-[500px] bg-gradient-to-br from-orange-500/20 via-rose-600/25 to-purple-600/20 rounded-full blur-[100px] pointer-events-none" />
+    <div className="fixed inset-0 z-[9999999] flex flex-col justify-between bg-[#E97A42] font-sans selection:bg-[#E36833] selection:text-white overflow-hidden">
+      {/* Fullscreen Hero Image Background */}
+      <div className="absolute inset-0 z-0">
+        <img 
+          src="/signup.png" 
+          alt="Cupid Upgrade" 
+          className="w-full h-full object-cover object-top filter brightness-[0.98]"
+        />
+        {/* Soft top gradient to ensure text readability */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/20 pointer-events-none" />
+      </div>
 
-      <div className="relative max-w-md w-full bg-[#160d24]/95 border border-rose-500/20 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-2xl text-center overflow-hidden">
-        {/* Top Accent Line */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-orange-500 via-rose-500 to-purple-600" />
+      {/* Top Header Text Overlay */}
+      <div className="relative z-10 pt-10 sm:pt-14 px-6 sm:px-10 max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: -15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <h1 className="text-4xl sm:text-5xl font-black text-white leading-[1.08] tracking-tight drop-shadow-md">
+            We’re<br />
+            Upgrading<br />
+            <span className="text-[#FFDF7D] inline-flex items-center gap-1.5">
+              Soon
+              <span className="text-2xl sm:text-3xl animate-pulse">⚡</span>
+            </span>
+          </h1>
 
-        {/* Header Icon */}
-        <div className="flex justify-center mb-6 mt-2">
-          <div className="relative flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-tr from-rose-500/20 to-orange-500/20 border border-rose-500/30 text-rose-400 shadow-inner">
-            <Sparkles className="w-10 h-10 animate-pulse text-rose-400" />
-          </div>
-        </div>
+          <p className="text-white/95 text-base sm:text-lg font-medium mt-3.5 drop-shadow-sm flex items-center gap-1">
+            A better experience is on the way <span className="text-rose-200">♡</span>
+          </p>
+        </motion.div>
+      </div>
 
-        {/* Status Badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold uppercase tracking-wider mb-4">
-          <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-          System Upgrade Notice
-        </div>
+      {/* Bottom Sheet Modal with Smooth Spring Slide Up */}
+      <motion.div
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+        className="relative z-20 w-full max-w-lg mx-auto bg-white rounded-t-[36px] sm:rounded-t-[40px] px-6 sm:px-8 pt-3.5 pb-8 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] flex flex-col gap-4 max-h-[78vh] overflow-y-auto"
+      >
+        {/* Top Handle Bar */}
+        <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto my-1 shrink-0" />
 
-        {/* Headline */}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-3">
-          We Are Upgrading Our UI & System Logic
-        </h1>
-
-        {/* Subtitle */}
-        <p className="text-gray-300 text-sm leading-relaxed mb-6">
-          We are updating our UI design and platform logic to enhance your experience. A brand new version will launch on <strong className="text-rose-400 font-semibold">20th October</strong>.
+        {/* Notice Description */}
+        <p className="text-gray-700 text-sm sm:text-base leading-relaxed font-normal mt-1">
+          We are updating our app design and system logic to make your experience faster and better. A new version will launch on <strong className="text-[#E36833] font-bold">20th October</strong>.
         </p>
 
-        {/* Feature Cards Container */}
-        <div className="space-y-3 mb-6 text-left">
-          {/* Timeline Card */}
-          <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-4 flex items-start gap-3.5">
-            <Clock className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
+        {/* 3 Highlight Cards */}
+        <div className="space-y-3.5 mt-1">
+          {/* Card 1: New Launch Date */}
+          <div className="bg-[#FFF5F0] border border-[#FFE4D6] rounded-2xl p-4 flex items-center gap-4 shadow-sm">
+            <div className="w-11 h-11 rounded-xl bg-[#FFEAE0] flex items-center justify-center shrink-0">
+              <Calendar className="w-5 h-5 text-[#E36833]" />
+            </div>
             <div>
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">New Launch Date</div>
-              <div className="text-base font-bold text-white mt-0.5">20th October 2026</div>
+              <div className="text-xs font-bold text-[#E36833] tracking-wide">New Launch Date</div>
+              <div className="text-base sm:text-lg font-extrabold text-gray-900 mt-0.5">20th October 2026</div>
             </div>
           </div>
 
-          {/* Account Status On Hold Card */}
-          <div className="bg-white/[0.04] border border-rose-500/25 rounded-2xl p-4 flex items-start gap-3.5">
-            <ShieldCheck className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          {/* Card 2: Active Accounts on Hold */}
+          <div className="bg-[#FFF0F0] border border-[#FFE0E0] rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+            <div className="w-11 h-11 rounded-xl bg-[#FFE0E0] flex items-center justify-center shrink-0 mt-0.5">
+              <PauseCircle className="w-5 h-5 text-[#E54848]" />
+            </div>
             <div>
-              <div className="text-xs font-semibold text-rose-300 uppercase tracking-wide">Active Accounts On Hold</div>
-              <p className="text-xs text-gray-300 mt-1 leading-relaxed">
+              <div className="text-xs font-bold text-[#E54848] tracking-wide">Active Accounts on Hold</div>
+              <p className="text-xs sm:text-sm text-gray-600 font-medium leading-snug mt-0.5">
                 All active subscriptions are temporarily on hold. Your remaining active days will resume automatically from 20th October.
               </p>
             </div>
           </div>
 
-          {/* No Additional Payment Needed Card */}
-          <div className="bg-white/[0.04] border border-emerald-500/25 rounded-2xl p-4 flex items-start gap-3.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          {/* Card 3: No Additional Fees */}
+          <div className="bg-[#EBF7EE] border border-[#DCFCE7] rounded-2xl p-4 flex items-start gap-4 shadow-sm">
+            <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] flex items-center justify-center shrink-0 mt-0.5">
+              <CheckCircle2 className="w-5 h-5 text-[#16A34A]" />
+            </div>
             <div>
-              <div className="text-xs font-semibold text-emerald-300 uppercase tracking-wide">No Additional Fees</div>
-              <p className="text-xs text-gray-300 mt-1 leading-relaxed">
-                You do <strong className="text-white font-semibold">NOT</strong> need to pay any extra fees. Your plan continues seamlessly after launch.
+              <div className="text-xs font-bold text-[#15803D] tracking-wide">No Additional Fees</div>
+              <p className="text-xs sm:text-sm text-gray-600 font-medium leading-snug mt-0.5">
+                You do <strong className="font-bold text-gray-900">NOT</strong> need to pay any extra fees. Your plan will continue seamlessly after launch.
               </p>
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="text-xs text-gray-400 border-t border-white/10 pt-4 flex items-center justify-between">
-          <span>Cupid Matchmaking System</span>
-          <span className="font-mono text-gray-400">Status: Maintenance</span>
-        </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
