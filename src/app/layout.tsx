@@ -3,6 +3,7 @@ import "./globals.css";
 import "@fontsource-variable/fredoka";
 import { Toaster } from "react-hot-toast";
 import PushInitializer from "@/components/PushInitializer";
+import MaintenanceWrapper from "@/components/MaintenanceWrapper";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -53,8 +54,10 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <PushInitializer />
-        {children}
+        <MaintenanceWrapper>
+          <PushInitializer />
+          {children}
+        </MaintenanceWrapper>
         <Toaster
           position="top-center"
           toastOptions={{
