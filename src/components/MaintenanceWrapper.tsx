@@ -22,37 +22,13 @@ export default function MaintenanceWrapper({ children }: { children: React.React
 
   return (
     <div className="fixed inset-0 z-[9999999] flex flex-col justify-between bg-[#E97A42] font-sans selection:bg-[#E36833] selection:text-white overflow-hidden">
-      {/* Fullscreen Hero Image Background */}
+      {/* Fullscreen Hero Image Background (Contains built-in title text) */}
       <div className="absolute inset-0 z-0">
         <img 
           src="/hold.jpeg" 
           alt="Cupid Upgrade" 
-          className="w-full h-full object-cover object-top filter brightness-[0.98]"
+          className="w-full h-full object-cover object-top"
         />
-        {/* Soft top gradient to ensure text readability */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/20 pointer-events-none" />
-      </div>
-
-      {/* Top Header Text Overlay */}
-      <div className="relative z-10 pt-10 sm:pt-14 px-6 sm:px-10 max-w-md">
-        <motion.div
-          initial={{ opacity: 0, y: -15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-        >
-          <h1 className="text-4xl sm:text-5xl font-black text-white leading-[1.08] tracking-tight drop-shadow-md">
-            We’re<br />
-            Upgrading<br />
-            <span className="text-[#FFDF7D] inline-flex items-center gap-1.5">
-              Soon
-              <span className="text-2xl sm:text-3xl animate-pulse">⚡</span>
-            </span>
-          </h1>
-
-          <p className="text-white/95 text-base sm:text-lg font-medium mt-3.5 drop-shadow-sm flex items-center gap-1">
-            A better experience is on the way <span className="text-rose-200">♡</span>
-          </p>
-        </motion.div>
       </div>
 
       {/* Bottom Sheet Modal with Smooth Spring Slide Up */}
