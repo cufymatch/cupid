@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import { Heart, MapPin, Briefcase, GraduationCap, ArrowLeft, MessageCircle, ShieldCheck } from 'lucide-react';
+import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 
 export default function ProfileViewPage() {
   const params = useParams();
@@ -129,6 +130,18 @@ export default function ProfileViewPage() {
           </div>
         )}
 
+        {/* Voice Prompt Player */}
+        {(() => {
+          const voiceUrl = profile.prompts?.find((pr: any) => pr.question === '_metadata_voice_url')?.answer;
+          const voiceQ = profile.prompts?.find((pr: any) => pr.question === '_metadata_voice_prompt')?.answer || 'Voice prompt';
+          const voiceDur = profile.prompts?.find((pr: any) => pr.question === '_metadata_voice_duration')?.answer || '0:15';
+          return voiceUrl ? (
+            <div style={{ marginBottom: 16 }}>
+              <VoicePromptPlayer audioUrl={voiceUrl} promptQuestion={voiceQ} duration={voiceDur} />
+            </div>
+          ) : null;
+        })()}
+
         {/* Details */}
         <div style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(16px)', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 24, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
           <h3 style={{ fontSize: 16, fontWeight: 600, color: '#111827', marginBottom: 16 }}>About</h3>
@@ -138,6 +151,10 @@ export default function ProfileViewPage() {
               { label: 'Occupation', value: profile.occupation, key: 'occupation', icon: <Briefcase size={14} /> },
               { label: 'Education', value: profile.education, key: 'education', icon: <GraduationCap size={14} /> },
               { label: 'College', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_college')?.answer, key: 'college', icon: <GraduationCap size={14} /> },
+              { label: 'Love Language', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_love_language')?.answer, key: 'love_language' },
+              { label: 'Ideal Date', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_ideal_date')?.answer, key: 'ideal_date' },
+              { label: 'Communication', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_communication_style')?.answer, key: 'communication_style' },
+              { label: 'Weekend Rhythm', value: profile.prompts?.find((pr: any) => pr.question === '_metadata_weekend_rhythm')?.answer, key: 'weekend_rhythm' },
               { label: 'Height', value: profile.height, key: 'height' },
               { label: 'Religion', value: profile.religion, key: 'religion' },
               { label: 'Drinking', value: profile.drinking, key: 'drinking' },

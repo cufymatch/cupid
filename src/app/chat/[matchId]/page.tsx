@@ -574,7 +574,7 @@ export default function ChatPage() {
                       ? 'linear-gradient(135deg, #581C3F, #FF6A39)' 
                       : 'white',
                   color: isMe ? 'white' : '#374151',
-                  boxShadow: isSticker ? 'none' : isMe ? '0 2px 12px rgba(255,106,57,0.2)' : '0 1px 6px rgba(0,0,0,0.06)',
+                  boxShadow: isSticker ? 'none' : isMe ? '0 2px 14px rgba(255,106,57,0.25)' : '0 1px 6px rgba(0,0,0,0.06)',
                   border: isSticker ? 'none' : isMe ? 'none' : '1px solid rgba(28,25,23,0.06)',
                   wordBreak:'break-word',
                   opacity: isTemp ? 0.75 : 1,
@@ -821,7 +821,7 @@ export default function ChatPage() {
               background: newMsg.trim() ? 'linear-gradient(135deg, #581C3F, #FF6A39)' : '#F3F4F6',
               border:'none', display:'flex', alignItems:'center', justifyContent:'center',
               cursor: newMsg.trim() ? 'pointer' : 'default', flexShrink:0,
-              boxShadow: newMsg.trim() ? '0 4px 15px rgba(255,106,57,0.35)' : 'none',
+              boxShadow: newMsg.trim() ? '0 4px 16px rgba(255,106,57,0.35)' : 'none',
             }}
           >
             <Send size={16} color={newMsg.trim() ? 'white' : '#9CA3AF'} style={{ transform: 'rotate(0deg)' }} />

@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { Heart, X, Star, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import MatchModal from '@/components/MatchModal';
+import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 
 type Filters = { gender: string; city: string; looking_for: string; minAge: string; maxAge: string; };
 const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '' };
@@ -113,6 +115,9 @@ export default function BrowsePage() {
   const [flashBg, setFlashBg] = useState<'green' | 'red' | null>(null);
   const [btnPop, setBtnPop] = useState<'like' | 'pass' | null>(null);
   const [myProfile, setMyProfile] = useState<any>(null);
+  const [matchedProfile, setMatchedProfile] = useState<any | null>(null);
+  const [matchId, setMatchId] = useState<string | null>(null);
+  const [showMatchModal, setShowMatchModal] = useState(false);
   const cardKey = useRef(0);
 
   const isMale = (g: string) => {
@@ -376,12 +381,14 @@ export default function BrowsePage() {
       const myName = myProfile?.full_name || 'Someone';
 
       if (m?.length) {
-        const { error: matchErr } = await supabase.from('matches').insert({ user1_id: myId, user2_id: p.id });
+        const { data: matchRow, error: matchErr } = await supabase.from('matches').insert({ user1_id: myId, user2_id: p.id }).select('id').maybeSingle();
         if (matchErr) {
           console.error('Match creation error:', matchErr);
           toast.error(`Match failed: ${matchErr.message}`);
         } else {
-          toast.success(`💕 Match with ${p.full_name}!`);
+          setMatchedProfile(p);
+          setMatchId(matchRow?.id || null);
+          setShowMatchModal(true);
           // Trigger Match notification to the other user
           fetch('/api/push-notify', {
             method: 'POST',
@@ -631,9 +638,12 @@ export default function BrowsePage() {
                     {p.education && shouldShow(p, 'education') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><GraduationCap size={14} color="#FF6A39"/>{p.education}</span>}
                   </div>
 
-                  {/* Lifestyle Details */}
+                  {/* Lifestyle & Dating Details */}
                   {(() => {
                     const tags = [
+                      { key: 'love_language', icon: '💖', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                      { key: 'ideal_date', icon: '☕', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                      { key: 'communication_style', icon: '💬', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
                       { key: 'height', icon: '📏', value: p.height },
                       { key: 'religion', icon: '🕉️', value: p.religion },
                       { key: 'diet', icon: '🍲', value: p.diet },
@@ -649,6 +659,18 @@ export default function BrowsePage() {
                             <span>{t.icon}</span> {t.value}
                           </span>
                         ))}
+                      </div>
+                    ) : null;
+                  })()}
+
+                  {/* Desktop Voice Prompt Player */}
+                  {(() => {
+                    const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
+                    const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
+                    const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
+                    return vUrl ? (
+                      <div style={{ marginBottom: 16 }}>
+                        <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
                       </div>
                     ) : null;
                   })()}
@@ -700,9 +722,22 @@ export default function BrowsePage() {
               </div>
 
               <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Lifestyle Details Pills */}
+                {/* Mobile Voice Prompt Player */}
+                {(() => {
+                  const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
+                  const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
+                  const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
+                  return vUrl ? (
+                    <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
+                  ) : null;
+                })()}
+
+                {/* Lifestyle & Dating Details Pills */}
                 {(() => {
                   const tags = [
+                    { key: 'love_language', icon: '💖', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                    { key: 'ideal_date', icon: '☕', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                    { key: 'communication_style', icon: '💬', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
                     { key: 'height', icon: '📏', value: p.height },
                     { key: 'religion', icon: '🕉️', value: p.religion },
                     { key: 'diet', icon: '🍲', value: p.diet },
@@ -819,12 +854,21 @@ export default function BrowsePage() {
               <div style={{ position: 'fixed', bottom: 120, left: '50%', transform: 'translateX(-50%)', zIndex: 999998, display:'flex',justifyContent:'center',gap:24,alignItems:'center', background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)', padding: '12px 24px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.8)', boxShadow: '0 12px 48px rgba(0,0,0,0.15)' }}>
                 <button className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`} onClick={handlePassWithAnim} style={{ width:56,height:56,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.05)' }}><X size={26} strokeWidth={2.5}/></button>
                 <button className="btn-star" onClick={()=>router.push(`/profile/${p.id}`)} style={{ width:44,height:44,borderRadius:'50%',background:'white',border:'2px solid rgba(0,0,0,0.05)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'#9CA3AF',transition:'all 0.2s',boxShadow:'0 4px 12px rgba(0,0,0,0.05)' }}><Star size={20} strokeWidth={2.5}/></button>
-                <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 8px 32px rgba(255,106,57,0.5)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
+                <button className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`} onClick={handleLikeWithAnim} disabled={acting} style={{ width:66,height:66,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',boxShadow:'0 10px 32px rgba(255,106,57,0.45)',transition:'all 0.2s' }}><Heart size={30} fill="white" color="white"/></button>
               </div>
             </div>
           </>
         )}
       </div>
+
+      {/* Celebratory Mutual Match Modal */}
+      <MatchModal
+        isOpen={showMatchModal}
+        onClose={() => setShowMatchModal(false)}
+        matchedProfile={matchedProfile}
+        currentUserProfile={myProfile}
+        matchId={matchId}
+      />
     </div>
   );
 }

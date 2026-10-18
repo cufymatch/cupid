@@ -27,6 +27,14 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  allowedDevOrigins: [
+    '*.serveousercontent.com',
+    '*.lhr.life',
+    '*.loca.lt',
+    'localhost:3000',
+    '192.168.1.10:3000',
+    '192.168.1.34:3000',
+  ],
   images: {
     remotePatterns: [
       {
@@ -43,7 +51,7 @@ const nextConfig = {
   },
   experimental: {
     serverActions: {
-      allowedOrigins: ["localhost:3000", "cupid-swipe.vercel.app"],
+      allowedOrigins: ["localhost:3000", "cupid-swipe.vercel.app", "*.lhr.life", "*.loca.lt"],
     },
   },
 };

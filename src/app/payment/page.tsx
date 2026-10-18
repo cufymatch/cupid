@@ -1,317 +1,636 @@
 'use client';
+
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
-import { Heart, Upload, Copy, CheckCircle, ArrowRight } from 'lucide-react';
+import QRCode from 'qrcode';
+import { 
+  Heart, Copy, CheckCircle, ArrowRight, ShieldCheck, 
+  Clock, Smartphone, AlertCircle, RefreshCw, Upload, Check,
+  Camera, Lock, CheckCircle2
+} from 'lucide-react';
 
-const UPI_ID = 'aditya.378@superyes';
+const ADMIN_UPI_ID = process.env.NEXT_PUBLIC_UPI_ID || 'aditya.378@superyes';
 
 const PLANS = [
-  { id: '1day', name: '1 Day Access', price: 49, desc: 'Perfect for a quick match' },
-  { id: '7days', name: '7 Days (1 Week)', price: 99, desc: 'Most popular for testing' },
-  { id: '15days', name: '15 Days Access', price: 149, desc: 'Great value plan' },
-  { id: '30days', name: '30 Days (1 Month)', price: 249, desc: 'Best for serious dating' }
+  { id: '1day', name: '1 Day Access', price: 49, desc: 'Quick trial to test matches', badge: 'Trial' },
+  { id: '7days', name: '7 Days (1 Week)', price: 99, desc: 'Popular for finding dates fast', badge: 'Popular' },
+  { id: '15days', name: '15 Days Access', price: 149, desc: 'Great value with unlimited likes', badge: 'Great Value' },
+  { id: '30days', name: '30 Days (1 Month)', price: 249, desc: 'Best for serious relationships', badge: 'Best Choice' }
 ];
 
 export default function PaymentPage() {
   const router = useRouter();
-  const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
+  const [userId, setUserId] = useState('');
+  const [userPhone, setUserPhone] = useState('');
+  const [selectedPlan, setSelectedPlan] = useState<string>('30days');
+  const [isRenewal, setIsRenewal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
+  const [orderId, setOrderId] = useState<string>('');
+  const [sessionSeconds, setSessionSeconds] = useState(300); // 5 min countdown
+  
+  // YouPI-PG Check State
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [autoApproved, setAutoApproved] = useState(false);
+  const [showProcessingModal, setShowProcessingModal] = useState(false);
+
+  // Screenshot Upload State
+  const [showScreenshotForm, setShowScreenshotForm] = useState(false);
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState('');
-  const [userId, setUserId] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadingManual, setUploadingManual] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedPlan, setSelectedPlan] = useState<string>('');
-  const [isRenewal, setIsRenewal] = useState(false);
-  const [myPrice, setMyPrice] = useState<number | null>(null);
+  const activePlan = PLANS.find(p => p.id === selectedPlan) || PLANS[3];
 
   useEffect(() => {
-    const init = async () => {
+    const initUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         router.push('/login');
         return;
       }
       setUserId(user.id);
+      
+      const genOrderId = `CUP-${user.id.slice(0, 5).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+      setOrderId(genOrderId);
 
-      const { data: profile } = await supabase.from('profiles').select('gender, status, payment_screenshot, expires_at').eq('id', user.id).maybeSingle();
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('gender, status, phone, prompts, expires_at')
+        .eq('id', user.id)
+        .maybeSingle();
+
       if (profile) {
+        setUserPhone(profile.phone || '');
+
         const isMale = (g: string) => {
           if (!g) return false;
           const lower = g.toLowerCase();
           return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
         };
-        
-        const isUserMale = isMale(profile.gender);
-        const isFree = !isUserMale;
 
-        if (isFree) {
-          if (profile.status === 'approved') {
-            router.replace('/browse');
-          } else {
-            router.replace('/pending');
-          }
+        if (!isMale(profile.gender)) {
+          if (profile.status === 'approved') router.replace('/browse');
+          else router.replace('/pending');
           return;
         }
 
         const isExpired = profile.status === 'expired' || (profile.status === 'approved' && profile.expires_at && new Date(profile.expires_at) < new Date());
-
         if (isExpired) {
           setIsRenewal(true);
         } else if (profile.status === 'approved') {
           router.replace('/browse');
           return;
-        } else if (profile.status === 'archived') {
-          router.replace('/pending');
-          return;
-        } else if (profile.status === 'pending') {
-          if (profile.payment_screenshot) {
-            router.replace('/pending');
-            return;
-          }
-        } else if (profile.status === 'rejected') {
-          setIsRenewal(false);
         }
       }
     };
-    init();
+
+    initUser();
   }, [router]);
 
+  // Real-time listener: if profile gets approved by admin or bank observer, auto-redirect!
+  useEffect(() => {
+    if (!userId) return;
+
+    const channel = supabase
+      .channel(`profile-status-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${userId}`,
+        },
+        (payload) => {
+          if (payload.new && (payload.new as any).status === 'approved') {
+            setAutoApproved(true);
+            setShowProcessingModal(false);
+            toast.success('⚡ Payment Verified! Account Approved!', { duration: 4000 });
+            setTimeout(() => {
+              router.push('/browse');
+            }, 1200);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, router]);
+
+  // Generate dynamic vector QR code
+  useEffect(() => {
+    if (!orderId || !activePlan) return;
+
+    const upiUri = `upi://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&tn=Cupid%20${activePlan.name}&cu=INR`;
+
+    QRCode.toDataURL(upiUri, {
+      width: 340,
+      margin: 1.5,
+      color: {
+        dark: '#2A0B1E',
+        light: '#FFFFFF',
+      },
+      errorCorrectionLevel: 'H',
+    })
+      .then((url) => setQrCodeDataUrl(url))
+      .catch((err) => console.error('QR code generation failed:', err));
+  }, [orderId, activePlan]);
+
+  // Countdown timer
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSessionSeconds((prev) => {
+        if (prev <= 1) {
+          setOrderId(`CUP-${userId.slice(0, 5).toUpperCase()}-${Date.now().toString().slice(-6)}`);
+          return 300;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [userId]);
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
   const copyUPI = () => {
-    navigator.clipboard.writeText(UPI_ID);
+    navigator.clipboard.writeText(ADMIN_UPI_ID);
     setCopied(true);
+    toast.success('UPI ID copied to clipboard!');
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setScreenshotFile(file);
-    setScreenshotPreview(URL.createObjectURL(file));
-  };
+  // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification
+  const handlePaymentDoneCheck = async () => {
+    setCheckingPayment(true);
+    setShowProcessingModal(true);
+    setVerificationError(null);
 
-  const handleSubmit = async () => {
-    if (!screenshotFile || !userId || !selectedPlan) return;
-    setUploading(true);
     try {
-      const ext = screenshotFile.name.split('.').pop();
-      const path = `payments/${userId}_${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('payment-screenshots').upload(path, screenshotFile);
-      if (upErr) throw upErr;
-      const { data: urlData } = supabase.storage.from('payment-screenshots').getPublicUrl(path);
+      const res = await fetch('/api/payment/verify-upi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          phone: userPhone,
+          planId: activePlan.id,
+          amount: activePlan.price,
+          orderId,
+        }),
+      });
 
-      // Fetch user's current prompts to add plan details metadata
-      const { data: profile } = await supabase.from('profiles').select('prompts').eq('id', userId).single();
-      const currentPrompts = profile?.prompts || [];
+      const data = await res.json();
 
-      // Filter out any existing selected plan or plan amount keys to avoid duplicates
-      const updatedPrompts = currentPrompts.filter(
-        (p: any) => p.question !== '_metadata_selected_plan' && p.question !== '_metadata_plan_amount'
-      );
-      
-      // Push the chosen plan
-      const planInfo = PLANS.find(p => p.id === selectedPlan);
-      updatedPrompts.push({ question: '_metadata_selected_plan', answer: selectedPlan });
-      updatedPrompts.push({ question: '_metadata_plan_amount', answer: String(planInfo?.price || 249) });
+      if (!res.ok || !data.verified) {
+        // Bank credit observation not detected yet
+        setTimeout(() => {
+          setShowProcessingModal(false);
+          setVerificationError(
+            data.message || 'Payment has not been confirmed by the bank yet. Please upload your payment screenshot below so the admin can verify and approve your account.'
+          );
+          setShowScreenshotForm(true);
+        }, 1500);
+        return;
+      }
 
-      const { error } = await supabase.from('profiles').update({ 
-        payment_screenshot: urlData.publicUrl, 
-        status: 'pending',
-        prompts: updatedPrompts
-      }).eq('id', userId);
+      // Bank payment confirmed!
+      setTimeout(() => {
+        setShowProcessingModal(false);
+        setAutoApproved(true);
+        toast.success('🎉 Bank Payment Verified by YouPI-PG! Profile Activated!', { duration: 4000 });
+        setTimeout(() => {
+          router.push(data.redirectUrl || '/browse');
+        }, 1200);
+      }, 1000);
 
-      if (error) throw error;
-      setUploaded(true);
-      toast.success('Payment submitted! We\'ll review within 24 hours.');
-      setTimeout(() => router.push('/pending'), 2000);
     } catch (err: any) {
-      toast.error(err.message || 'Upload failed');
+      setTimeout(() => {
+        setShowProcessingModal(false);
+        setVerificationError('Could not verify bank credit automatically. Please upload your payment screenshot below.');
+        setShowScreenshotForm(true);
+      }, 1200);
     } finally {
-      setUploading(false);
+      setCheckingPayment(false);
     }
   };
 
-  return (
-    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
-      
-      {/* Floating blurred orbs in the background */}
-      <div className="absolute top-[15%] left-[10%] orb-purple pointer-events-none" />
-      <div className="absolute bottom-[15%] right-[10%] orb-orange pointer-events-none" />
+  // 📸 SCREENSHOT SUBMISSION: For Admin Backend Review
+  const handleScreenshotSubmit = async () => {
+    if (!screenshotFile || !userId) {
+      toast.error('Please select your payment screenshot first.');
+      return;
+    }
+    setUploadingManual(true);
+    try {
+      let publicScreenshotUrl = screenshotPreview;
 
-      <div className="w-full max-w-[480px] relative z-10">
-        
-        {/* Header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2.5 mb-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-              </svg>
+      // Upload file to Supabase storage
+      try {
+        const ext = screenshotFile.name.split('.').pop();
+        const path = `payments/${userId}_${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('payment-screenshots').upload(path, screenshotFile);
+        if (!upErr) {
+          const { data: urlData } = supabase.storage.from('payment-screenshots').getPublicUrl(path);
+          if (urlData?.publicUrl) publicScreenshotUrl = urlData.publicUrl;
+        }
+      } catch (storageErr) {
+        console.warn('Storage upload fallback to preview URL:', storageErr);
+      }
+
+      // Update prompts with plan metadata
+      const { data: profile } = await supabase.from('profiles').select('prompts').eq('id', userId).maybeSingle();
+      const currentPrompts = (profile?.prompts || []).filter(
+        (p: any) => p.question !== '_metadata_selected_plan' && p.question !== '_metadata_plan_amount'
+      );
+      currentPrompts.push({ question: '_metadata_selected_plan', answer: activePlan.id });
+      currentPrompts.push({ question: '_metadata_plan_amount', answer: String(activePlan.price) });
+
+      const { error } = await supabase.from('profiles').update({
+        payment_screenshot: publicScreenshotUrl,
+        status: 'pending',
+        prompts: currentPrompts,
+      }).eq('id', userId);
+
+      if (error) throw error;
+      toast.success('Screenshot submitted! Admin will verify and activate your account.');
+      setTimeout(() => router.push('/pending'), 1500);
+
+    } catch (err: any) {
+      toast.error(err.message || 'Submission failed. Please try again.');
+    } finally {
+      setUploadingManual(false);
+    }
+  };
+
+  const rawUpiUri = `upi://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`;
+
+  return (
+    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Background orbs */}
+      <div className="absolute top-[10%] left-[8%] orb-purple pointer-events-none opacity-60" />
+      <div className="absolute bottom-[10%] right-[8%] orb-orange pointer-events-none opacity-60" />
+
+      {/* Processing Modal Sheet (YouPI-PG Authentic Modal) */}
+      {showProcessingModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl border border-gray-100">
+            <div className="w-16 h-16 rounded-full bg-orange-100 text-[#FF6A39] flex items-center justify-center mx-auto mb-4 animate-pulse">
+              <RefreshCw size={32} className="animate-spin text-[#FF6A39]" />
             </div>
-            <span className="font-serif text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+            <h3 className="font-serif text-xl font-extrabold text-[#1C1917] mb-2">
+              Processing Payment...
+            </h3>
+            <p className="text-xs text-[#1C1917]/60 leading-relaxed">
+              Checking your payment with bank credit records. This will only take a few seconds.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="w-full max-w-[540px] relative z-10 py-6">
+        {/* Header */}
+        <div className="text-center mb-6">
+          <Link href="/" className="inline-flex items-center gap-2 mb-2 group">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
+              <Heart size={20} className="text-white fill-white" />
+            </div>
+            <span className="font-serif text-2xl font-black tracking-tight text-[#1C1917]">Cupid</span>
           </Link>
-          <h1 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-2">
-            {isRenewal ? 'Renew Your Plan' : 'Complete Payment'}
+
+          <h1 className="font-serif text-3xl sm:text-4xl font-extrabold text-[#1C1917]">
+            {isRenewal ? 'Renew Your Membership' : 'Complete Payment'}
           </h1>
-          <p className="text-sm font-medium text-[#1C1917]/50 leading-relaxed max-w-[340px] mx-auto">
-            {isRenewal ? 'Your subscription has expired. Renew to continue swiping!' : 'One last step — choose a plan and pay to get started!'}
+          <p className="text-xs sm:text-sm font-medium text-[#1C1917]/60 mt-1 max-w-[400px] mx-auto">
+            Choose a plan, scan QR or tap your UPI app to pay, and verify your account.
           </p>
         </div>
 
-        {/* Panel Container */}
-        <div className="glass p-8 md:p-10">
-          {!selectedPlan ? (
-            <div>
-              <h2 className="text-xs font-bold text-[#1C1917]/60 uppercase tracking-widest mb-6 text-center">
-                Select Subscription Plan
+        {/* YouPI Gateway Container */}
+        <div className="glass p-6 sm:p-8 rounded-[32px] border border-white/60 shadow-2xl backdrop-blur-xl">
+          {/* Success Screen */}
+          {autoApproved ? (
+            <div className="text-center py-10">
+              <div className="w-20 h-20 rounded-full bg-emerald-100 border-2 border-emerald-400 text-emerald-600 flex items-center justify-center mx-auto mb-4 animate-bounce">
+                <Check size={40} className="stroke-[3]" />
+              </div>
+              <h2 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-2">
+                Payment Verified! 🎉
               </h2>
-              <div className="flex flex-col gap-4">
-                {PLANS.map((plan) => (
-                  <div
-                    key={plan.id}
-                    onClick={() => {
-                      setSelectedPlan(plan.id);
-                      setMyPrice(plan.price);
-                    }}
-                    className="border-2 border-[#FF6A39]/10 hover:border-[#FF6A39]/60 hover:bg-white/40 cursor-pointer rounded-2xl p-5 flex items-center justify-between transition-all duration-200 group bg-white/20"
-                  >
-                    <div>
-                      <h3 className="font-serif text-base font-extrabold text-[#1C1917] group-hover:text-[#FF6A39] transition-colors">
-                        {plan.name}
-                      </h3>
-                      <p className="text-xs font-semibold text-[#1C1917]/40 mt-1">
-                        {plan.desc}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-serif text-2xl font-black text-[#FF6A39]">
-                        ₹{plan.price}
-                      </div>
-                      <span className="text-[10px] font-bold text-[#1C1917]/40 uppercase tracking-widest block mt-0.5">
-                        Select
-                      </span>
-                    </div>
-                  </div>
-                ))}
+              <p className="text-sm font-semibold text-emerald-700 mb-6">
+                Your profile is active for {activePlan.name}.
+              </p>
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1C1917]/50">
+                <RefreshCw size={14} className="animate-spin" />
+                <span>Redirecting directly to matches...</span>
               </div>
             </div>
           ) : (
-            <div>
-              {/* Amount Box */}
-              <div className="text-center mb-6 p-6 bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] rounded-3xl shadow-xl border border-white/20 text-white relative overflow-hidden">
-                <p className="text-xs font-bold text-white/70 uppercase tracking-widest mb-1">Amount to Pay</p>
-                <div className="font-serif text-5xl font-black">₹{myPrice}</div>
-                <p className="text-[11px] font-bold text-white/50 uppercase tracking-wider mt-2">
-                  Plan: {PLANS.find(p => p.id === selectedPlan)?.name}
-                </p>
-              </div>
-
-              {/* Quick Pay Button for Mobile */}
-              <div className="mb-6 text-center">
-                <a
-                  href={`upi://pay?pa=${UPI_ID}&pn=Cupid%20App&am=${myPrice}&cu=INR`}
-                  className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 text-white rounded-2xl py-4 px-6 font-bold text-sm shadow-lg transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98]"
-                >
-                  <span className="text-lg">⚡</span>
-                  <span>Pay Instantly via UPI App</span>
-                </a>
-                <p className="text-[10px] font-bold text-[#1C1917]/40 uppercase tracking-wider mt-2">
-                  (Launches PhonePe, Paytm, GPay, etc.)
-                </p>
-              </div>
-
-              {/* Or manual entry separator */}
-              <div className="flex items-center gap-3 mb-6">
-                <div className="flex-1 h-[1px] bg-[#1C1917]/10" />
-                <span className="text-[10px] font-bold text-[#1C1917]/30 uppercase tracking-widest">OR PAY MANUALLY</span>
-                <div className="flex-1 h-[1px] bg-[#1C1917]/10" />
-              </div>
-
-              {/* UPI Destination */}
+            <>
+              {/* Step 1: Select Plan */}
               <div className="mb-6">
-                <label className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-2.5">Pay via UPI ID to:</label>
-                <div className="flex items-center gap-3 bg-white/40 border border-[#FF6A39]/20 rounded-2xl p-4 shadow-sm">
-                  <span className="flex-1 font-mono text-sm font-bold text-[#1C1917] select-all">{UPI_ID}</span>
-                  <button
-                    onClick={copyUPI}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${copied ? 'bg-emerald-100 text-emerald-700' : 'bg-[#FF6A39]/10 text-[#FF6A39] hover:bg-[#FF6A39]/20'}`}
-                  >
-                    {copied ? <><CheckCircle size={14} /><span>Copied</span></> : <><Copy size={14} /><span>Copy</span></>}
-                  </button>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/50">
+                    Step 1: Choose Your Plan
+                  </span>
+                  <span className="text-[11px] font-bold text-[#FF6A39]">
+                    Selected: ₹{activePlan.price}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {PLANS.map((plan) => {
+                    const isSelected = selectedPlan === plan.id;
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => setSelectedPlan(plan.id)}
+                        className={`relative rounded-2xl p-3 text-left transition-all duration-200 border-2 ${
+                          isSelected
+                            ? 'bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] text-white border-transparent shadow-lg scale-[1.02]'
+                            : 'bg-white/50 hover:bg-white/80 border-[#FF6A39]/15 text-[#1C1917]'
+                        }`}
+                      >
+                        {plan.badge && (
+                          <span
+                            className={`absolute -top-2 right-2 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                              isSelected
+                                ? 'bg-white text-[#581C3F] shadow-sm'
+                                : 'bg-[#FF6A39] text-white'
+                            }`}
+                          >
+                            {plan.badge}
+                          </span>
+                        )}
+                        <div className="font-bold text-xs truncate">{plan.name}</div>
+                        <div className="font-serif text-xl font-black mt-1">₹{plan.price}</div>
+                        <div
+                          className={`text-[10px] mt-1 leading-tight line-clamp-1 ${
+                            isSelected ? 'text-white/80' : 'text-[#1C1917]/50'
+                          }`}
+                        >
+                          {plan.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Guidelines Banner */}
-              <div className="mb-6 p-4 bg-[#FF6A39]/5 border border-[#FF6A39]/15 rounded-2xl flex flex-col gap-2">
-                <p className="text-xs font-bold text-[#E05325] flex items-center gap-1.5">
-                  <span>📋</span> Instructions
-                </p>
-                {[
-                  'Open any UPI app (GPay, PhonePe, Paytm)',
-                  `Pay ₹${myPrice} to ${UPI_ID}`,
-                  'Take a screenshot of the success screen',
-                  'Upload the screenshot below'
-                ].map((s, i) => (
-                  <p key={i} className="text-xs font-bold text-[#1C1917]/60">
-                    {i + 1}. {s}
-                  </p>
-                ))}
-              </div>
-
-              {/* File Dropzone */}
-              <div className="mb-6">
-                <p className="block text-xs font-bold text-[#1C1917]/60 uppercase tracking-wider mb-3">Upload Payment Screenshot</p>
-                {screenshotPreview ? (
-                  <div className="relative rounded-2xl overflow-hidden border-2 border-[#FF6A39]/30 shadow-md">
-                    <img src={screenshotPreview} alt="Payment screenshot" className="w-full max-h-[280px] object-contain bg-white/50" />
-                    <button
-                      onClick={() => { setScreenshotFile(null); setScreenshotPreview(''); }}
-                      className="absolute top-3 right-3 bg-[#1C1917]/85 hover:bg-[#1C1917] text-white rounded-full w-8 h-8 flex items-center justify-center text-sm font-bold shadow-lg transition-colors"
-                    >
-                      ✕
-                    </button>
+              {/* Step 2: YouPI Gateway Card */}
+              <div className="mb-6 bg-gradient-to-b from-white/90 to-white/50 border border-[#FF6A39]/20 rounded-3xl p-5 sm:p-6 shadow-inner text-center">
+                <div className="flex items-center justify-between mb-4 px-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C1917]/70">
+                    <ShieldCheck size={16} className="text-emerald-600" />
+                    <span>YouPI-PG Sovereign Gateway</span>
                   </div>
-                ) : (
-                  <div
-                    onClick={() => fileRef.current?.click()}
-                    className="border-2 border-dashed border-[#FF6A39]/20 hover:border-[#FF6A39]/50 rounded-2xl p-8 text-center cursor-pointer bg-white/20 hover:bg-white/30 transition-all group"
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-[#FF6A39] text-xs font-bold">
+                    <Clock size={13} />
+                    <span>Expires in: {formatTimer(sessionSeconds)}</span>
+                  </div>
+                </div>
+
+                {/* QR Code Container */}
+                <div className="inline-block relative p-3 rounded-2xl bg-white shadow-xl border border-black/5 mx-auto mb-4">
+                  {qrCodeDataUrl ? (
+                    <img
+                      src={qrCodeDataUrl}
+                      alt="UPI QR Code"
+                      className="w-[190px] h-[190px] sm:w-[210px] sm:h-[210px] object-contain rounded-xl mx-auto"
+                    />
+                  ) : (
+                    <div className="w-[190px] h-[190px] flex items-center justify-center bg-gray-100 rounded-xl">
+                      <RefreshCw size={24} className="animate-spin text-gray-400" />
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="w-10 h-10 rounded-full bg-[#581C3F] text-white flex items-center justify-center font-serif text-lg font-black shadow-lg border-2 border-white">
+                      ₹
+                    </div>
+                  </div>
+                </div>
+
+                {/* Amount to pay */}
+                <div className="mb-3">
+                  <div className="text-xs font-bold text-[#1C1917]/50 uppercase tracking-wider">Exact Amount to Pay</div>
+                  <div className="font-serif text-3xl font-black text-[#581C3F]">₹{activePlan.price}</div>
+                </div>
+
+                {/* UPI ID Box */}
+                <div className="flex items-center justify-between gap-2 max-w-sm mx-auto bg-white/80 border border-[#FF6A39]/20 rounded-2xl px-4 py-2.5 mb-4 shadow-sm">
+                  <div className="text-left overflow-hidden">
+                    <div className="text-[10px] font-bold text-[#1C1917]/40 uppercase tracking-wider">UPI ID / VPA</div>
+                    <div className="font-mono text-sm font-bold text-[#1C1917] truncate select-all">
+                      {ADMIN_UPI_ID}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyUPI}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      copied
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-[#FF6A39]/10 text-[#FF6A39] hover:bg-[#FF6A39]/20'
+                    }`}
                   >
-                    <Upload size={32} className="text-[#FF6A39]/50 group-hover:text-[#FF6A39] mx-auto mb-3 transition-colors" />
-                    <p className="text-sm font-bold text-[#1C1917]/70">Click to upload screenshot</p>
-                    <p className="text-[11px] font-semibold text-[#1C1917]/40 mt-1">JPG, PNG, WEBP</p>
+                    {copied ? (
+                      <>
+                        <CheckCircle size={14} />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* 1-Tap Mobile UPI Launchers */}
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1C1917]/50 mb-2 flex items-center justify-center gap-1.5">
+                    <Smartphone size={13} />
+                    <span>Pay with your UPI App</span>
                   </div>
-                )}
-                <input ref={fileRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <a
+                      href={`phonepe://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
+                      className="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      <span>PhonePe</span>
+                    </a>
+                    <a
+                      href={`tez://upi/pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
+                      className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      <span>Google Pay</span>
+                    </a>
+                    <a
+                      href={`paytmmp://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
+                      className="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      <span>Paytm</span>
+                    </a>
+                    <a
+                      href={rawUpiUri}
+                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#581C3F] to-[#FF6A39] text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      <span>Other UPI</span>
+                    </a>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-3">
-                <button
-                  onClick={handleSubmit}
-                  disabled={!screenshotFile || uploading || uploaded}
-                  className="btn-primary w-full flex items-center justify-center gap-2 text-base py-3.5 shadow-lg"
-                >
-                  {uploaded ? <><CheckCircle size={18} /><span>Submitted!</span></> : uploading ? 'Submitting...' : <><span>Submit Payment</span><ArrowRight size={18} /></>}
-                </button>
+              {/* Step 3: Payment Verification & Resolution */}
+              <div className="space-y-4">
+                {/* Primary Button 1: YouPI-PG Payment Done */}
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedPlan('');
-                    setMyPrice(null);
-                    setScreenshotFile(null);
-                    setScreenshotPreview('');
-                  }}
-                  className="text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors py-2"
+                  disabled={checkingPayment}
+                  onClick={handlePaymentDoneCheck}
+                  className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 disabled:opacity-50 text-white rounded-2xl py-4 px-6 font-bold text-sm shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                 >
-                  ← Back to Plans Selection
+                  {checkingPayment ? (
+                    <>
+                      <RefreshCw size={18} className="animate-spin" />
+                      <span>Checking with Bank...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={18} />
+                      <span>Payment Done — Check Payment Status</span>
+                    </>
+                  )}
                 </button>
+
+                {/* Error Banner when YouPI-PG cannot verify automatically */}
+                {verificationError && (
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-start gap-2.5 text-left">
+                    <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>{verificationError}</div>
+                  </div>
+                )}
+
+                {/* Screenshot Upload Card (Always available / Auto-expanded on check failure) */}
+                <div className="p-5 rounded-3xl bg-white/80 border-2 border-[#FF6A39]/30 text-left shadow-md">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Camera size={16} className="text-[#FF6A39]" />
+                      <h3 className="font-serif text-sm font-extrabold text-[#1C1917]">
+                        Upload Payment Screenshot (Admin Approval)
+                      </h3>
+                    </div>
+                    {!showScreenshotForm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowScreenshotForm(true)}
+                        className="text-xs font-bold text-[#FF6A39] hover:underline"
+                      >
+                        Upload Now
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#1C1917]/60 mb-3">
+                    If bank check is delayed or not detected automatically, simply upload your payment receipt screenshot. The admin will verify and approve your profile from the backend.
+                  </p>
+
+                  {(showScreenshotForm || verificationError) && (
+                    <div className="space-y-3 pt-2 border-t border-[#FF6A39]/15">
+                      {screenshotPreview ? (
+                        <div className="relative rounded-2xl overflow-hidden border-2 border-[#FF6A39]/30 shadow-md bg-white">
+                          <img
+                            src={screenshotPreview}
+                            alt="Receipt"
+                            className="w-full max-h-56 object-contain mx-auto"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScreenshotFile(null);
+                              setScreenshotPreview('');
+                            }}
+                            className="absolute top-2 right-2 bg-black/75 hover:bg-black text-white text-xs px-3 py-1 rounded-full font-bold shadow"
+                          >
+                            ✕ Change
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          onClick={() => fileInputRef.current?.click()}
+                          className="border-2 border-dashed border-[#FF6A39]/30 hover:border-[#FF6A39] rounded-2xl p-5 text-center cursor-pointer bg-white/50 hover:bg-white/80 transition-all"
+                        >
+                          <Upload size={28} className="mx-auto text-[#FF6A39] mb-1.5" />
+                          <span className="text-xs font-bold text-[#1C1917]">
+                            Click to select payment screenshot
+                          </span>
+                          <p className="text-[10px] text-[#1C1917]/40 mt-0.5">
+                            Receipt from GPay, PhonePe, Paytm, or Mobile Banking
+                          </p>
+                        </div>
+                      )}
+
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            setScreenshotFile(file);
+                            setScreenshotPreview(URL.createObjectURL(file));
+                          }
+                        }}
+                        className="hidden"
+                      />
+
+                      <button
+                        type="button"
+                        disabled={!screenshotFile || uploadingManual}
+                        onClick={handleScreenshotSubmit}
+                        className="w-full bg-[#1C1917] hover:bg-black disabled:opacity-50 text-white rounded-xl py-3 px-4 font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {uploadingManual ? (
+                          <>
+                            <RefreshCw size={14} className="animate-spin" />
+                            <span>Submitting Screenshot for Review...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Submit Screenshot for Admin Approval</span>
+                            <ArrowRight size={14} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            </>
           )}
+        </div>
+
+        {/* Back Link */}
+        <div className="text-center mt-6">
+          <Link
+            href="/"
+            className="text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
+          >
+            ← Back to Cupid Home
+          </Link>
         </div>
       </div>
     </div>

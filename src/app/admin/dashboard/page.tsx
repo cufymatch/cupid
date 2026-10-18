@@ -1193,10 +1193,10 @@ export default function AdminDashboard() {
   const maxUsers = Math.max(...monthlyUserHistory.map(h => Math.max(h.joined, h.left)), 5);
 
   const STAT_CARDS = [
-    { label: 'Total Members', value: stats.total,    icon: Users,        bg: '#EDE9FE', color: '#7C3AED' },
+    { label: 'Total Members', value: stats.total,    icon: Users,        bg: '#FFF0EB', color: '#FF6A39' },
     { label: 'Pending Review', value: stats.pending,  icon: Clock,        bg: '#FEF3C7', color: '#D97706' },
     { label: 'Active Profiles', value: stats.approved, icon: CheckCircle, bg: '#D1FAE5', color: '#059669' },
-    { label: 'Archived / Expired', value: stats.archive, icon: Archive, bg: '#FFECE5', color: '#FF6A39' },
+    { label: 'Archived / Expired', value: stats.archive, icon: Archive, bg: '#FFECE5', color: '#581C3F' },
   ];
 
   return (
@@ -1329,19 +1329,19 @@ export default function AdminDashboard() {
           {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'agents', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
               style={{
-                padding: '8px 22px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600,
-                background: filter === f ? 'white' : 'transparent',
-                color: filter === f ? '#111827' : '#6B7280',
-                boxShadow: filter === f ? '0 1px 6px rgba(0,0,0,0.08)' : 'none',
-                transition: 'all 0.18s',
+                padding: '8px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                background: filter === f ? '#09090B' : 'transparent',
+                color: filter === f ? '#FFFFFF' : '#71717A',
+                boxShadow: filter === f ? '0 4px 12px rgba(0,0,0,0.12)' : 'none',
+                transition: 'all 0.18s ease',
                 display: 'flex', alignItems: 'center', gap: 6
               }}>
               {f === 'overview' ? '📊 Overview' : f === 'archive' ? '📁 Archive' : f === 'verification' ? '✨ Verification' : f === 'settings' ? '⚙️ Settings' : f === 'reports' ? '🚨 Reports' : f === 'agents' ? '🤝 Agents' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
-                <span style={{ background: '#FF6A39', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.pending}</span>
+                <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.pending}</span>
               )}
               {f === 'verification' && stats.verification > 0 && (
-                <span style={{ background: '#FF6A39', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.verification}</span>
+                <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.verification}</span>
               )}
               {f === 'reports' && stats.reports > 0 && (
                 <span style={{ background: '#DC2626', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.reports}</span>
@@ -2075,6 +2075,16 @@ export default function AdminDashboard() {
                               </span>
                             );
                           })()}
+                          {(() => {
+                            const isAuto = p.prompts?.find((pr: any) => pr.question === '_metadata_auto_approved')?.answer === 'true';
+                            const utr = p.prompts?.find((pr: any) => pr.question === '_metadata_utr')?.answer;
+                            if (!isAuto && !utr) return null;
+                            return (
+                              <span style={{ fontSize: 11, fontWeight: 800, background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', borderRadius: 999, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                ⚡ Auto-Approved via UPI {utr ? `(UTR: ${utr})` : ''}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>
@@ -2718,15 +2728,15 @@ const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupid-swip
 
 const getFakePhotosEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
-  <div style="background: linear-gradient(135deg, #7C3AED, #C026D3); padding: 40px 20px; text-align: center; color: white;">
+  <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Please Upload Real Photos 📸</h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your profile photos need to be updated.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
     <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin-top: 0;">Hi ${name},</h2>
     <p style="font-size: 15px; color: #4B5563;">Our team reviewed your profile and found that the uploaded photos do not appear genuine. All photos must be real, clear photos of you.</p>
-    <div style="background-color: #FAF5FF; border: 1px solid rgba(124,58,237,0.15); border-radius: 12px; padding: 20px; margin: 24px 0;">
-      <h3 style="margin: 0 0 8px 0; color: #7C3AED; font-size: 16px; font-weight: 700;">Valid photo requirements:</h3>
+    <div style="background-color: #FFF5F2; border: 1px solid rgba(255,106,57,0.25); border-radius: 12px; padding: 20px; margin: 24px 0;">
+      <h3 style="margin: 0 0 8px 0; color: #FF6A39; font-size: 16px; font-weight: 700;">Valid photo requirements:</h3>
       <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #4B5563;">
         <li style="margin-bottom: 6px;">A clear, recent photo of your actual face</li>
         <li style="margin-bottom: 6px;">No stock photos, celebrity photos, or random internet images</li>
@@ -2735,7 +2745,7 @@ const getFakePhotosEmailHtml = (name: string, origin = 'https://cupid-swipe.verc
     </div>
     <p style="font-size: 15px; color: #4B5563;">You can log back in and update your photos — your account is NOT permanently deleted. Once you resubmit, it goes back to pending review automatically.</p>
     <div style="text-align: center; margin-top: 24px;">
-      <a href="${origin}/signup" target="_blank" style="background: linear-gradient(135deg, #7C3AED, #C026D3); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block;">Update My Photos →</a>
+      <a href="${origin}/signup" target="_blank" style="background: linear-gradient(135deg, #FF7E53, #FF5A26); color: white; text-decoration: none; padding: 12px 30px; border-radius: 50px; font-weight: 700; font-size: 14px; display: inline-block;">Update My Photos →</a>
     </div>
     <p style="font-size: 14px; color: #9CA3AF; margin-top: 24px; margin-bottom: 0;">Once you upload your real photos and resubmit, your profile goes back into the review queue automatically.</p>
   </div>

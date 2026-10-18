@@ -13,8 +13,8 @@ export default function MaintenanceWrapper({ children }: { children: React.React
     return <>{children}</>;
   }
 
-  // Active by default unless NEXT_PUBLIC_MAINTENANCE_MODE is explicitly set to 'false'
-  const isMaintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE !== 'false';
+  // Halt removed - Cupid app is LIVE by default (only active if explicitly set to 'true')
+  const isMaintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true';
 
   if (!isMaintenanceMode) {
     return <>{children}</>;
@@ -39,7 +39,7 @@ export default function MaintenanceWrapper({ children }: { children: React.React
       y: 0, 
       scale: 1,
       transition: {
-        type: 'spring',
+        type: 'spring' as const,
         damping: 22,
         stiffness: 280,
       }

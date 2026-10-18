@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=Nunito:wght@800;900&family=Outfit:wght@500;600;700;800;900&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
 @import "tailwindcss";
 
@@ -7,9 +7,13 @@
   --cupid-orange: #FF6A39;
   --cupid-orange-hover: #E05325;
   --cupid-purple: #581C3F;
+  --cupid-plum: #581C3F;
   --cupid-text: #1C1917;
-  --font-editorial: 'Playfair Display', serif;
+  --font-editorial: 'Fraunces', 'Playfair Display', serif;
+  --font-dating: 'Fraunces', 'Playfair Display', serif;
   --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --cupid-gradient-primary: linear-gradient(135deg, #FF7E53 0%, #FF5A26 100%);
+  --cupid-gradient-warm: linear-gradient(135deg, #581C3F 0%, #FF6A39 100%);
 }
 
 body {
@@ -18,6 +22,45 @@ body {
   color: var(--cupid-text);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Modern Dating Platform Typography (Hinge / Raya Style) */
+.font-dating-question {
+  font-family: 'Fraunces', 'Playfair Display', serif;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.font-dating-subtitle {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+
+.font-dating-label {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Bulletproof Question Step Transition for Mobile (Always visible, never blank) */
+@keyframes stepFadeIn {
+  0% {
+    opacity: 0.7;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-fade-in {
+  animation: stepFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
 }
 
 /* Animated Mesh Gradient Background */
@@ -596,3 +639,75 @@ body {
   90% { opacity: 0.3; }
   100% { transform: translateY(-120px) rotate(20deg); opacity: 0; }
 }
+
+/* Cupid Signature Warm Gradient Buttons & Shapes */
+.btn-cupid-gradient {
+  background: linear-gradient(135deg, #FF7E53 0%, #FF5A26 100%);
+  color: #FFFFFF;
+  padding: 16px 32px;
+  border-radius: 9999px;
+  font-weight: 800;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 10px 28px rgba(255, 90, 38, 0.35);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-cupid-gradient:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(255, 90, 38, 0.45);
+}
+
+.btn-cupid-gradient:active {
+  transform: translateY(0);
+}
+
+.hex-node {
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  transition: all 0.4s ease;
+}
+
+@keyframes orbit-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-ccw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.orbit-cw {
+  animation: orbit-cw 30s linear infinite;
+}
+
+.orbit-ccw {
+  animation: orbit-ccw 25s linear infinite;
+}
+
+.counter-orbit {
+  animation: orbit-ccw 30s linear infinite;
+}
+
+.pill-stepper-active {
+  width: 28px;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #581C3F 0%, #FF6A39 100%);
+  transition: all 0.3s ease;
+}
+
+.pill-stepper-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #E2E8F0;
+  transition: all 0.3s ease;
+}
+

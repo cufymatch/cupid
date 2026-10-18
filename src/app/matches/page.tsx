@@ -265,20 +265,20 @@ export default function MatchesPage() {
         
         {/* Header & Tabs */}
         <div style={{ marginBottom: 28 }}>
-          <h1 style={{ fontFamily: 'Georgia,serif', fontSize: 32, fontWeight: 700, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-            Connections <Sparkles size={24} color="#FF6A39" fill="#FF6A39" />
+          <h1 style={{ fontFamily: 'var(--font-editorial), Georgia, serif', fontSize: 32, fontWeight: 800, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+            Connections <Sparkles size={24} color="#FF5722" fill="#FF5722" />
           </h1>
           
           {/* Tab Selector */}
-          <div style={{ display: 'flex', gap: 10, background: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(10px)', padding: 5, borderRadius: 14, border: '1px solid rgba(28,25,23,0.06)' }}>
+          <div style={{ display: 'flex', gap: 10, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', padding: 6, borderRadius: 16, border: '1px solid rgba(28,25,23,0.06)' }}>
             <button 
               onClick={() => setActiveTab('matches')} 
               style={{
-                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                transition: 'background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease',
+                flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                transition: 'all 0.2s ease',
                 background: activeTab === 'matches' ? 'white' : 'transparent',
-                color: activeTab === 'matches' ? '#FF6A39' : '#6B7280',
-                boxShadow: activeTab === 'matches' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
+                color: activeTab === 'matches' ? '#FF5722' : '#6B7280',
+                boxShadow: activeTab === 'matches' ? '0 4px 14px rgba(255,87,34,0.15)' : 'none',
               }}
             >
               Matches ({matches.length})
@@ -286,11 +286,11 @@ export default function MatchesPage() {
             <button 
               onClick={() => setActiveTab('likes')} 
               style={{
-                flex: 1, padding: '10px 16px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                transition: 'background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease',
+                flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                transition: 'all 0.2s ease',
                 background: activeTab === 'likes' ? 'white' : 'transparent',
-                color: activeTab === 'likes' ? '#FF6A39' : '#6B7280',
-                boxShadow: activeTab === 'likes' ? '0 4px 12px rgba(28,25,23,0.05)' : 'none',
+                color: activeTab === 'likes' ? '#FF5722' : '#6B7280',
+                boxShadow: activeTab === 'likes' ? '0 4px 14px rgba(255,87,34,0.15)' : 'none',
               }}
             >
               Likes You ({likesYou.length})
