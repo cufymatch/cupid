@@ -231,11 +231,7 @@ export default function LoginPage() {
           {/* Header / Brand */}
           <div className="text-center mb-8">
             <div onClick={handleLogoClick} className="inline-flex flex-col items-center gap-3 group cursor-pointer">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                  <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-                </svg>
-              </div>
+              <img src="/logo.png" alt="Cupid Logo" className="w-14 h-14 rounded-2xl object-contain shadow-md group-hover:scale-105 transition-transform duration-300" />
               <span className="font-sans text-3xl font-black tracking-tight text-[#1C1917]">Cupid</span>
             </div>
             <h1 className="text-2xl font-black text-[#1C1917] mt-6 tracking-tight">Welcome Back</h1>

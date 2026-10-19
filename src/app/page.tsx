@@ -521,11 +521,11 @@ export default function LandingPage() {
         <ThemeColor color="#E36833" />
         <div className="relative flex flex-col items-center">
           <motion.div
-            animate={{ scale: [1, 1.12, 1], opacity: [0.85, 1, 0.85] }}
-            transition={{ repeat: Infinity, duration: 1.1, ease: 'easeInOut' }}
-            className="w-20 h-20 rounded-3xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-2xl"
+            animate={{ scale: [1, 1.08, 1], opacity: [0.9, 1, 0.9] }}
+            transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
+            className="w-24 h-24 rounded-3xl overflow-hidden shadow-2xl"
           >
-            <Heart size={40} className="text-white fill-white drop-shadow-md" />
+            <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
           </motion.div>
           <motion.span 
             initial={{ opacity: 0 }}
@@ -890,11 +890,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/60 backdrop-blur-md border-b border-[#1C1917]/5 shadow-[0_2px_20px_-5px_rgba(28,25,23,0.03)] transition-all hero-animate-1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 h-24 flex items-center justify-between">
           <div onClick={handleLogoClick} className="flex items-center gap-2 sm:gap-3 cursor-pointer group" title="Double-click for Admin, Triple-click for Agent Access">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-white sm:w-[22px] sm:h-[22px]">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-              </svg>
-            </div>
+            <img src="/logo.png" alt="Cupid Logo" className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl object-contain shadow-md group-hover:scale-105 transition-transform duration-300" />
             <span className="font-sans text-xl sm:text-2xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
           </div>
 
@@ -1351,11 +1347,7 @@ export default function LandingPage() {
       <footer className="py-16 border-t border-gray-100 bg-[#FCFBF7] relative z-10">
         <div className="max-w-7xl mx-auto px-6 md:px-12 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-              </svg>
-            </div>
+            <img src="/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-lg object-contain shadow" />
             <span className="font-sans text-xl font-extrabold text-[#1C1917]">Cupid</span>
           </div>
 

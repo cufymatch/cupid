@@ -189,9 +189,7 @@ export default function Navbar({ active }: NavProps) {
       }}>
         {/* Logo */}
         <Link href="/browse" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 12, background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(255,106,57,0.35)' }}>
-            <Heart size={17} color="white" fill="white" />
-          </div>
+          <img src="/logo.png" alt="Cupid Logo" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }} />
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#1C1917' }}>Cupid</span>
         </Link>
 
@@ -311,9 +309,7 @@ export default function Navbar({ active }: NavProps) {
 
       {/* ─── Premium App Top Brand Header (Only visible in PWA mode) ─── */}
       <div className="app-top-brand">
-        <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(255,106,57,0.35)' }}>
-          <Heart size={15} color="white" fill="white" />
-        </div>
+        <img src="/logo.png" alt="Cupid Logo" style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain' }} />
         <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#1C1917' }}>Cupid</span>
       </div>
 

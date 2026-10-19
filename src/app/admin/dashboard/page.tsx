@@ -1294,9 +1294,7 @@ export default function AdminDashboard() {
       {/* Top bar */}
       <div style={{ background: 'white', borderBottom: '1px solid #E5E7EB', padding: '14px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 1px 6px rgba(0,0,0,0.04)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Heart size={18} color="white" fill="white" />
-          </div>
+          <img src="/logo.png" alt="Cupid Logo" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }} />
           <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827' }}>Cupid Admin</span>
           <span style={{ fontSize: 11, background: '#FFF3E0', color: '#E65100', borderRadius: 6, padding: '3px 10px', fontWeight: 700, letterSpacing: '0.05em' }}>DASHBOARD</span>
         </div>

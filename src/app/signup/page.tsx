@@ -1135,11 +1135,7 @@ export default function SignupPage() {
 
             {/* Cupid Logo Brand in Center */}
             <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                  <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0 .15 1.09A4 4 0 0 0 3 10a4 4 0 0 0 0 4 4 4 0 0 0 5.15 2.91A4 4 0 0 0 12 22a4 4 0 0 0 4-4 4 4 0 0 0-.15-1.09A4 4 0 0 0 21 14a4 4 0 0 0 0-4 4 4 0 0 0-5.15-2.91A4 4 0 0 0 12 2zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>
-                </svg>
-              </div>
+              <img src="/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
               <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
             </div>
 

@@ -303,9 +303,7 @@ export default function PaymentPage() {
         {/* Header */}
         <div className="text-center mb-6">
           <Link href="/" className="inline-flex items-center gap-2 mb-2 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
-              <Heart size={20} className="text-white fill-white" />
-            </div>
+            <img src="/logo.png" alt="Cupid Logo" className="w-10 h-10 rounded-2xl object-contain shadow-md group-hover:scale-105 transition-transform duration-300" />
             <span className="font-serif text-2xl font-black tracking-tight text-[#1C1917]">Cupid</span>
           </Link>
 
