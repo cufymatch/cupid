@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Cupid" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cupid_orange</item>
+        <item name="colorPrimaryVariant">@color/cupid_purple</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:windowBackground">@color/cupid_bg</item>
+        <item name="android:statusBarColor">@color/cupid_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>

@@ -521,8 +521,8 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // App Launch Loading Screen (plays 2-sec loop of user loading.mp4 video on launch)
-  if (checkingAuth && isAppMode) {
+  // App Launch Loading Screen (plays full screen loading.mp4 video on launch)
+  if (checkingAuth) {
     return <CupidLoading fullScreen />;
   }
 

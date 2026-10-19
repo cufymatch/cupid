@@ -20,6 +20,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import android.window.SplashScreenView;
 
 import android.content.SharedPreferences;
 import androidx.activity.OnBackPressedCallback;
@@ -49,6 +50,11 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
+
+        // Remove Android 12+ system splash screen instantly so full-screen loading video plays with 0 delay
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSplashScreen().setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
+        }
 
         // Customize Status Bar for seamless Cupid brand aesthetic
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
