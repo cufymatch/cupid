@@ -149,14 +149,45 @@ const BG = `
   .chip-filter:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
   .flash-green { animation: bgFlashGreen 0.6s ease both; }
   .flash-red   { animation: bgFlashRed   0.6s ease both; }
+  .cupid-mobile-dock { display: flex !important; }
+  @media (min-width: 900px) {
+    .cupid-mobile-dock { display: none !important; }
+  }
 `;
 
 export default function BrowsePage() {
   const router = useRouter();
-  const [profiles, setProfiles] = useState<any[]>([]);
-  const [idx, setIdx] = useState(0);
+  const [profiles, setProfiles] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_browse_profiles');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [idx, setIdx] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+        if (cachedIdx) return parseInt(cachedIdx, 10) || 0;
+      } catch {}
+    }
+    return 0;
+  });
   const [imgIdx, setImgIdx] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_browse_profiles');
+        if (cached && JSON.parse(cached)?.length > 0) return false;
+      } catch {}
+    }
+    return true;
+  });
   const [myId, setMyId] = useState('');
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>(DF);
@@ -877,19 +908,27 @@ export default function BrowsePage() {
                       width: 52,
                       height: 52,
                       borderRadius: 16,
-                      background: '#1C1917',
-                      border: 'none',
+                      background: '#FFFFFF',
+                      border: '1.5px solid rgba(239, 68, 68, 0.2)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      color: 'white',
+                      color: '#EF4444',
                       transition: 'all 0.2s',
-                      boxShadow: '0 4px 14px rgba(0,0,0,0.14)',
+                      boxShadow: '0 4px 14px rgba(239,68,68,0.1)',
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.background = '#FEF2F2';
+                      e.currentTarget.style.transform = 'scale(1.06)';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.background = '#FFFFFF';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                     title="Pass"
                   >
-                    <CupidCrossIcon size={20} />
+                    <X size={22} strokeWidth={2.8} />
                   </button>
 
                   <button
@@ -902,7 +941,7 @@ export default function BrowsePage() {
                       height: 52,
                       borderRadius: 16,
                       background: 'linear-gradient(135deg, #2D142C 0%, #1C1917 100%)',
-                      border: '1.5px solid rgba(255,106,57,0.4)',
+                      border: '1.5px solid #FF6A39',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -919,7 +958,7 @@ export default function BrowsePage() {
                     }}
                     title="Hold for Elite Like (1-100 Interest Meter)"
                   >
-                    <CupidEliteFlameIcon size={22} />
+                    <Flame size={22} color="#FF6A39" fill="#FBBF24" strokeWidth={2} />
                     <span>Hold for Elite</span>
                   </button>
 
@@ -931,7 +970,7 @@ export default function BrowsePage() {
                       flex: 1,
                       height: 52,
                       borderRadius: 16,
-                      background: '#1C1917',
+                      background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
                       border: 'none',
                       display: 'flex',
                       alignItems: 'center',
@@ -941,12 +980,12 @@ export default function BrowsePage() {
                       fontSize: 13,
                       fontWeight: 700,
                       gap: 8,
-                      boxShadow: '0 6px 20px rgba(255,106,57,0.3)',
+                      boxShadow: '0 6px 20px rgba(255,106,57,0.35)',
                       transition: 'all 0.2s',
                     }}
                     title="Cupid Like"
                   >
-                    <CupidHeartIcon size={24} />
+                    <Heart size={22} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
                     <span>Like</span>
                   </button>
 
@@ -1164,159 +1203,160 @@ export default function BrowsePage() {
                 )}
                 
                 {/* Spacer for bottom nav & floating dock */}
-                <div style={{ height: 220 }} />
-              </div>
-              
-              {/* Floating Action Dock (Custom Cupid UI) - positioned above mobile bottom navbar */}
-              <div style={{
-                position: 'fixed',
-                bottom: 84,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 999998,
-                display: 'flex',
-                justifyContent: 'center',
-                gap: 16,
-                alignItems: 'center',
-                background: 'rgba(255, 255, 255, 0.94)',
-                backdropFilter: 'blur(30px)',
-                WebkitBackdropFilter: 'blur(30px)',
-                padding: '10px 18px',
-                borderRadius: 28,
-                border: '1px solid rgba(255, 255, 255, 0.9)',
-                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.14)',
-              }}>
-                {/* 1. Pass / Dislike (Dark Squircle with Custom Cross) */}
-                <button
-                  className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
-                  onClick={handlePassWithAnim}
-                  title="Pass"
-                  style={{
-                    width: 54,
-                    height: 54,
-                    borderRadius: 18,
-                    background: '#1C1917',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    color: '#FFFFFF',
-                    transition: 'all 0.18s ease',
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.transform = 'scale(1.08)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(239, 68, 68, 0.35)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.transform = 'scale(1)';
-                    e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.18)';
-                  }}
-                >
-                  <CupidCrossIcon size={22} />
-                </button>
-
-                {/* 2. Elite Like (Hold for up to 2.5s meter from 1 to 100) */}
-                <button
-                  onPointerDown={startEliteHold}
-                  onPointerUp={endEliteHold}
-                  onPointerLeave={endEliteHold}
-                  onContextMenu={e => e.preventDefault()}
-                  title="Hold for Elite Like (1-100 Interest Meter)"
-                  style={{
-                    height: 54,
-                    padding: '0 16px',
-                    borderRadius: 18,
-                    background: 'linear-gradient(135deg, #2D142C 0%, #1C1917 100%)',
-                    border: '1.5px solid rgba(255,106,57,0.4)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    cursor: 'pointer',
-                    color: 'white',
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                    touchAction: 'none',
-                    transition: 'all 0.18s ease',
-                    boxShadow: '0 6px 20px rgba(255,106,57,0.25)',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.transform = 'scale(1.06)';
-                    e.currentTarget.style.borderColor = '#FF6A39';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.transform = 'scale(1)';
-                    e.currentTarget.style.borderColor = 'rgba(255,106,57,0.4)';
-                  }}
-                >
-                  <CupidEliteFlameIcon size={24} />
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1 }}>
-                    <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '-0.01em', color: '#FFF' }}>
-                      Elite Like
-                    </span>
-                    <span style={{ fontSize: 9, fontWeight: 700, color: '#FF9E7D', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>
-                      Hold 2.5s
-                    </span>
-                  </div>
-                </button>
-
-                {/* 3. Cupid Like (Custom Cupid Heart) */}
-                <button
-                  className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
-                  onClick={handleLikeWithAnim}
-                  disabled={acting}
-                  title="Cupid Like"
-                  style={{
-                    width: 58,
-                    height: 54,
-                    borderRadius: 18,
-                    background: '#1C1917',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.18s ease',
-                    boxShadow: '0 6px 20px rgba(255,106,57,0.3)',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.transform = 'scale(1.08)';
-                    e.currentTarget.style.boxShadow = '0 8px 26px rgba(255,106,57,0.5)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.transform = 'scale(1)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(255,106,57,0.3)';
-                  }}
-                >
-                  <CupidHeartIcon size={28} />
-                </button>
-
-                {/* 4. Full Profile Preview Shortcut */}
-                <button
-                  onClick={() => router.push(`/profile/${p.id}`)}
-                  title="View Full Profile"
-                  style={{
-                    width: 44,
-                    height: 54,
-                    borderRadius: 18,
-                    background: 'rgba(243, 244, 246, 0.8)',
-                    border: '1px solid rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    color: '#6B7280',
-                    transition: 'all 0.18s ease',
-                  }}
-                >
-                  <User size={19} strokeWidth={2.2} />
-                </button>
+                <div style={{ height: 160 }} />
               </div>
             </div>
           </>
         )}
       </div>
+
+      {/* ─── Floating Action Dock for Mobile (<900px) - FIXED TO SCREEN VIEWPORT ─── */}
+      {!loading && profiles.length > 0 && idx < profiles.length && p && (
+        <div
+          className="cupid-mobile-dock"
+          style={{
+            position: 'fixed',
+            bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 999998,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            background: 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(30px)',
+            WebkitBackdropFilter: 'blur(30px)',
+            padding: '10px 16px',
+            borderRadius: 28,
+            border: '1px solid rgba(255, 255, 255, 0.95)',
+            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.16)',
+          }}
+        >
+          {/* 1. Pass / Nope */}
+          <button
+            className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
+            onClick={handlePassWithAnim}
+            disabled={acting}
+            title="Pass"
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: 18,
+              background: '#FFFFFF',
+              border: '1.5px solid rgba(239, 68, 68, 0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: '#EF4444',
+              transition: 'all 0.18s ease',
+              boxShadow: '0 4px 14px rgba(239, 68, 68, 0.12)',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = 'scale(1.08)';
+              e.currentTarget.style.background = '#FEF2F2';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = 'scale(1)';
+              e.currentTarget.style.background = '#FFFFFF';
+            }}
+          >
+            <X size={24} strokeWidth={2.8} />
+          </button>
+
+          {/* 2. Elite Like (Hold for up to 2.5s meter from 1 to 100) */}
+          <button
+            onPointerDown={startEliteHold}
+            onPointerUp={endEliteHold}
+            onPointerLeave={endEliteHold}
+            onContextMenu={e => e.preventDefault()}
+            title="Hold for Elite Like (1-100 Interest Meter)"
+            style={{
+              height: 52,
+              padding: '0 16px',
+              borderRadius: 18,
+              background: 'linear-gradient(135deg, #2D142C 0%, #181517 100%)',
+              border: '1.5px solid #FF6A39',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              cursor: 'pointer',
+              color: 'white',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              touchAction: 'none',
+              transition: 'all 0.18s ease',
+              boxShadow: '0 6px 20px rgba(255, 106, 57, 0.28)',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+          >
+            <Flame size={24} color="#FF6A39" fill="#FBBF24" strokeWidth={2} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1 }}>
+              <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '-0.01em', color: '#FFFFFF' }}>
+                Elite Like
+              </span>
+              <span style={{ fontSize: 9, fontWeight: 800, color: '#FF7A45', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>
+                Hold 2.5s
+              </span>
+            </div>
+          </button>
+
+          {/* 3. Cupid Like */}
+          <button
+            className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+            onClick={handleLikeWithAnim}
+            disabled={acting}
+            title="Cupid Like"
+            style={{
+              width: 54,
+              height: 52,
+              borderRadius: 18,
+              background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.18s ease',
+              boxShadow: '0 8px 24px rgba(255, 106, 57, 0.45)',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = 'scale(1.08)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+          >
+            <Heart size={26} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
+          </button>
+
+          {/* 4. Full Profile Preview Shortcut */}
+          <button
+            onClick={() => router.push(`/profile/${p.id}`)}
+            title="View Full Profile"
+            style={{
+              width: 44,
+              height: 52,
+              borderRadius: 18,
+              background: '#F3F4F6',
+              border: '1px solid rgba(0,0,0,0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: '#4B5563',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            <User size={20} strokeWidth={2.2} />
+          </button>
+        </div>
+      )}
 
       {/* ─── Interactive Elite Like 2.5s Hold HUD Radial Dial ─── */}
       {isHoldingElite && (

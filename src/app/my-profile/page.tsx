@@ -12,7 +12,15 @@ const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooki
 
 export default function MyProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_my_profile_data');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'info' | 'lifestyle' | 'prompts' | 'settings'>('info');
   const [deleteConfirm, setDeleteConfirm] = useState('');

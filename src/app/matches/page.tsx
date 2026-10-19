@@ -28,10 +28,46 @@ const formatLatestMessageText = (content: string) => {
 
 export default function MatchesPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'matches' | 'likes'>('matches');
-  const [matches, setMatches] = useState<any[]>([]);
-  const [likesYou, setLikesYou] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'matches' | 'likes'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('tab') === 'likes' ? 'likes' : 'matches';
+    }
+    return 'matches';
+  });
+  const [matches, setMatches] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed.matches)) return parsed.matches;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [likesYou, setLikesYou] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed.likesYou)) return parsed.likesYou;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        if (cached) return false;
+      } catch {}
+    }
+    return true;
+  });
   const [myId, setMyId] = useState('');
   const [myProfile, setMyProfile] = useState<any>(null);
   const [showMatchModal, setShowMatchModal] = useState(false);
@@ -223,6 +259,14 @@ export default function MatchesPage() {
     syncTabFromUrl();
     window.addEventListener('popstate', syncTabFromUrl);
 
+    // Instant internal tab switch listener (from bottom navbar)
+    const handleTabSwitchEvent = (e: any) => {
+      if (e.detail === 'likes' || e.detail === 'matches') {
+        setActiveTab(e.detail);
+      }
+    };
+    window.addEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
+
     // 2. Fetch fresh data in the background
     loadData();
 
@@ -250,6 +294,8 @@ export default function MatchesPage() {
     setupPresence();
 
     return () => {
+      window.removeEventListener('popstate', syncTabFromUrl);
+      window.removeEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
       supabase.removeChannel(dbSub);
       if (presenceChannel) supabase.removeChannel(presenceChannel);
     };
@@ -378,15 +424,101 @@ export default function MatchesPage() {
             {/* MUTUAL MATCHES TAB — always mounted, visibility toggled instantly via CSS */}
             <div style={{ display: activeTab === 'matches' ? 'block' : 'none' }}>
               {matches.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
-                  <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
-                    <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(255,106,57,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Heart size={30} color="#FF6A39" />
-                    </div>
+                <div style={{
+                  textAlign: 'center',
+                  padding: '32px 24px 36px',
+                  background: 'rgba(255, 255, 255, 0.92)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
+                  borderRadius: 28,
+                  border: '1px solid rgba(28, 25, 23, 0.08)',
+                  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.05)',
+                  maxWidth: 440,
+                  margin: '0 auto',
+                }}>
+                  <div style={{
+                    width: '100%',
+                    maxWidth: 240,
+                    aspectRatio: '1/1',
+                    margin: '0 auto 18px',
+                    borderRadius: 22,
+                    overflow: 'hidden',
+                    boxShadow: '0 8px 24px rgba(255, 106, 57, 0.12)',
+                    border: '1px solid rgba(255, 106, 57, 0.15)',
+                    background: '#FFF9F5',
+                  }}>
+                    <img
+                      src="/cupid-empty-chats.jpg"
+                      alt="No conversations yet"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   </div>
-                  <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No active matches</h3>
-                  <p style={{ color: '#9CA3AF', fontSize: 14, marginBottom: 20 }}>Explore and like people to start chatting.</p>
-                  <button onClick={() => router.push('/browse')} className="btn-primary" style={{ padding: '10px 24px' }}>Discover Profiles</button>
+                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, Georgia, serif', fontSize: 22, fontWeight: 800, color: '#111827', marginBottom: 8, letterSpacing: '-0.02em' }}>
+                    No conversations yet
+                  </h3>
+                  <p style={{ color: '#6B7280', fontSize: 14, lineHeight: 1.5, margin: '0 auto 22px', maxWidth: 300, fontWeight: 500 }}>
+                    When you and someone like each other, your active chats, voice notes, and date plans appear right here!
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 300, margin: '0 auto' }}>
+                    <button
+                      onClick={() => router.push('/browse')}
+                      style={{
+                        width: '100%',
+                        height: 48,
+                        borderRadius: 24,
+                        background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+                        color: 'white',
+                        border: 'none',
+                        fontSize: 14,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        cursor: 'pointer',
+                        boxShadow: '0 6px 20px rgba(255, 106, 57, 0.35)',
+                        transition: 'all 0.18s ease',
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
+                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    >
+                      <Heart size={16} fill="white" />
+                      <span>Discover New Profiles</span>
+                    </button>
+                    <button
+                      onClick={() => router.push('/browse?openPref=true')}
+                      style={{
+                        width: '100%',
+                        height: 48,
+                        borderRadius: 24,
+                        background: 'white',
+                        color: '#1C1917',
+                        border: '1.5px solid rgba(28, 25, 23, 0.14)',
+                        fontSize: 14,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+                        transition: 'all 0.18s ease',
+                      }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.transform = 'scale(1.02)';
+                        e.currentTarget.style.borderColor = '#FF6A39';
+                        e.currentTarget.style.color = '#FF6A39';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.transform = 'scale(1)';
+                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.14)';
+                        e.currentTarget.style.color = '#1C1917';
+                      }}
+                    >
+                      <Sparkles size={16} color="#FF6A39" />
+                      <span>Tune Preferences & Filters</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -445,14 +577,101 @@ export default function MatchesPage() {
             {/* LIKES YOU TAB — always mounted, visibility toggled instantly via CSS */}
             <div style={{ display: activeTab === 'likes' ? 'block' : 'none' }}>
               {likesYou.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
-                  <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
-                    <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(255,106,57,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Sparkles size={30} color="#FF6A39" />
-                    </div>
+                <div style={{
+                  textAlign: 'center',
+                  padding: '32px 24px 36px',
+                  background: 'rgba(255, 255, 255, 0.92)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
+                  borderRadius: 28,
+                  border: '1px solid rgba(28, 25, 23, 0.08)',
+                  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.05)',
+                  maxWidth: 440,
+                  margin: '0 auto',
+                }}>
+                  <div style={{
+                    width: '100%',
+                    maxWidth: 240,
+                    aspectRatio: '1/1',
+                    margin: '0 auto 18px',
+                    borderRadius: 22,
+                    overflow: 'hidden',
+                    boxShadow: '0 8px 24px rgba(255, 106, 57, 0.12)',
+                    border: '1px solid rgba(255, 106, 57, 0.15)',
+                    background: '#FFF9F5',
+                  }}>
+                    <img
+                      src="/cupid-empty-likes.jpg"
+                      alt="You're new, no likes yet"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   </div>
-                  <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No likes yet</h3>
-                  <p style={{ color: '#9CA3AF', fontSize: 14 }}>When someone likes you, their profile will show up here!</p>
+                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, Georgia, serif', fontSize: 22, fontWeight: 800, color: '#111827', marginBottom: 8, letterSpacing: '-0.02em' }}>
+                    You're new, no likes yet
+                  </h3>
+                  <p style={{ color: '#6B7280', fontSize: 14, lineHeight: 1.5, margin: '0 auto 22px', maxWidth: 300, fontWeight: 500 }}>
+                    When someone likes or sends you an Elite Like, their profile will appear here. Start discovering people to get your first like sooner!
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 300, margin: '0 auto' }}>
+                    <button
+                      onClick={() => router.push('/browse')}
+                      style={{
+                        width: '100%',
+                        height: 48,
+                        borderRadius: 24,
+                        background: 'linear-gradient(135deg, #0D5C58 0%, #0F766E 100%)',
+                        color: 'white',
+                        border: 'none',
+                        fontSize: 14,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 16px rgba(13, 92, 88, 0.28)',
+                        transition: 'all 0.18s ease',
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
+                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    >
+                      <Sparkles size={16} fill="white" />
+                      <span>Discover New People</span>
+                    </button>
+                    <button
+                      onClick={() => router.push('/my-profile')}
+                      style={{
+                        width: '100%',
+                        height: 48,
+                        borderRadius: 24,
+                        background: 'white',
+                        color: '#1C1917',
+                        border: '1.5px solid rgba(28, 25, 23, 0.14)',
+                        fontSize: 14,
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+                        transition: 'all 0.18s ease',
+                      }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.transform = 'scale(1.02)';
+                        e.currentTarget.style.borderColor = '#FF6A39';
+                        e.currentTarget.style.color = '#FF6A39';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.transform = 'scale(1)';
+                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.14)';
+                        e.currentTarget.style.color = '#1C1917';
+                      }}
+                    >
+                      <Sparkles size={16} color="#FF6A39" />
+                      <span>Complete Profile for 3x Likes</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>

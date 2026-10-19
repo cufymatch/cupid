@@ -12,10 +12,37 @@ type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches'
 export default function Navbar({ active }: NavProps) {
   const router = useRouter();
   const [hasNotification, setHasNotification] = useState(false);
-  const [unreadLikesCount, setUnreadLikesCount] = useState(0);
-  const [unreadMsgsCount, setUnreadMsgsCount] = useState(0);
-  const [myProfile, setMyProfile] = useState<any>(null);
+  const [unreadLikesCount, setUnreadLikesCount] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return parseInt(sessionStorage.getItem('cupid_unread_likes') || '0', 10);
+    }
+    return 0;
+  });
+  const [unreadMsgsCount, setUnreadMsgsCount] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return parseInt(sessionStorage.getItem('cupid_unread_msgs') || '0', 10);
+    }
+    return 0;
+  });
+  const [myProfile, setMyProfile] = useState<any>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('cupid_nav_profile');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
   const [showProfilePreview, setShowProfilePreview] = useState(false);
+
+  useEffect(() => {
+    // Prefetch all key app routes immediately for 0ms lag-free transitions
+    router.prefetch('/browse');
+    router.prefetch('/matches');
+    router.prefetch('/matches?tab=likes');
+    router.prefetch('/matches?tab=matches');
+    router.prefetch('/my-profile');
+  }, [router]);
 
   useEffect(() => {
     let msgSub: any;
@@ -35,6 +62,7 @@ export default function Navbar({ active }: NavProps) {
           .maybeSingle();
         if (profile) {
           setMyProfile(profile);
+          sessionStorage.setItem('cupid_nav_profile', JSON.stringify(profile));
         }
       } catch (err) {
         console.error("Error fetching my profile in navbar:", err);
@@ -88,6 +116,8 @@ export default function Navbar({ active }: NavProps) {
 
           setUnreadMsgsCount(unreadMsgs);
           setUnreadLikesCount(pendingLikesCount);
+          sessionStorage.setItem('cupid_unread_likes', pendingLikesCount.toString());
+          sessionStorage.setItem('cupid_unread_msgs', unreadMsgs.toString());
           setHasNotification(unreadMsgs > 0 || pendingLikesCount > 0);
         } catch (e) {
           console.error("Error checking notifications:", e);
@@ -137,6 +167,20 @@ export default function Navbar({ active }: NavProps) {
       } else {
         router.push('/browse?openPref=true');
       }
+    }
+  };
+
+  const handleNavClick = (e: React.MouseEvent, key: string, href: string) => {
+    if (typeof window === 'undefined') return;
+    const currentPath = window.location.pathname;
+
+    // If currently on /matches and switching between likes and chats:
+    if (currentPath === '/matches' && (key === 'likes' || key === 'chats')) {
+      e.preventDefault();
+      const targetTab = key === 'likes' ? 'likes' : 'matches';
+      window.history.replaceState(null, '', href);
+      window.dispatchEvent(new CustomEvent('cupid-switch-match-tab', { detail: targetTab }));
+      return;
     }
   };
 
@@ -225,15 +269,21 @@ export default function Navbar({ active }: NavProps) {
           {NAV_ITEMS.map(({ key, label, isLogo, icon: Icon, href, hasBadge }) => {
             const isActive = getIsActive(key);
             return (
-              <Link key={key} href={href} style={{
-                textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 7,
-                padding: '8px 16px', borderRadius: 12,
-                background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
-                color: isActive ? '#FF6A39' : '#6B7280',
-                fontSize: 14, fontWeight: 700,
-                border: isActive ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
-                transition: 'all 0.18s',
-              }}>
+              <Link
+                key={key}
+                href={href}
+                onClick={(e) => handleNavClick(e, key, href)}
+                onMouseEnter={() => router.prefetch(href)}
+                style={{
+                  textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 7,
+                  padding: '8px 16px', borderRadius: 12,
+                  background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
+                  color: isActive ? '#FF6A39' : '#6B7280',
+                  fontSize: 14, fontWeight: 700,
+                  border: isActive ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
+                  transition: 'all 0.18s',
+                }}
+              >
                 <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   {isLogo ? (
                     <img
@@ -420,16 +470,22 @@ export default function Navbar({ active }: NavProps) {
         {NAV_ITEMS.map(({ key, label, isLogo, icon: Icon, href, hasBadge }) => {
           const isActive = getIsActive(key);
           return (
-            <Link key={key} href={href} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-              textDecoration: 'none', color: isActive ? '#FF6A39' : '#8C786E',
-              transition: 'all 0.18s ease',
-              transform: isActive ? 'scale(1.05)' : 'scale(1)',
-              padding: '6px 12px', borderRadius: 16,
-              background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
-              flex: 1,
-              maxWidth: 80,
-            }}>
+            <Link
+              key={key}
+              href={href}
+              onClick={(e) => handleNavClick(e, key, href)}
+              onMouseEnter={() => router.prefetch(href)}
+              style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                textDecoration: 'none', color: isActive ? '#FF6A39' : '#8C786E',
+                transition: 'all 0.18s ease',
+                transform: isActive ? 'scale(1.05)' : 'scale(1)',
+                padding: '6px 12px', borderRadius: 16,
+                background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
+                flex: 1,
+                maxWidth: 80,
+              }}
+            >
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {isLogo ? (
                   <div style={{
