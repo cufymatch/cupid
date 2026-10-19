@@ -87,13 +87,20 @@ export default function LoginPage() {
   return (
     <>
       {/* MOBILE APP VIEW (Visible on mobile screens < 768px) */}
-      <div className="block md:hidden fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-[#E36833] select-none">
+      <div 
+        className="block md:hidden fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden select-none"
+        style={{
+          background: 'radial-gradient(circle at 50% 28%, #FFA066 0%, #FF6A39 42%, #E36833 75%, #B8471D 100%)'
+        }}
+      >
         <ThemeColor color="#E36833" />
 
-        {/* Full-screen signup.png background */}
+        {/* Full-screen optimized background photo (89KB WebP with instant high-priority decoding) */}
         <img
-          src="/signup.png"
+          src="/signup.webp"
           alt="Cupid"
+          fetchPriority="high"
+          decoding="sync"
           className="absolute inset-0 w-full h-full object-cover object-top z-0"
         />
 

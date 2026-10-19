@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Shield } from 'lucide-react';
+import { isNativeApp } from '@/lib/isNativeApp';
 
 export default function CookieBanner() {
   const pathname = usePathname();
@@ -10,7 +11,11 @@ export default function CookieBanner() {
 
   useEffect(() => {
     if (pathname?.startsWith('/signup')) return;
-    // 1. Don't show inside standalone PWA / Native app mode
+    // 1. Don't show inside native app or standalone PWA
+    if (isNativeApp()) {
+      return;
+    }
+
     const inStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as any).standalone === true;
@@ -44,7 +49,7 @@ export default function CookieBanner() {
     setVisible(false);
   };
 
-  if (!visible || pathname?.startsWith('/signup')) return null;
+  if (!visible || isNativeApp() || pathname?.startsWith('/signup')) return null;
 
   return (
     <div

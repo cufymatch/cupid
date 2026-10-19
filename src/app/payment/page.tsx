@@ -111,7 +111,7 @@ export default function PaymentPage() {
           if (payload.new && (payload.new as any).status === 'approved') {
             setAutoApproved(true);
             setShowProcessingModal(false);
-            toast.success('⚡ Payment Verified! Account Approved!', { duration: 4000 });
+            toast.success('Payment Verified! Account Approved!', { duration: 4000 });
             setTimeout(() => {
               router.push('/browse');
             }, 1200);
@@ -209,7 +209,7 @@ export default function PaymentPage() {
       setTimeout(() => {
         setShowProcessingModal(false);
         setAutoApproved(true);
-        toast.success('🎉 Bank Payment Verified by YouPI-PG! Profile Activated!', { duration: 4000 });
+        toast.success('Bank Payment Verified by YouPI-PG! Profile Activated!', { duration: 4000 });
         setTimeout(() => {
           router.push(data.redirectUrl || '/browse');
         }, 1200);
@@ -326,7 +326,7 @@ export default function PaymentPage() {
                 <Check size={40} className="stroke-[3]" />
               </div>
               <h2 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-2">
-                Payment Verified! 🎉
+                Payment Verified!
               </h2>
               <p className="text-sm font-semibold text-emerald-700 mb-6">
                 Your profile is active for {activePlan.name}.

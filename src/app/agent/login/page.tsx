@@ -50,7 +50,7 @@ export default function AgentLoginPage() {
             </div>
             <span className="font-serif text-3xl font-extrabold tracking-tight text-[#1C1917]">Cupid Agent</span>
           </div>
-          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Agent Portal ✨</p>
+          <p className="text-sm font-bold text-[#1C1917]/50 uppercase tracking-widest mt-3">Agent Portal</p>
         </div>
 
         <div className="glass p-8 md:p-10">

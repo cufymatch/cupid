@@ -80,7 +80,7 @@ export default function PendingPage() {
             },
             (payload) => {
               if (payload.new && (payload.new as any).status === 'approved') {
-                toast.success('🎉 Profile Approved by Admin! Welcome to Cupid!', { duration: 4000 });
+                toast.success('Profile Approved by Admin! Welcome to Cupid!', { duration: 4000 });
                 setTimeout(() => router.push('/browse'), 1000);
               }
             }
@@ -124,7 +124,7 @@ export default function PendingPage() {
             {isSuspended ? (
               <>
                 <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-3">
-                  Account Suspended 🚫
+                  Account Suspended
                 </h1>
                 <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-8 max-w-[380px] mx-auto">
                   Your account has been suspended by the administrator for violating community guidelines.
@@ -145,7 +145,7 @@ export default function PendingPage() {
             ) : (
               <>
                 <h1 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-3">
-                  Profile Needs Attention ❌
+                  Profile Needs Attention
                 </h1>
                 <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-6 max-w-[380px] mx-auto">
                   Your profile was not approved. Please update your details or re-upload your payment proof.
@@ -155,13 +155,13 @@ export default function PendingPage() {
                     href="/signup"
                     className="btn-primary w-full py-3 text-center block text-sm font-extrabold"
                   >
-                    ✍️ Edit Profile & Resubmit
+                    Edit Profile & Resubmit
                   </Link>
                   <Link
                     href="/payment"
                     className="btn-secondary w-full py-3 text-center block text-sm font-extrabold"
                   >
-                    💳 Re-upload Payment Proof
+                    Re-upload Payment Proof
                   </Link>
                 </div>
                 <Link
@@ -183,7 +183,7 @@ export default function PendingPage() {
             </div>
 
             <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-2">
-              Payment Under Review 💕
+              Payment Under Review
             </h1>
 
             <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-6 max-w-[380px] mx-auto">
@@ -275,7 +275,7 @@ export default function PendingPage() {
                 href="/payment"
                 className="text-xs font-bold text-[#FF6A39] hover:underline"
               >
-                💳 Payment Page
+                Payment Page
               </Link>
               <span className="text-[#1C1917]/20">·</span>
               <Link

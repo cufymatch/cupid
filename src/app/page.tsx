@@ -6,7 +6,8 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
-import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff, Download } from 'lucide-react';
+import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff, Download, Home, User, X } from 'lucide-react';
+import { isNativeApp } from '@/lib/isNativeApp';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
@@ -44,7 +45,7 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillStyle = '#FF6A39';
       ctx.font = 'bold 36px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('💘 CUPID ORIGIN', w / 2, h * 0.28);
+      ctx.fillText('CUPID ORIGIN', w / 2, h * 0.28);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '900 64px Georgia';
@@ -89,7 +90,7 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 36px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('✨ INTENT FIRST', w / 2, h * 0.28);
+      ctx.fillText('INTENT FIRST', w / 2, h * 0.28);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '900 60px Georgia';
@@ -134,7 +135,7 @@ const ABOUT_BOOKS: BookCfg[] = [
       ctx.fillStyle = '#FF6A39';
       ctx.font = 'bold 36px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('❤️ 6200+ COUPLES', w / 2, h * 0.28);
+      ctx.fillText('6,200+ COUPLES', w / 2, h * 0.28);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '900 60px Georgia';
@@ -156,9 +157,9 @@ const ABOUT_BOOKS: BookCfg[] = [
 ];
 
 const TESTIMONIALS = [
-  { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy! 🧡', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
-  { name: 'Rohan Joshi', city: 'Delhi', text: 'Pehle laga pay karna scam hoga, but screenshot upload kiya toh 15-20 min me profile live go gayi. Delhi me aisi serious matches pehle kabhi nahi dekhi. Ekdum paisa vasool! 👍', img: 'https://images.unsplash.com/photo-1618018352910-72bdafdc52a6?w=300&q=80' },
-  { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee! 💯', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
+  { name: 'Kavya & Sid', city: 'Mumbai', text: 'Sach me Cupid baki apps se kaafi alag hai. Yahan koi fake profiles ya bots nahi milte. Verification process manual hai toh crowd bohot genuine hai. I met Sid here and we are so happy!', img: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?w=300&q=80' },
+  { name: 'Rohan Joshi', city: 'Delhi', text: 'Pehle laga pay karna scam hoga, but screenshot upload kiya toh 15-20 min me profile live go gayi. Delhi me aisi serious matches pehle kabhi nahi dekhi. Ekdum paisa vasool!', img: 'https://images.unsplash.com/photo-1618018352910-72bdafdc52a6?w=300&q=80' },
+  { name: 'Neha Sen', city: 'Bangalore', text: 'No bots, no ads. Ekdum clean Hinge-style experience. Verification fee filters out all time-wasters. Worth every rupee!', img: 'https://images.unsplash.com/photo-1607746882042-944635dfe10e?w=300&q=80' }
 ];
 
 // Verified campus building structures on stable Unsplash CDN (no Wikimedia Commons redirects)
@@ -189,6 +190,7 @@ export default function LandingPage() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppMode, setIsAppMode] = useState(false);
+  const [isNative, setIsNative] = useState(false);
   const [centerCollegeIdx, setCenterCollegeIdx] = useState(0);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
@@ -303,10 +305,14 @@ export default function LandingPage() {
     fetchAppConfig().then(setPrices);
   }, []);
 
-  // Check if standalone PWA mode or mobile viewport width
+  // Check if standalone PWA mode, native app, or mobile viewport width
   useEffect(() => {
     const checkAppMode = () => {
+      const native = isNativeApp();
+      setIsNative(native);
+
       const isStandalone =
+        native ||
         window.matchMedia('(display-mode: standalone)').matches ||
         (window.navigator as any).standalone === true ||
         window.innerWidth < 768; // Enable on mobile screen widths
@@ -462,13 +468,18 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Conditional Render: App Mode — signup.png full-screen + spring bottom sheet
-  if (isAppMode) {
-    return (
-      <div className="fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden bg-[#E36833] select-none">
+  return (
+    <>
+      {/* Mobile App View: Instantly visible on mobile (< 768px) and native app without waiting for hydration */}
+      <div 
+        className={isAppMode ? "fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden select-none" : "block md:hidden fixed inset-0 w-full h-full h-[100vh] h-[100dvh] overflow-hidden select-none"}
+        style={{
+          background: 'radial-gradient(circle at 50% 28%, #FFA066 0%, #FF6A39 42%, #E36833 75%, #B8471D 100%)'
+        }}
+      >
         <ThemeColor color="#E36833" />
 
-        {/* Full-screen signup.png */}
+        {/* Full-screen optimized background photo (89KB WebP with instant high-priority decoding) */}
         <motion.img
           initial={{ scale: 1, filter: 'blur(0px)' }}
           animate={{
@@ -476,8 +487,10 @@ export default function LandingPage() {
             filter: isNavigating ? 'blur(8px)' : 'blur(0px)'
           }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          src="/signup.png"
+          src="/signup.webp"
           alt="Cupid"
+          fetchPriority="high"
+          decoding="sync"
           className="absolute inset-0 w-full h-full object-cover object-top z-0"
         />
 
@@ -654,16 +667,18 @@ export default function LandingPage() {
                     <Link href="/privacy" className="underline">Privacy Policy</Link>
                   </p>
 
-                  <a
-                    href="/cupid.apk"
-                    download="Cupid.apk"
-                    className="mt-3.5 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/5 hover:bg-black/10 text-xs font-black text-[#1C1917] transition active:scale-95"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993s-.4483.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993s-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5838 8.4116 13.854 8 12 8s-3.5838.4116-5.1368 1.1396L4.8409 5.6366a.416.416 0 00-.5676-.1521.416.416 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
-                    </svg>
-                    <span>Download Official Android App (.apk)</span>
-                  </a>
+                  {!isNative && !isNativeApp() && (
+                    <a
+                      href="/cupid.apk"
+                      download="Cupid.apk"
+                      className="mt-3.5 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/5 hover:bg-black/10 text-xs font-black text-[#1C1917] transition active:scale-95"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993s-.4483.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993s-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5838 8.4116 13.854 8 12 8s-3.5838.4116-5.1368 1.1396L4.8409 5.6366a.416.416 0 00-.5676-.1521.416.416 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
+                      </svg>
+                      <span>Download Official Android App (.apk)</span>
+                    </a>
+                  )}
                 </div>
               </motion.div>
             ) : (
@@ -683,7 +698,7 @@ export default function LandingPage() {
                 </h2>
 
                 <p className="text-center text-xs text-[#581C3F]/70 mb-4 leading-relaxed max-w-[280px]">
-                  Sign in to continue your journey and find new connections ♡
+                  Sign in to continue your journey and find new connections.
                 </p>
 
                 <form onSubmit={handleAppLoginSubmit} className="w-full space-y-3">
@@ -751,63 +766,11 @@ export default function LandingPage() {
         </motion.div>
 
       </div>
-    );
-  }
 
-  // Web Mode Render (Original Desktop-Optimized Website)
-
-  return (
-    <div className="min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative">
+      {/* Web Mode Render (Original Desktop-Optimized Website) */}
+      <div className={isAppMode ? "hidden" : "hidden md:block min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative"}>
       <ThemeColor color="#FCFBF7" />
       
-      {/* PWA Install Banner */}
-      {!bannerDismissed && (
-        <div style={{
-          position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, width: 'calc(100% - 32px)', maxWidth: 520,
-          background: 'linear-gradient(135deg, #581C3F, #FF6A39)',
-          borderRadius: 20, padding: '14px 18px',
-          display: 'flex', alignItems: 'center', gap: 14,
-          boxShadow: '0 16px 50px rgba(255,106,57,0.45)',
-          animation: 'bannerSlideUp 0.5s cubic-bezier(0.16,1,0.3,1) both',
-        }}>
-          <style>{`@keyframes bannerSlideUp{from{opacity:0;transform:translate(-50%,40px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
-          <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Heart size={22} color="white" fill="white" />
-          </div>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 14, fontWeight: 700, color: 'white', margin: 0 }}>Get the Cupid App</p>
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', margin: '2px 0 0' }}>Smoother experience • Instant notifications</p>
-          </div>
-          {installPrompt ? (
-            <button
-              onClick={async () => {
-                if (!installPrompt) return;
-                installPrompt.prompt();
-                const { outcome } = await installPrompt.userChoice;
-                if (outcome === 'accepted') setBannerDismissed(true);
-                setInstallPrompt(null);
-              }}
-              style={{ background: 'white', color: '#FF6A39', border: 'none', borderRadius: 12, padding: '8px 16px', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
-            >
-              Install
-            </button>
-          ) : (
-            <button
-              onClick={() => router.push('/login')}
-              style={{ background: 'white', color: '#FF6A39', border: 'none', borderRadius: 12, padding: '8px 16px', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
-            >
-              Open App
-            </button>
-          )}
-          <button
-            onClick={() => setBannerDismissed(true)}
-            style={{ background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', fontSize: 16, flexShrink: 0 }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
       
       {/* Premium Loading Intro Overlay */}
       <div className="intro-overlay bg-[#FCFBF7]">
@@ -917,7 +880,7 @@ export default function LandingPage() {
 
               <div className="text-left px-2 mb-3">
                 <h3 className="text-2xl font-extrabold text-[#1C1917] tracking-tight">
-                  Hello, Priya 👋
+                  Hello, Priya
                 </h3>
               </div>
 
@@ -943,8 +906,8 @@ export default function LandingPage() {
                     </div>
                     <p className="text-[10px] text-white/70 font-bold uppercase tracking-wider">UX Designer • Bengaluru</p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      <span className="micro-tag">🎵 Carnatic Music</span>
-                      <span className="micro-tag">✈️ Explorer</span>
+                      <span className="micro-tag">Carnatic Music</span>
+                      <span className="micro-tag">Explorer</span>
                     </div>
                   </div>
                 </div>
@@ -961,7 +924,7 @@ export default function LandingPage() {
                 <div className="p-4 rounded-[26px] bg-white/50 border border-[#1C1917]/5 shadow-sm text-left space-y-3">
                   <h5 className="text-[10px] font-extrabold text-[#1C1917]/40 uppercase tracking-widest">About Priya</h5>
                   <div className="flex flex-wrap gap-1.5">
-                    {['📏 5\'4"', '🎓 IIM Graduate', '🍷 Socially', '🚭 Non-smoker', '♋ Cancer'].map((tag) => (
+                    {['5\'4"', 'IIM Graduate', 'Socially', 'Non-smoker', 'Cancer'].map((tag) => (
                       <span key={tag} className="px-3 py-1.5 rounded-xl bg-white border border-[#1C1917]/5 text-[11px] font-bold text-[#1C1917]/70 shadow-sm">
                         {tag}
                       </span>
@@ -982,7 +945,7 @@ export default function LandingPage() {
               {/* Floating Buttons */}
               <div className="absolute bottom-5 left-4 right-4 flex justify-center gap-4 z-30 pointer-events-auto">
                 <button className="w-12 h-12 rounded-full bg-white border border-[#1C1917]/5 shadow-lg flex items-center justify-center text-[#1C1917]/40 hover:text-red-500 hover:scale-110 active:scale-95 transition-all duration-300">
-                  <span className="text-xl font-bold">✕</span>
+                  <X size={18} />
                 </button>
                 <button className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] shadow-lg shadow-[#FF6A39]/20 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-all duration-300">
                   <Heart size={20} fill="currentColor" />
@@ -991,10 +954,10 @@ export default function LandingPage() {
 
               {/* Bottom Nav */}
               <div className="flex justify-around items-center pt-3 text-gray-500 border-t border-gray-100/10 mt-2">
-                <span className="text-xs font-bold text-[#FF6A39]">🏠</span>
-                <span className="text-xs font-bold">💬</span>
-                <span className="text-xs font-bold">❤️</span>
-                <span className="text-xs font-bold">👤</span>
+                <span className="text-[#FF6A39]"><Home size={15} /></span>
+                <span className="text-gray-400"><MessageCircle size={15} /></span>
+                <span className="text-gray-400"><Heart size={15} /></span>
+                <span className="text-gray-400"><User size={15} /></span>
               </div>
 
             </div>
@@ -1338,6 +1301,7 @@ export default function LandingPage() {
         </div>
       </footer>
 
-    </div>
+      </div>
+    </>
   );
 }

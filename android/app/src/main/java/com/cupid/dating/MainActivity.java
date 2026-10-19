@@ -31,7 +31,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://cupid-swipe.vercel.app";
+    private static final String APP_URL = "https://cupid-swipe.vercel.app?source=native_app";
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
     private static final int PERMISSIONS_REQUEST_CODE = 2001;
 
@@ -87,10 +87,19 @@ public class MainActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             cookieManager.setAcceptThirdPartyCookies(webView, true);
         }
+        cookieManager.setCookie("https://cupid-swipe.vercel.app", "is_cupid_native_app=true; path=/; max-age=31536000");
 
         // Set User-Agent indicating Official Cupid Native App
         String customUA = settings.getUserAgentString() + " CupidNativeApp/1.0.0 (Android)";
         settings.setUserAgentString(customUA);
+
+        // Add native bridge
+        webView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public boolean isNative() {
+                return true;
+            }
+        }, "CupidNativeBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override

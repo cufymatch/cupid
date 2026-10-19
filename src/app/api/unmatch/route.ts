@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     try {
       const { sendPushToUser } = await import('@/lib/push');
       await sendPushToUser(otherId, {
-        title: 'Connection Closed 💔',
+        title: 'Connection Closed',
         body: `${myName} unmatched with you.`,
         url: '/matches'
       });

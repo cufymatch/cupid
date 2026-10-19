@@ -2,15 +2,24 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Download, X, Sparkles, CheckCircle2 } from 'lucide-react';
+import { isNativeApp } from '@/lib/isNativeApp';
 
 export default function InstallPwaBanner() {
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [downloadStarted, setDownloadStarted] = useState(false);
+  const [inNativeApp, setInNativeApp] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     if (typeof window === 'undefined') return;
+
+    if (isNativeApp()) {
+      setInNativeApp(true);
+      return;
+    }
 
     // Check if user dismissed this session
     if (sessionStorage.getItem('cupid_apk_banner_dismissed')) {
@@ -26,8 +35,11 @@ export default function InstallPwaBanner() {
     setIsStandalone(inStandalone);
   }, []);
 
-  // Never show on signup, login, or admin routes to prevent covering buttons
+  // Never render during SSR or in native app or on signup, login, or admin routes
   if (
+    !mounted ||
+    inNativeApp ||
+    isNativeApp() ||
     isDismissed ||
     pathname?.startsWith('/signup') ||
     pathname?.startsWith('/login') ||

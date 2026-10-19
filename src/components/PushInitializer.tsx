@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { Bell, AlertTriangle } from 'lucide-react';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -163,7 +164,11 @@ export default function PushInitializer() {
         justifyContent: 'center', 
         flexShrink: 0 
       }}>
-        <span style={{ fontSize: 16 }}>{permission === 'denied' ? '⚠️' : '🔔'}</span>
+        {permission === 'denied' ? (
+          <AlertTriangle size={16} color="#EF4444" />
+        ) : (
+          <Bell size={16} color="#FF6A39" />
+        )}
       </div>
       
       <div style={{ flex: 1, minWidth: 0 }}>

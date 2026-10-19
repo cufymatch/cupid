@@ -13,13 +13,13 @@ const formatLatestMessageText = (content: string) => {
       const parsed = JSON.parse(content);
       const text = parsed.text || '';
       if (text.startsWith('sticker:')) {
-        return '🖼️ Sticker';
+        return 'Sticker';
       }
       return text;
     } catch (e) {}
   }
   if (content.startsWith('sticker:')) {
-    return '🖼️ Sticker';
+    return 'Sticker';
   }
   return content;
 };
@@ -216,7 +216,7 @@ export default function MatchesPage() {
       await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
       const { error: matchError } = await supabase.from('matches').insert({ user1_id: myId, user2_id: profile.id });
       if (matchError) throw matchError;
-      toast.success(`💕 Match created with ${profile.full_name}!`);
+      toast.success(`Match created with ${profile.full_name}!`);
       await loadData();
     } catch (err: any) {
       toast.error(err.message || 'Failed to match');
@@ -308,7 +308,11 @@ export default function MatchesPage() {
             <div style={{ display: activeTab === 'matches' ? 'block' : 'none' }}>
               {matches.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
-                  <div style={{ fontSize: 50, marginBottom: 16 }}>💔</div>
+                  <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
+                    <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(255,106,57,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Heart size={30} color="#FF6A39" />
+                    </div>
+                  </div>
                   <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No active matches</h3>
                   <p style={{ color: '#9CA3AF', fontSize: 14, marginBottom: 20 }}>Explore and like people to start chatting.</p>
                   <button onClick={() => router.push('/browse')} className="btn-primary" style={{ padding: '10px 24px' }}>Discover Profiles</button>
@@ -371,7 +375,11 @@ export default function MatchesPage() {
             <div style={{ display: activeTab === 'likes' ? 'block' : 'none' }}>
               {likesYou.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'rgba(255,255,255,0.4)', borderRadius: 24, border: '1px solid rgba(28,25,23,0.06)' }}>
-                  <div style={{ fontSize: 50, marginBottom: 16 }}>✨</div>
+                  <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
+                    <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(255,106,57,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Sparkles size={30} color="#FF6A39" />
+                    </div>
+                  </div>
                   <h3 style={{ fontFamily: 'Georgia,serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 8 }}>No likes yet</h3>
                   <p style={{ color: '#9CA3AF', fontSize: 14 }}>When someone likes you, their profile will show up here!</p>
                 </div>

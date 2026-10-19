@@ -401,7 +401,7 @@ export default function BrowsePage() {
           }).catch(err => console.error('Error triggering match push:', err));
         }
       } else {
-        toast.success('Liked! 💖', { duration: 1200 });
+        toast.success('Liked!', { duration: 1200 });
         // Trigger Like notification to the other user
         fetch('/api/push-notify', {
           method: 'POST',
@@ -550,7 +550,11 @@ export default function BrowsePage() {
         {/* Empty state */}
         {!p ? (
           <div style={{ textAlign:'center',maxWidth:320,marginTop:40 }}>
-            <div style={{ fontSize:64,marginBottom:16 }}>🌹</div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
+              <div style={{ width: 68, height: 68, borderRadius: 24, background: 'linear-gradient(135deg, rgba(255,106,57,0.15), rgba(88,28,63,0.15))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Heart size={34} color="#FF6A39" fill="#FF6A39" />
+              </div>
+            </div>
             <h3 style={{ fontFamily:'Georgia,serif',fontSize:22,fontWeight:700,color:'#111827',marginBottom:10 }}>You've seen everyone!</h3>
             <p style={{ color:'#9CA3AF',fontSize:14,marginBottom:24,lineHeight:1.6 }}>Check back soon as new verified members join daily.</p>
             <button onClick={()=>{ sessionStorage.removeItem('cupid_browse_profiles'); sessionStorage.removeItem('cupid_browse_idx'); load(myId,liked,filters); }} style={{ background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:50,padding:'12px 28px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8,boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
@@ -582,7 +586,7 @@ export default function BrowsePage() {
                   fontFamily: 'system-ui, sans-serif',
                   display: 'flex', alignItems: 'center', gap: 10
                 }}>
-                  💚 LIKE
+                  LIKE
                 </div>
               )}
               {swipeDirection === 'left' && (
@@ -604,7 +608,7 @@ export default function BrowsePage() {
                   fontFamily: 'system-ui, sans-serif',
                   display: 'flex', alignItems: 'center', gap: 10
                 }}>
-                  💔 NOPE
+                  NOPE
                 </div>
               )}
 
@@ -641,22 +645,22 @@ export default function BrowsePage() {
                   {/* Lifestyle & Dating Details */}
                   {(() => {
                     const tags = [
-                      { key: 'love_language', icon: '💖', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
-                      { key: 'ideal_date', icon: '☕', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
-                      { key: 'communication_style', icon: '💬', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
-                      { key: 'height', icon: '📏', value: p.height },
-                      { key: 'religion', icon: '🕉️', value: p.religion },
-                      { key: 'diet', icon: '🍲', value: p.diet },
-                      { key: 'zodiac', icon: '✨', value: p.zodiac },
-                      { key: 'drinking', icon: '🍷', value: p.drinking ? `Drinks: ${p.drinking}` : null },
-                      { key: 'smoking', icon: '🚬', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+                      { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                      { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                      { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
+                      { key: 'height', value: p.height },
+                      { key: 'religion', value: p.religion },
+                      { key: 'diet', value: p.diet },
+                      { key: 'zodiac', value: p.zodiac },
+                      { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                      { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
                     ].filter(t => t.value && shouldShow(p, t.key));
                     
                     return tags.length > 0 ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
                         {tags.map(t => (
-                          <span key={t.key} style={{ background: '#FFF5F2', border: '1px solid rgba(255,106,57,0.12)', color: '#FF6A39', borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <span>{t.icon}</span> {t.value}
+                          <span key={t.key} style={{ background: '#FFF5F2', border: '1px solid rgba(255,106,57,0.12)', color: '#FF6A39', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>
+                            {t.value}
                           </span>
                         ))}
                       </div>
@@ -735,22 +739,22 @@ export default function BrowsePage() {
                 {/* Lifestyle & Dating Details Pills */}
                 {(() => {
                   const tags = [
-                    { key: 'love_language', icon: '💖', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
-                    { key: 'ideal_date', icon: '☕', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
-                    { key: 'communication_style', icon: '💬', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
-                    { key: 'height', icon: '📏', value: p.height },
-                    { key: 'religion', icon: '🕉️', value: p.religion },
-                    { key: 'diet', icon: '🍲', value: p.diet },
-                    { key: 'zodiac', icon: '✨', value: p.zodiac },
-                    { key: 'drinking', icon: '🍷', value: p.drinking ? `Drinks: ${p.drinking}` : null },
-                    { key: 'smoking', icon: '🚬', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+                    { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                    { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                    { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
+                    { key: 'height', value: p.height },
+                    { key: 'religion', value: p.religion },
+                    { key: 'diet', value: p.diet },
+                    { key: 'zodiac', value: p.zodiac },
+                    { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                    { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
                   ].filter(t => t.value && shouldShow(p, t.key));
                   
                   return tags.length > 0 ? (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, background: 'rgba(255,255,255,0.5)', padding: '16px', borderRadius: 24, boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
                       {tags.map(t => (
-                        <span key={t.key} style={{ background: 'white', border: '1px solid rgba(0,0,0,0.05)', borderRadius: 20, padding: '6px 12px', fontSize: 13, fontWeight: 600, color: '#374151', display: 'inline-flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-                          {t.icon} {t.value}
+                        <span key={t.key} style={{ background: 'white', border: '1px solid rgba(0,0,0,0.05)', borderRadius: 20, padding: '6px 12px', fontSize: 13, fontWeight: 700, color: '#374151', display: 'inline-flex', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+                          {t.value}
                         </span>
                       ))}
                     </div>

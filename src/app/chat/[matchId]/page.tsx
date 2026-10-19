@@ -2,21 +2,21 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile } from 'lucide-react';
+import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile, Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const STICKERS = [
-  { url: '/stickers/1.gif', emoji: '👋' },
-  { url: '/stickers/2.gif', emoji: '💖' },
-  { url: '/stickers/3.gif', emoji: '😘' },
-  { url: '/stickers/4.gif', emoji: '🥰' },
-  { url: '/stickers/5.gif', emoji: '😭' },
-  { url: '/stickers/6.gif', emoji: '😡' },
-  { url: '/stickers/7.gif', emoji: '😳' },
-  { url: '/stickers/8.gif', emoji: '🕺' },
-  { url: '/stickers/9.gif', emoji: '💘' },
-  { url: '/stickers/10.gif', emoji: '💋' },
-  { url: '/stickers/11.gif', emoji: '🎉' }
+  { url: '/stickers/1.gif', label: 'Wave' },
+  { url: '/stickers/2.gif', label: 'Love' },
+  { url: '/stickers/3.gif', label: 'Kiss' },
+  { url: '/stickers/4.gif', label: 'Smile' },
+  { url: '/stickers/5.gif', label: 'Cry' },
+  { url: '/stickers/6.gif', label: 'Angry' },
+  { url: '/stickers/7.gif', label: 'Blush' },
+  { url: '/stickers/8.gif', label: 'Dance' },
+  { url: '/stickers/9.gif', label: 'Heart' },
+  { url: '/stickers/10.gif', label: 'Kisses' },
+  { url: '/stickers/11.gif', label: 'Party' }
 ];
 
 function parseMessageContent(content: string) {
@@ -342,7 +342,7 @@ export default function ChatPage() {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recipientId: otherUser.id, type: 'message', senderName: myName, content: 'Sent you a sticker 🖼️', url: `/chat/${matchId}` })
+          body: JSON.stringify({ recipientId: otherUser.id, type: 'message', senderName: myName, content: 'Sent you a sticker', url: `/chat/${matchId}` })
         }).catch(() => {});
       }
     } catch (err: any) {
@@ -363,7 +363,7 @@ export default function ChatPage() {
     setInputRows(1);
 
     const parsedParent = replyingTo ? parseMessageContent(replyingTo.content) : null;
-    const parentText = replyingTo ? (isStickerMsg(parsedParent!.text) ? '🖼️ Sticker' : parsedParent!.text) : '';
+    const parentText = replyingTo ? (isStickerMsg(parsedParent!.text) ? 'Sticker' : parsedParent!.text) : '';
     const tempId = `temp-${Date.now()}`;
     
     // Construct local reply block if replying to a message
@@ -487,7 +487,11 @@ export default function ChatPage() {
           {/* Empty state */}
           {messages.length === 0 && !loading && (
             <div style={{ textAlign:'center', padding:'28px 20px', background:'rgba(255,255,255,0.8)', backdropFilter:'blur(10px)', borderRadius:24, border:'1px solid rgba(255,106,57,0.12)', boxShadow:'0 4px 20px rgba(0,0,0,0.04)', maxWidth:320, margin:'20px auto' }}>
-              <div style={{ fontSize:38, marginBottom:10 }}>💕</div>
+              <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'center' }}>
+                <div style={{ width: 56, height: 56, borderRadius: 18, background: 'linear-gradient(135deg, rgba(255,106,57,0.15), rgba(88,28,63,0.15))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Heart size={26} color="#FF6A39" fill="#FF6A39" />
+                </div>
+              </div>
               <h3 style={{ fontFamily:'Georgia, serif', fontSize:17, fontWeight:700, color:'#111827', margin:'0 0 6px 0', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
                 It's a Connection! <Sparkles size={15} color="#FF6A39" fill="#FF6A39" />
               </h3>
@@ -667,7 +671,7 @@ export default function ChatPage() {
                   Replying to {replyingTo.sender_id === myId ? 'yourself' : (otherUser?.full_name || 'Someone')}
                 </div>
                 <div style={{ fontSize: 12, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {isStickerMsg(parsed.text) ? '🖼️ Sticker' : parsed.text}
+                  {isStickerMsg(parsed.text) ? 'Sticker' : parsed.text}
                 </div>
               </div>
               <button 

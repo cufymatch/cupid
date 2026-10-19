@@ -73,21 +73,21 @@ export async function POST(req: NextRequest) {
 
     switch (type) {
       case 'like':
-        title = 'New Like! 💖';
+        title = 'New Like!';
         body = `${senderRealName} liked your profile. Open Cupid to connect!`;
         targetUrl = '/browse';
         break;
       case 'match':
-        title = "It's a Match! 🔗";
+        title = "It's a Match!";
         body = `You and ${senderRealName} are now connected. Start chatting!`;
         targetUrl = '/matches';
         break;
       case 'message':
-        title = `${senderRealName} sent a message 💬`;
+        title = `${senderRealName} sent a message`;
         body = content || 'Sent you a message';
         break;
       case 'unmatch':
-        title = 'Connection Closed 💔';
+        title = 'Connection Closed';
         body = `${senderRealName} unmatched with you.`;
         targetUrl = '/matches';
         break;

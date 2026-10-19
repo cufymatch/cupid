@@ -346,14 +346,6 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
 
 const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking', 'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming', 'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'];
 
-const INTERESTS_EMOJIS: Record<string, string> = {
-  'Coffee dates': '☕', 'Hiking': '🥾', 'Travel': '✈️', 'Music': '🎵',
-  'Movies': '🎬', 'Cooking': '🍳', 'Reading': '📚', 'Gym': '🏋️',
-  'Art': '🎨', 'Photography': '📷', 'Dancing': '💃', 'Gaming': '🎮',
-  'Yoga': '🧘', 'Food': '🍔', 'Cricket': '🏏', 'Netflix': '📺',
-  'Pets': '🐶', 'Beaches': '🏖️', 'Mountains': '🏔️', 'Startups': '🚀'
-};
-
 const INTEREST_CATEGORIES = [
   {
     name: 'Active & Outdoors',
@@ -383,52 +375,52 @@ const PROMPTS_LIST = [
 ];
 
 const GOAL_ICONS: Record<string, string> = {
-  'Something Serious': '💝',
-  'Open to Dating': '✨',
-  'Life Partner': '💍',
-  'Marriage': '👰‍♀️',
-  'Friends First': '🤝'
+  'Something Serious': '',
+  'Open to Dating': '',
+  'Life Partner': '',
+  'Marriage': '',
+  'Friends First': ''
 };
 
 const LIFESTYLE_EMOJIS: Record<string, string> = {
-  'zodiac': '♈ Zodiac',
-  'religion': '📿 Religion',
-  'drinking': '🍷 Drinking',
-  'smoking': '🚬 Smoking',
-  'diet': '🥗 Diet',
-  'pets': '🐾 Pets',
-  'political_views': '🗳️ Politics'
+  'zodiac': 'Zodiac',
+  'religion': 'Religion',
+  'drinking': 'Drinking',
+  'smoking': 'Smoking',
+  'diet': 'Diet',
+  'pets': 'Pets',
+  'political_views': 'Politics'
 };
 
 const LOVE_LANGUAGES = [
-  'Words of Affirmation 💬',
-  'Quality Time ⏳',
-  'Physical Touch 🫂',
-  'Acts of Service 🛠️',
-  'Receiving Gifts 🎁'
+  'Words of Affirmation',
+  'Quality Time',
+  'Physical Touch',
+  'Acts of Service',
+  'Receiving Gifts'
 ];
 
 const COMMUNICATION_STYLES = [
-  'Constant Texter 📱',
-  'Phone Calls Lover 📞',
-  'Better In Person ☕',
-  'Memes & Reels Only 🎭'
+  'Constant Texter',
+  'Phone Calls Lover',
+  'Better In Person',
+  'Memes & Reels Only'
 ];
 
 const IDEAL_DATES = [
-  'Coffee & bookstore walk ☕',
-  'Late-night drive & street food 🚗',
-  'Sunset picnic & music 🌅',
-  'Casual drinks & deep talks 🍷',
-  'Cozy home cooking session 🍳',
-  'Live gig or comedy show 🎟️'
+  'Coffee & bookstore walk',
+  'Late-night drive & street food',
+  'Sunset picnic & music',
+  'Casual drinks & deep talks',
+  'Cozy home cooking session',
+  'Live gig or comedy show'
 ];
 
 const WEEKEND_RHYTHMS = [
-  'Early Bird Explorer 🌅',
-  'Night Owl & Party 🦉',
-  'Cozy Homebody 🛋️',
-  'Spontaneous Trips ✈️'
+  'Early Bird Explorer',
+  'Night Owl & Party',
+  'Cozy Homebody',
+  'Spontaneous Trips'
 ];
 
 interface SelectOption {
@@ -703,6 +695,13 @@ export default function SignupPage() {
     };
     checkExistingUser();
   }, []);
+
+  // Instant scroll-to-top on step change for buttery smooth transitions
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [step]);
 
   const isFormMale = () => {
     const g = form.gender || '';
@@ -1037,7 +1036,7 @@ export default function SignupPage() {
       }
     }
 
-    // Step 1: Password & Referral validation
+    // Step 1: Password & Referral validation (client-side instant verification)
     if (step === 1) {
       if (form.password.length < 6) {
         toast.error('Password must be at least 6 characters');
@@ -1048,9 +1047,9 @@ export default function SignupPage() {
         return;
       }
 
-      setLoading(true);
-      try {
-        if (form.referral_code && form.referral_code.trim()) {
+      if (form.referral_code && form.referral_code.trim()) {
+        setLoading(true);
+        try {
           const res = await fetch(`/api/validate-referral?code=${encodeURIComponent(form.referral_code.trim())}`);
           const data = await res.json();
           if (!res.ok || !data.valid) {
@@ -1058,35 +1057,11 @@ export default function SignupPage() {
             setLoading(false);
             return;
           }
-        }
-
-        const checkRes = await fetch('/api/check-archived-signup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: form.email, password: form.password })
-        });
-        const checkData = await checkRes.json();
-        
-        if (checkRes.status === 401 && checkData.error && checkData.error.includes('deleted')) {
-          toast.error(checkData.error);
+        } catch (e) {
+          // Allow progression if offline / network glitch
+        } finally {
           setLoading(false);
-          return;
         }
-
-        if (checkData.exists) {
-          if (!checkData.isArchived) {
-            toast.error('This email is already registered. Please log in instead.');
-            router.push('/login');
-            setLoading(false);
-            return;
-          }
-        }
-      } catch (err: any) {
-        toast.error(err.message || 'Validation failed');
-        setLoading(false);
-        return;
-      } finally {
-        setLoading(false);
       }
     }
 
@@ -1826,7 +1801,6 @@ export default function SignupPage() {
                   <div className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1">
                     {INTERESTS.map(i => {
                       const isSelected = form.interests.includes(i);
-                      const emoji = INTERESTS_EMOJIS[i] || '✨';
                       return (
                         <button
                           key={i}
@@ -1838,7 +1812,7 @@ export default function SignupPage() {
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
                           }`}
                         >
-                          <span>{emoji}</span>
+                          {isSelected && <Check size={14} className="text-[#FF6A39]" />}
                           <span>{i}</span>
                         </button>
                       );
@@ -2035,7 +2009,7 @@ export default function SignupPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {form.looking_for && (
                           <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#1C1917]/5 text-[#1C1917]">
-                            🎯 {form.looking_for}
+                            {form.looking_for}
                           </span>
                         )}
                         {form.love_language && (

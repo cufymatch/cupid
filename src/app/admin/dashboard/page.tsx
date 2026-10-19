@@ -385,7 +385,7 @@ export default function AdminDashboard() {
     setActionLoading(userId + '_ban');
     try {
       await callAdminApi({ action: 'ban', userId });
-      toast.success(`🚫 ${fullName} has been suspended and matches/likes have been removed.`);
+      toast.success(` ${fullName} has been suspended and matches/likes have been removed.`);
       
       if (filter === 'reports') {
         fetchReports();
@@ -401,11 +401,11 @@ export default function AdminDashboard() {
   };
 
   const deleteProfilePermanently = async (userId: string, fullName: string) => {
-    if (!window.confirm(`⚠️ WARNING: Are you sure you want to PERMANENTLY delete ${fullName}'s profile and all associated data from the database? This action cannot be undone.`)) return;
+    if (!window.confirm(` WARNING: Are you sure you want to PERMANENTLY delete ${fullName}'s profile and all associated data from the database? This action cannot be undone.`)) return;
     setActionLoading(userId + '_delete');
     try {
       await callAdminApi({ action: 'delete_permanent', userId });
-      toast.success(`🗑️ ${fullName}'s profile has been permanently deleted from the database.`);
+      toast.success(` ${fullName}'s profile has been permanently deleted from the database.`);
       // Remove from local state immediately — no need to re-fetch
       removeProfileFromState(userId);
     } catch (err: any) {
@@ -651,12 +651,12 @@ export default function AdminDashboard() {
       });
       
       const planMsg = isMale(gender) ? `live for ${planDays} days!` : 'live with Lifetime plan!';
-      toast.success(`✅ ${name}'s profile is now ${planMsg}`);
+      toast.success(` ${name}'s profile is now ${planMsg}`);
       
       if (email) {
         await sendNotificationEmail({
           to: [email],
-          subject: 'Congratulations! Your Cupid Profile is Approved 🎉',
+          subject: 'Congratulations! Your Cupid Profile is Approved ',
           htmlBody: getApprovalEmailHtml(name)
         });
       }
@@ -688,23 +688,23 @@ export default function AdminDashboard() {
       toast.success(`${name}'s profile rejected.`);
       
       if (email) {
-        let subject = 'Important update regarding your Cupid Account 🚫';
+        let subject = 'Important update regarding your Cupid Account ';
         let htmlBody = '';
         const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
         if (rejectReason === 'suspicious') {
-          subject = 'Important update regarding your Cupid Account 🚫';
+          subject = 'Important update regarding your Cupid Account ';
           htmlBody = getSuspiciousProfileEmailHtml(name, origin);
         } else if (rejectReason === 'incomplete') {
-          subject = 'Action Required: Update your Cupid Profile details 📝';
+          subject = 'Action Required: Update your Cupid Profile details ';
           htmlBody = getIncompleteProfileEmailHtml(name, origin);
         } else if (rejectReason === 'wrong_payment') {
-          subject = 'Action Required: Invalid Payment Proof Uploaded 💳';
+          subject = 'Action Required: Invalid Payment Proof Uploaded ';
           htmlBody = getWrongPaymentEmailHtml(name, origin);
         } else if (rejectReason === 'fake_photos') {
-          subject = 'Action Required: Please Upload Real Photos on Cupid 📸';
+          subject = 'Action Required: Please Upload Real Photos on Cupid ';
           htmlBody = getFakePhotosEmailHtml(name, origin);
         } else {
-          subject = 'Account status update from Cupid 🚫';
+          subject = 'Account status update from Cupid ';
           htmlBody = getGeneralRejectionEmailHtml(name, origin);
         }
         
@@ -738,7 +738,7 @@ export default function AdminDashboard() {
 
       await sendNotificationEmail({
         to: [email],
-        subject: 'Action Required: Complete Your Cupid Profile Payment 🌹',
+        subject: 'Action Required: Complete Your Cupid Profile Payment ',
         htmlBody: getPaymentReminderEmailHtml(name, window.location.origin)
       });
       
@@ -809,12 +809,12 @@ export default function AdminDashboard() {
       });
       
       const planMsg = isMale(gender) ? `renewed for ${planDays} days!` : 'renewed with Lifetime plan!';
-      toast.success(`✅ Plan for ${name} ${planMsg}`);
+      toast.success(` Plan for ${name} ${planMsg}`);
       
       if (email) {
         await sendNotificationEmail({
           to: [email],
-          subject: 'Your Cupid Premium Plan has been Renewed! 💖',
+          subject: 'Your Cupid Premium Plan has been Renewed! ',
           htmlBody: getRenewalEmailHtml(name)
         });
       }
@@ -851,7 +851,7 @@ export default function AdminDashboard() {
       if (email) {
         await sendNotificationEmail({
           to: [email],
-          subject: 'Your Profile is Now Verified on Cupid! ✨',
+          subject: 'Your Profile is Now Verified on Cupid! ',
           htmlBody: getVerificationEmailHtml(fullName)
         });
       }
@@ -1016,7 +1016,7 @@ export default function AdminDashboard() {
       <div style="font-family: 'Georgia', serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; border: 1px solid #FFE5D9; border-radius: 20px; background-color: #FDF8F5; box-shadow: 0 4px 20px rgba(255,106,57,0.05);">
         <div style="text-align: center; margin-bottom: 30px;">
           <div style="display: inline-block; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #581C3F, #FF6A39); text-align: center; line-height: 44px; margin-bottom: 12px;">
-            <span style="font-size: 22px; color: white;">🌹</span>
+            <span style="font-size: 22px; color: white;"></span>
           </div>
           <h1 style="color: #581C3F; font-size: 30px; font-weight: 800; font-family: 'Georgia', serif; margin: 0 0 6px 0;">Cupid</h1>
           <p style="color: #FF6A39; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; margin: 0;">Connecting High-Intent Hearts</p>
@@ -1059,10 +1059,10 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         if (data.failed > 0) {
-          toast.success(`✉️ Campaign finished! Sent: ${data.sent}, Failed: ${data.failed}`);
+          toast.success(` Campaign finished! Sent: ${data.sent}, Failed: ${data.failed}`);
           console.warn('Sending errors:', data.errors);
         } else {
-          toast.success(`✉️ All ${data.sent} emails sent successfully via EmailJS!`);
+          toast.success(` All ${data.sent} emails sent successfully via EmailJS!`);
         }
         setEmailSubject('');
         setEmailBody('');
@@ -1078,10 +1078,10 @@ export default function AdminDashboard() {
 
   const loadPresetTemplate = (type: 'renew' | 'miss_you') => {
     if (type === 'renew') {
-      setEmailSubject('Renew Your Cupid Premium Subscription 🌹');
+      setEmailSubject('Renew Your Cupid Premium Subscription ');
       setEmailBody(`Hi {{name}},\n\nWe noticed your subscription period has ended. Extend your subscription now to continue finding verified matches with high intent.\n\nVisit your Cupid app settings panel to renew your plan today!`);
     } else {
-      setEmailSubject('We miss you on Cupid, {{name}}! 💖');
+      setEmailSubject('We miss you on Cupid, {{name}}! ');
       setEmailBody(`Hi {{name}},\n\nIt feels a bit quiet here without you. Re-activate your account anytime by logging back in. We would love to help you find your perfect match!`);
     }
   };
@@ -1235,7 +1235,7 @@ export default function AdminDashboard() {
             {/* Modal Header */}
             <div style={{ padding: '18px 22px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontWeight: 800, color: '#111827', fontSize: 16 }}>👤 {viewingAgentName}</div>
+                <div style={{ fontWeight: 800, color: '#111827', fontSize: 16 }}> {viewingAgentName}</div>
                 <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>Referral Code: <span style={{ fontWeight: 700, color: '#E65100' }}>{viewingAgentMeta?.referral_code}</span></div>
               </div>
               <button onClick={() => { setViewingAgentName(null); setViewingAgentMeta(null); }} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, color: '#374151' }}>✕ Close</button>
@@ -1253,7 +1253,7 @@ export default function AdminDashboard() {
                   {viewingAgentMeta.upi_id ? (
                     <div style={{ fontSize: 14, fontWeight: 800, color: '#059669' }}>✓ {viewingAgentMeta.upi_id}</div>
                   ) : (
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#D97706', fontStyle: 'italic' }}>⚠️ Not saved yet</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#D97706', fontStyle: 'italic' }}> Not saved yet</div>
                   )}
                   <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 2 }}>{viewingAgentMeta.upi_id ? 'Ready for payout' : 'Agent must save UPI first'}</div>
                 </div>
@@ -1336,7 +1336,7 @@ export default function AdminDashboard() {
                 transition: 'all 0.18s ease',
                 display: 'flex', alignItems: 'center', gap: 6
               }}>
-              {f === 'overview' ? '📊 Overview' : f === 'archive' ? '📁 Archive' : f === 'verification' ? '✨ Verification' : f === 'settings' ? '⚙️ Settings' : f === 'reports' ? '🚨 Reports' : f === 'agents' ? '🤝 Agents' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
                 <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.pending}</span>
               )}
@@ -1499,7 +1499,7 @@ export default function AdminDashboard() {
 
               </div>
               <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#166534', fontWeight: 600 }}>
-                💡 Commission starts at <strong>20%</strong> and auto-increases: 30% (20+ approved females), 40% (40+ females & 100+ total), 50% (60+ females & 150+ total)
+                 Commission starts at <strong>20%</strong> and auto-increases: 30% (20+ approved females), 40% (40+ females & 100+ total), 50% (60+ females & 150+ total)
               </div>
 
               <button
@@ -1525,7 +1525,7 @@ export default function AdminDashboard() {
                 <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF', fontSize: 14 }}>Loading agents...</div>
               ) : agents.length === 0 ? (
                 <div style={{ padding: 48, textAlign: 'center' }}>
-                  <div style={{ fontSize: 40, marginBottom: 12 }}>🤝</div>
+                  <div style={{ fontSize: 40, marginBottom: 12 }}></div>
                   <p style={{ color: '#9CA3AF', fontSize: 14 }}>No agents created yet. Add your first agent above!</p>
                 </div>
               ) : (
@@ -1558,7 +1558,7 @@ export default function AdminDashboard() {
                               ✓ {ag.upi_id}
                             </span>
                           ) : (
-                            <span style={{ color: '#D97706', fontSize: 12, fontWeight: 700 }}>⚠️ Not set</span>
+                            <span style={{ color: '#D97706', fontSize: 12, fontWeight: 700 }}> Not set</span>
                           )}
                         </td>
                         {/* Withdrawable Balance */}
@@ -1586,7 +1586,7 @@ export default function AdminDashboard() {
                               disabled={deletingAgent === ag.id}
                               style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 14px', color: '#DC2626', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
                             >
-                              🗑 {deletingAgent === ag.id ? 'Deleting...' : 'Delete'}
+                               {deletingAgent === ag.id ? 'Deleting...' : 'Delete'}
                             </button>
                           </div>
                         </td>
@@ -1602,16 +1602,16 @@ export default function AdminDashboard() {
             <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
               <div style={{ padding: '20px 24px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: '#111827', margin: 0 }}>💸 Pending Withdrawal Requests</h2>
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 18, fontWeight: 700, color: '#111827', margin: 0 }}> Pending Withdrawal Requests</h2>
                   <p style={{ fontSize: 12, color: '#9CA3AF', margin: '4px 0 0' }}>Review agent payout requests and mark as paid after UPI transfer</p>
                 </div>
-                <button onClick={fetchWithdrawals} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#374151' }}>🔄 Refresh</button>
+                <button onClick={fetchWithdrawals} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', color: '#374151' }}> Refresh</button>
               </div>
               {withdrawalsLoading ? (
                 <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF' }}>Loading...</div>
               ) : withdrawals.length === 0 ? (
                 <div style={{ padding: 48, textAlign: 'center' }}>
-                  <div style={{ fontSize: 36, marginBottom: 10 }}>✅</div>
+                  <div style={{ fontSize: 36, marginBottom: 10 }}></div>
                   <p style={{ color: '#9CA3AF', fontSize: 14 }}>No pending withdrawals. All agents are paid up!</p>
                 </div>
               ) : (
@@ -1640,7 +1640,7 @@ export default function AdminDashboard() {
                           </td>
                           <td style={{ padding: '16px 20px' }}>
                             <span style={{ background: '#EEF2FF', color: '#4F46E5', borderRadius: 8, padding: '4px 12px', fontSize: 13, fontWeight: 800 }}>
-                              {w.upi_id || agentInfo?.upi_id || '⚠️ Not set'}
+                              {w.upi_id || agentInfo?.upi_id || ' Not set'}
                             </span>
                           </td>
                           <td style={{ padding: '16px 20px' }}>
@@ -1657,7 +1657,7 @@ export default function AdminDashboard() {
                                     disabled={payingWithdrawal === w.id}
                                     style={{ flex: 1, background: 'linear-gradient(135deg, #059669, #10B981)', border: 'none', borderRadius: 8, padding: '10px', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 800 }}
                                   >
-                                    {payingWithdrawal === w.id ? 'Processing...' : '✅ Done — Mark Paid'}
+                                    {payingWithdrawal === w.id ? 'Processing...' : ' Done — Mark Paid'}
                                   </button>
                                   <button onClick={() => setViewingUpiFor(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: 8, padding: '10px 14px', cursor: 'pointer', fontSize: 12, color: '#374151', fontWeight: 700 }}>Cancel</button>
                                 </div>
@@ -1667,7 +1667,7 @@ export default function AdminDashboard() {
                                 onClick={() => setViewingUpiFor(w)}
                                 style={{ background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 8, padding: '8px 18px', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 800, boxShadow: '0 2px 8px rgba(255,106,57,0.3)' }}
                               >
-                                💳 Pay
+                                 Pay
                               </button>
                             )}
                           </td>
@@ -1923,7 +1923,7 @@ export default function AdminDashboard() {
             </div>
           ) : profiles.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '80px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
-              <div style={{ fontSize: 52, marginBottom: 12 }}>🎉</div>
+              <div style={{ fontSize: 52, marginBottom: 12 }}></div>
               <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No profiles in {filter}</p>
             </div>
           ) : (() => {
@@ -1950,7 +1950,7 @@ export default function AdminDashboard() {
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="🔍 Search profiles by name, email, college, or Instagram..."
+                  placeholder=" Search profiles by name, email, college, or Instagram..."
                   style={{
                     width: '100%',
                     padding: '12px 18px',
@@ -1968,9 +1968,9 @@ export default function AdminDashboard() {
               {/* Gender section tabs */}
               <div style={{ display: 'flex', gap: 0, marginBottom: 20, background: 'white', borderRadius: 16, border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
                 {[
-                  { key: 'female', label: '♀ Female', count: femaleProfiles.length, color: '#EC4899', bg: '#FDF2F8' },
-                  { key: 'male', label: '♂ Male', count: maleProfiles.length, color: '#3B82F6', bg: '#EFF6FF' },
-                  { key: 'others', label: '⚧ Others', count: otherProfiles.length, color: '#10B981', bg: '#F0FDF4' },
+                  { key: 'female', label: 'Female Female', count: femaleProfiles.length, color: '#EC4899', bg: '#FDF2F8' },
+                  { key: 'male', label: 'Male Male', count: maleProfiles.length, color: '#3B82F6', bg: '#EFF6FF' },
+                  { key: 'others', label: 'Other Others', count: otherProfiles.length, color: '#10B981', bg: '#F0FDF4' },
                 ].map(tab => (
                   <button
                     key={tab.key}
@@ -1997,7 +1997,7 @@ export default function AdminDashboard() {
 
               {displayedProfiles.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
-                  <div style={{ fontSize: 40, marginBottom: 10 }}>🔍</div>
+                  <div style={{ fontSize: 40, marginBottom: 10 }}></div>
                   <p style={{ color: '#6B7280', fontSize: 15, fontWeight: 500 }}>
                     {searchQuery.trim() !== ''
                       ? `No matches for "${searchQuery}" in ${genderTab} profiles`
@@ -2046,7 +2046,7 @@ export default function AdminDashboard() {
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {getProfileCollege(p) && (
                             <span style={{ fontSize: 11, fontWeight: 600, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', borderRadius: 999, padding: '2px 8px' }}>
-                              🎓 {getProfileCollege(p)}
+                               {getProfileCollege(p)}
                             </span>
                           )}
                           {getProfileInstagram(p) && (
@@ -2057,7 +2057,7 @@ export default function AdminDashboard() {
                               className="hover:bg-[#FAE8FF] hover:underline transition-all duration-200"
                               style={{ fontSize: 11, fontWeight: 600, background: '#FDF4FF', color: '#9333EA', border: '1px solid #E9D5FF', borderRadius: 999, padding: '2px 8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                             >
-                              📸 @{getProfileInstagram(p).replace(/^@/, '')}
+                               @{getProfileInstagram(p).replace(/^@/, '')}
                             </a>
                           )}
                           {(() => {
@@ -2071,7 +2071,7 @@ export default function AdminDashboard() {
                             };
                             return (
                               <span style={{ fontSize: 11, fontWeight: 700, background: '#FFF7ED', color: '#C2410C', border: '1px solid #FED7AA', borderRadius: 999, padding: '2px 8px' }}>
-                                💎 Plan: {planLabelMap[planPrompt.answer] || planPrompt.answer}
+                                 Plan: {planLabelMap[planPrompt.answer] || planPrompt.answer}
                               </span>
                             );
                           })()}
@@ -2081,7 +2081,7 @@ export default function AdminDashboard() {
                             if (!isAuto && !utr) return null;
                             return (
                               <span style={{ fontSize: 11, fontWeight: 800, background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', borderRadius: 999, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                ⚡ Auto-Approved via UPI {utr ? `(UTR: ${utr})` : ''}
+                                 Auto-Approved via UPI {utr ? `(UTR: ${utr})` : ''}
                               </span>
                             );
                           })()}
@@ -2097,7 +2097,7 @@ export default function AdminDashboard() {
                             onClick={() => handleExpandProfile(p.id)}
                             style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 10, padding: '8px 16px', color: '#4B5563', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
                           >
-                            {expandedProfileId === p.id ? '✕ Close Details' : filter === 'approved' ? '❤️ Show Matches' : '📁 Show Details'}
+                            {expandedProfileId === p.id ? '✕ Close Details' : filter === 'approved' ? ' Show Matches' : ' Show Details'}
                           </button>
                         )}
 
@@ -2330,7 +2330,9 @@ export default function AdminDashboard() {
             </div>
           ) : reports.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '80px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
-              <div style={{ fontSize: 52, marginBottom: 12 }}>🕊️</div>
+              <div style={{ width: 56, height: 56, borderRadius: 18, background: '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px auto', color: '#9CA3AF' }}>
+                <ShieldCheck size={28} />
+              </div>
               <p style={{ color: '#6B7280', fontSize: 16, fontWeight: 500 }}>No reports submitted yet. Everything is peaceful!</p>
             </div>
           ) : (
@@ -2352,8 +2354,8 @@ export default function AdminDashboard() {
                     </div>
 
                     {/* Arrow / Indicator */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 40, color: '#EF4444', fontWeight: 600, fontSize: 12 }}>
-                      👉 REPORTED 👉
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 40, color: '#EF4444', fontWeight: 700, fontSize: 12 }}>
+                      REPORTED
                     </div>
 
                     {/* Reported Profile info */}
@@ -2410,7 +2412,7 @@ export default function AdminDashboard() {
                       </button>
                     ) : (
                       <span style={{ fontSize: 12, color: '#9CA3AF', fontWeight: 700, padding: '6px 12px', background: '#F3F4F6', borderRadius: 8 }}>
-                        🚫 User Suspended
+                         User Suspended
                       </span>
                     )}
                   </div>
@@ -2435,7 +2437,7 @@ export default function AdminDashboard() {
           }}>
             <div style={{ textAlign: 'center', marginBottom: 28 }}>
               <div style={{ width: 52, height: 52, borderRadius: 16, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
-                <span style={{ fontSize: 24 }}>🚫</span>
+                <span style={{ fontSize: 24 }}></span>
               </div>
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#111827' }}>Reject Profile</h2>
               <p style={{ margin: '6px 0 0', fontSize: 14, color: '#6B7280' }}>
@@ -2445,11 +2447,11 @@ export default function AdminDashboard() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
               {[
-                { value: 'incomplete', emoji: '📝', label: 'Incomplete Profile', desc: 'Missing photos, bio, or key details' },
-                { value: 'suspicious', emoji: '🚨', label: 'Suspicious Profile', desc: 'Fake, stolen, or misleading info' },
-                { value: 'fake_photos', emoji: '📸', label: 'Fake / Dummy Photos', desc: 'Random internet photos, not their real face' },
-                { value: 'wrong_payment', emoji: '💳', label: 'Wrong Payment Proof', desc: 'Invalid, unclear, or unverifiable screenshot' },
-                { value: 'other', emoji: '❌', label: 'Other / General', desc: 'General rejection, no specific reason' },
+                { value: 'incomplete', emoji: '', label: 'Incomplete Profile', desc: 'Missing photos, bio, or key details' },
+                { value: 'suspicious', emoji: '', label: 'Suspicious Profile', desc: 'Fake, stolen, or misleading info' },
+                { value: 'fake_photos', emoji: '', label: 'Fake / Dummy Photos', desc: 'Random internet photos, not their real face' },
+                { value: 'wrong_payment', emoji: '', label: 'Wrong Payment Proof', desc: 'Invalid, unclear, or unverifiable screenshot' },
+                { value: 'other', emoji: '', label: 'Other / General', desc: 'General rejection, no specific reason' },
               ].map(opt => (
                 <div
                   key={opt.value}
@@ -2488,7 +2490,7 @@ export default function AdminDashboard() {
                 onClick={handleRejectConfirm}
                 style={{ flex: 1, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', border: 'none', borderRadius: 12, padding: '13px', fontSize: 14, fontWeight: 700, color: 'white', cursor: 'pointer', boxShadow: '0 4px 14px rgba(220,38,38,0.35)' }}
               >
-                🚫 Reject & Send Email
+                 Reject & Send Email
               </button>
             </div>
           </div>
@@ -2502,7 +2504,7 @@ export default function AdminDashboard() {
 const getApprovalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Welcome to Cupid! 🌹</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Welcome to Cupid! </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your gateway to beautiful, intentional relationships.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2526,7 +2528,7 @@ const getApprovalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel
 const getRenewalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Renew Your Premium Access 💖</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Renew Your Premium Access </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Don't let your connections fade away.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2550,7 +2552,7 @@ const getRenewalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.
 const getVerificationEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #065F46, #10B981); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Verified! ✨</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Verified! </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your badge of trust is now live.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2579,7 +2581,7 @@ const getVerificationEmailHtml = (name: string, origin = 'https://cupid-swipe.ve
 const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Almost There! 🌹</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Almost There! </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Complete your payment to go live on Cupid.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2611,7 +2613,7 @@ const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupid-swipe
 const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #7F1D1D, #DC2626); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Review Update 🚫</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Review Update </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Important notice regarding your Cupid profile.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2638,7 +2640,7 @@ const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupid-swi
 const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #92400E, #F59E0B); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Needs More Details 📝</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Needs More Details </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Complete your profile to get approved.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2670,7 +2672,7 @@ const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupid-swi
 const getWrongPaymentEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Payment Proof Issue 💳</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Payment Proof Issue </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">We could not verify your payment. Here's how to fix it.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">
@@ -2729,7 +2731,7 @@ const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupid-swip
 const getFakePhotosEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
 <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
-    <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Please Upload Real Photos 📸</h1>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Please Upload Real Photos </h1>
     <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Your profile photos need to be updated.</p>
   </div>
   <div style="padding: 30px 24px; color: #374151; line-height: 1.6;">

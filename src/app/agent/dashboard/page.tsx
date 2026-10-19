@@ -212,10 +212,10 @@ export default function AgentDashboardPage() {
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-[#1C1917]/50">Current Commission Rate</div>
               <div className="text-lg font-black mt-0.5">
-                {(stats?.effectiveCommission || 20) >= 50 ? '🏆 Top Tier — 50%'
-                  : (stats?.effectiveCommission || 20) >= 40 ? '🥇 Gold Tier — 40%'
-                  : (stats?.effectiveCommission || 20) >= 30 ? '🥈 Silver Tier — 30%'
-                  : '🥉 Starter Tier — 20%'}
+                {(stats?.effectiveCommission || 20) >= 50 ? 'Top Tier — 50%'
+                  : (stats?.effectiveCommission || 20) >= 40 ? 'Gold Tier — 40%'
+                  : (stats?.effectiveCommission || 20) >= 30 ? 'Silver Tier — 30%'
+                  : 'Starter Tier — 20%'}
               </div>
             </div>
           </div>
@@ -282,7 +282,7 @@ export default function AgentDashboardPage() {
               )}
               {!hasUpi && !pendingWithdrawal && (
                 <p className="text-[10px] text-amber-600 font-bold mt-2 text-center">
-                  ⚠️ Save your UPI ID below first
+                  Save your UPI ID below first
                 </p>
               )}
             </div>
@@ -327,7 +327,9 @@ export default function AgentDashboardPage() {
           </div>
           {users.length === 0 ? (
             <div className="p-16 text-center">
-              <div className="text-4xl mb-3">🚀</div>
+              <div className="w-12 h-12 rounded-2xl bg-[#FF6A39]/10 text-[#FF6A39] flex items-center justify-center mx-auto mb-3">
+                <Users size={24} />
+              </div>
               <p className="text-[#1C1917]/40 font-bold text-sm">No referrals yet. Share your code to start earning!</p>
             </div>
           ) : (

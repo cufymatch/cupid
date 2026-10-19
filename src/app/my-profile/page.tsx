@@ -502,7 +502,7 @@ export default function MyProfilePage() {
 
           {tab === 'prompts' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <p style={{ fontSize: 14, color: '#6B7280', marginBottom: 20 }}>Your answers appear on your profile card. Make them count! ✨</p>
+              <p style={{ fontSize: 14, color: '#6B7280', marginBottom: 20 }}>Your answers appear on your profile card. Make them count!</p>
               {(profile.prompts || [])
                 .filter((p: any) => !p.question.startsWith('_metadata_'))
                 .map((p: any, i: number) => (
@@ -546,7 +546,7 @@ export default function MyProfilePage() {
                   } else {
                     return (
                       <p style={{ fontSize:12, color:'#10B981', marginTop:4, fontWeight: 600 }}>
-                        Lifetime Premium Access 💖
+                        Lifetime Premium Access
                       </p>
                     );
                   }
@@ -583,7 +583,7 @@ export default function MyProfilePage() {
                     </p>
                     {profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'rejected' && (
                       <p style={{ fontSize: 12, color: '#EF4444', fontWeight: 600, margin: '0 0 12px 0' }}>
-                        ⚠️ Your previous verification video was rejected. Please submit a new one.
+                        Your previous verification video was rejected. Please submit a new one.
                       </p>
                     )}
                     <button
@@ -767,7 +767,7 @@ export default function MyProfilePage() {
               {isRecording && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', background: 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 60%)', padding: '0 16px 20px 16px', alignItems: 'center', textAlign: 'center' }}>
                   <span style={{ color: 'white', fontSize: 13, fontWeight: 700, letterSpacing: '0.03em', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
-                    {recordingSeconds <= 2 ? '😐 Look straight' : recordingSeconds <= 4 ? '⬅️ Turn head left' : '➡️ Turn head right'}
+                    {recordingSeconds <= 2 ? 'Look straight' : recordingSeconds <= 4 ? 'Turn head left' : 'Turn head right'}
                   </span>
                   <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
                     {[1, 2, 3, 4, 5, 6].map(s => (
