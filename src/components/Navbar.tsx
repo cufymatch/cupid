@@ -2,17 +2,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Heart, Search, MessageCircle, User, LogOut, Menu, X } from 'lucide-react';
+import { Heart, Search, MessageCircle, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-
+import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 
 type NavProps = { active?: 'browse' | 'matches' | 'profile' };
 
 export default function Navbar({ active }: NavProps) {
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
   const [hasNotification, setHasNotification] = useState(false);
+  const [myProfile, setMyProfile] = useState<any>(null);
+  const [showProfilePreview, setShowProfilePreview] = useState(false);
 
   useEffect(() => {
     let msgSub: any;
@@ -22,6 +23,20 @@ export default function Navbar({ active }: NavProps) {
     const setupNotificationsAndPresence = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+
+      // Fetch user profile for top avatar and preview
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile) {
+          setMyProfile(profile);
+        }
+      } catch (err) {
+        console.error("Error fetching my profile in navbar:", err);
+      }
 
       // Track presence
       presenceChannel = supabase.channel('online-users', {
@@ -111,6 +126,16 @@ export default function Navbar({ active }: NavProps) {
     };
   }, []);
 
+  const handleOpenPreferences = () => {
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname === '/browse') {
+        window.dispatchEvent(new CustomEvent('open-cupid-preferences'));
+      } else {
+        router.push('/browse?openPref=true');
+      }
+    }
+  };
+
   const signOut = async () => {
     try {
       if (typeof window !== 'undefined' && (window as any)?.CupidNativeBridge?.onLogout) {
@@ -130,19 +155,12 @@ export default function Navbar({ active }: NavProps) {
   const styleTag = `
     .nav-desktop-links { display: flex; gap: 4px; }
     .nav-desktop-logout { display: flex; align-items: center; gap: 6px; }
-    .nav-mobile-btn { display: none; }
     .app-bottom-nav { display: none; }
     .app-top-brand { display: none; }
     
     /* Universal Mobile View (<=768px): Show Bottom Nav Bar on all mobile devices/browsers */
     @media (max-width: 768px) {
       .nav-desktop-links, .nav-desktop-logout { display: none !important; }
-      .nav-mobile-btn {
-        display: flex; align-items: center; justify-content: center;
-        width: 38px; height: 38px; border-radius: 12px;
-        background: white; border: 1px solid rgba(28,25,23,0.1); color: #6B7280;
-        cursor: pointer; transition: all 0.15s;
-      }
       .app-bottom-nav {
         display: flex !important;
         position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
@@ -163,19 +181,20 @@ export default function Navbar({ active }: NavProps) {
       <ThemeColor color="#FCFBF7" />
       <style>{styleTag}</style>
       
-      {/* ─── Top Navbar (Hidden in PWA) ─── */}
+      {/* ─── Top Navbar (Sleek Happn-Style Top Bar) ─── */}
       <nav className="top-navbar-container" style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        background: 'rgba(253,248,245,0.92)', backdropFilter: 'blur(20px)',
+        background: 'rgba(253,248,245,0.94)', backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
         borderBottom: '1px solid rgba(28,25,23,0.07)',
-        padding: '0 20px', height: 64,
+        padding: '0 16px', height: 64,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         boxShadow: '0 1px 12px rgba(28,25,23,0.04)',
       }}>
         {/* Logo */}
         <Link href="/browse" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 9 }}>
           <img src="/logo.png" alt="Cupid Logo" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#1C1917', letterSpacing: '-0.02em' }}>Cupid</span>
+          <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 22, fontWeight: 800, color: '#1C1917', letterSpacing: '-0.02em' }}>Cupid</span>
         </Link>
 
         {/* Desktop Nav links */}
@@ -210,87 +229,145 @@ export default function Navbar({ active }: NavProps) {
           ))}
         </div>
 
-        {/* Desktop Logout */}
-        <div className="nav-desktop-logout">
-          <button onClick={signOut} style={{
-            background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10,
-            padding: '8px 16px', color: '#6B7280', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500,
-            transition: 'all 0.18s',
-          }}
-            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = '#FF6A39'; (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,106,57,0.3)'; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = '#6B7280'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#E5E7EB'; }}>
-            <LogOut size={14} /> Logout
+        {/* Top Right Actions: Preferences + Notifications + Profile Avatar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {/* Preferences Button */}
+          <button
+            onClick={handleOpenPreferences}
+            title="Preferences & Filters"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: 'white',
+              border: '1px solid rgba(28,25,23,0.1)',
+              color: '#374151',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.18s ease',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+            }}
+            onMouseEnter={e => {
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,106,57,0.4)';
+              (e.currentTarget as HTMLButtonElement).style.color = '#FF6A39';
+            }}
+            onMouseLeave={e => {
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(28,25,23,0.1)';
+              (e.currentTarget as HTMLButtonElement).style.color = '#374151';
+            }}
+          >
+            <SlidersHorizontal size={18} strokeWidth={2.2} />
           </button>
-        </div>
 
-        {/* Mobile menu trigger */}
-        <button className="nav-mobile-btn" onClick={() => setIsOpen(!isOpen)} style={{ position: 'relative' }}>
-          {isOpen ? <X size={20} /> : <Menu size={20} />}
-          {!isOpen && hasNotification && (
-            <span style={{
-              position: 'absolute',
-              top: 5,
-              right: 5,
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: '#EF4444',
-              border: '1.5px solid white'
-            }} />
-          )}
-        </button>
+          {/* Notifications Bell */}
+          <Link
+            href="/matches?tab=likes"
+            title="Notifications & Likes"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: 'white',
+              border: '1px solid rgba(28,25,23,0.1)',
+              color: '#374151',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              textDecoration: 'none',
+              transition: 'all 0.18s ease',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+            }}
+            onMouseEnter={e => {
+              (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,106,57,0.4)';
+              (e.currentTarget as HTMLElement).style.color = '#FF6A39';
+            }}
+            onMouseLeave={e => {
+              (e.currentTarget as HTMLElement).style.borderColor = 'rgba(28,25,23,0.1)';
+              (e.currentTarget as HTMLElement).style.color = '#374151';
+            }}
+          >
+            <Bell size={18} strokeWidth={2.2} />
+            {hasNotification && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 7,
+                  right: 7,
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: '#EF4444',
+                  border: '2px solid white',
+                }}
+              />
+            )}
+          </Link>
+
+          {/* User Profile Avatar (Click to Preview Profile) */}
+          <button
+            onClick={() => setShowProfilePreview(true)}
+            title="Click to Preview Your Profile"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              overflow: 'hidden',
+              border: '2px solid #FF6A39',
+              background: '#FFF5F2',
+              padding: 0,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              boxShadow: '0 3px 10px rgba(255,106,57,0.22)',
+              transition: 'transform 0.18s ease',
+            }}
+            onMouseEnter={e => {
+              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.06)';
+            }}
+            onMouseLeave={e => {
+              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)';
+            }}
+          >
+            {myProfile?.photos?.[0] ? (
+              <img
+                src={myProfile.photos[0]}
+                alt={myProfile.full_name || 'My Profile'}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <User size={19} color="#FF6A39" />
+            )}
+          </button>
+
+          {/* Desktop Logout Button */}
+          <div className="nav-desktop-logout">
+            <button onClick={signOut} style={{
+              background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10,
+              padding: '8px 14px', color: '#6B7280', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500,
+              transition: 'all 0.18s',
+            }}
+              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = '#FF6A39'; (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,106,57,0.3)'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = '#6B7280'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#E5E7EB'; }}>
+              <LogOut size={14} />
+            </button>
+          </div>
+        </div>
       </nav>
 
-      {/* Mobile Dropdown menu */}
-      {isOpen && (
-        <div style={{
-          position: 'fixed', top: 64, left: 0, right: 0, zIndex: 99,
-          background: 'rgba(253,248,245,0.98)', backdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(28,25,23,0.07)',
-          padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10,
-          boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
-          animation: 'fadeIn 0.2s ease-out'
-        }}>
-          {NAV_ITEMS.map(({ key, label, icon: Icon, href }) => (
-            <Link key={key} href={href} onClick={() => setIsOpen(false)} style={{
-              textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10,
-              padding: '12px 16px', borderRadius: 12,
-              background: active === key ? 'rgba(255,106,57,0.1)' : 'white',
-              color: active === key ? '#FF6A39' : '#374151',
-              fontSize: 15, fontWeight: 600,
-              border: active === key ? '1px solid rgba(255,106,57,0.2)' : '1px solid rgba(28,25,23,0.05)',
-              transition: 'all 0.15s',
-            }}>
-              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={18} />
-                {key === 'matches' && hasNotification && (
-                  <span style={{
-                    position: 'absolute',
-                    top: -2,
-                    right: -2,
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: '#EF4444',
-                    border: '1.5px solid white'
-                  }} />
-                )}
-              </div>
-              <span>{label}</span>
-            </Link>
-          ))}
-          <button onClick={() => { setIsOpen(false); signOut(); }} style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
-            borderRadius: 12, background: '#FFF5F5', border: '1px solid rgba(239,68,68,0.15)',
-            color: '#DC2626', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left',
-            width: '100%', boxSizing: 'border-box'
-          }}>
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-        </div>
-      )}
+      {/* ─── Profile Preview Modal ─── */}
+      <ProfilePreviewModal
+        isOpen={showProfilePreview}
+        onClose={() => setShowProfilePreview(false)}
+        profile={myProfile}
+      />
+
+
 
       {/* ─── Premium App Top Brand Header (Only visible in PWA mode) ─── */}
       <div className="app-top-brand">

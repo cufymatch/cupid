@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, MapPin, Check } from 'lucide-react';
+import { X, ArrowLeft, MapPin, Check, ShieldCheck, Mic, Sparkles } from 'lucide-react';
 
 export interface PreferencesFilters {
   gender: string;
@@ -10,6 +10,12 @@ export interface PreferencesFilters {
   minAge: string;
   maxAge: string;
   distance?: string;
+  verifiedOnly?: boolean;
+  hasVoice?: boolean;
+  drinking?: string;
+  smoking?: string;
+  diet?: string;
+  zodiac?: string;
 }
 
 interface PreferencesModalProps {
@@ -27,33 +33,45 @@ export default function PreferencesModal({
   onApply,
   onReset,
 }: PreferencesModalProps) {
-  const [minAge, setMinAge] = useState(parseInt(filters.minAge) || 21);
+  const [minAge, setMinAge] = useState(parseInt(filters.minAge) || 20);
   const [maxAge, setMaxAge] = useState(parseInt(filters.maxAge) || 35);
-  const [distance, setDistance] = useState(parseInt(filters.distance || '25') || 25);
+  const [distance, setDistance] = useState(parseInt(filters.distance || '30') || 30);
   const [gender, setGender] = useState(filters.gender || '');
   const [city, setCity] = useState(filters.city || '');
   const [lookingFor, setLookingFor] = useState(filters.looking_for || '');
+  const [verifiedOnly, setVerifiedOnly] = useState(Boolean(filters.verifiedOnly));
+  const [hasVoice, setHasVoice] = useState(Boolean(filters.hasVoice));
+  const [drinking, setDrinking] = useState(filters.drinking || '');
+  const [smoking, setSmoking] = useState(filters.smoking || '');
+  const [diet, setDiet] = useState(filters.diet || '');
+  const [zodiac, setZodiac] = useState(filters.zodiac || '');
 
   // Sync internal state when opened or filters prop change
   useEffect(() => {
     if (isOpen) {
-      setMinAge(parseInt(filters.minAge) || 21);
+      setMinAge(parseInt(filters.minAge) || 20);
       setMaxAge(parseInt(filters.maxAge) || 35);
-      setDistance(parseInt(filters.distance || '25') || 25);
+      setDistance(parseInt(filters.distance || '30') || 30);
       setGender(filters.gender || '');
       setCity(filters.city || '');
       setLookingFor(filters.looking_for || '');
+      setVerifiedOnly(Boolean(filters.verifiedOnly));
+      setHasVoice(Boolean(filters.hasVoice));
+      setDrinking(filters.drinking || '');
+      setSmoking(filters.smoking || '');
+      setDiet(filters.diet || '');
+      setZodiac(filters.zodiac || '');
     }
   }, [isOpen, filters]);
 
   if (!isOpen) return null;
 
-  // Percentage calculations for dual age slider
+  // Percentage calculations for dual age slider (18 - 60)
   const minAgePct = Math.max(0, Math.min(100, ((minAge - 18) / (60 - 18)) * 100));
   const maxAgePct = Math.max(0, Math.min(100, ((maxAge - 18) / (60 - 18)) * 100));
 
-  // Percentage for distance slider (1km - 50km)
-  const distPct = Math.max(0, Math.min(100, ((distance - 1) / (50 - 1)) * 100));
+  // Percentage for distance slider (1km - 100km)
+  const distPct = Math.max(0, Math.min(100, ((distance - 1) / (100 - 1)) * 100));
 
   const handleMinAgeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = Math.min(Number(e.target.value), maxAge - 1);
@@ -73,6 +91,12 @@ export default function PreferencesModal({
       minAge: minAge.toString(),
       maxAge: maxAge.toString(),
       distance: distance.toString(),
+      verifiedOnly,
+      hasVoice,
+      drinking,
+      smoking,
+      diet,
+      zodiac,
     });
     onClose();
   };
@@ -80,263 +104,428 @@ export default function PreferencesModal({
   const handleClear = () => {
     setMinAge(18);
     setMaxAge(60);
-    setDistance(40);
+    setDistance(50);
     setGender('');
     setCity('');
     setLookingFor('');
+    setVerifiedOnly(false);
+    setHasVoice(false);
+    setDrinking('');
+    setSmoking('');
+    setDiet('');
+    setZodiac('');
     onReset();
     onClose();
   };
 
+  const POPULAR_CITIES = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Jaipur', 'Pune', 'Chandigarh', 'Hyderabad'];
+
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4 overflow-y-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 60 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 60 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-lg bg-[#FCFBF7] rounded-t-[36px] sm:rounded-[36px] border border-black/10 shadow-[0_24px_70px_rgba(28,25,23,0.3)] max-h-[90vh] overflow-y-auto px-6 py-6 sm:px-8 sm:py-8 font-sans flex flex-col justify-between"
-        >
-          {/* Mobile Top Drag Indicator */}
-          <div className="w-12 h-1.5 rounded-full bg-black/15 mx-auto mb-3 sm:hidden" />
-
-          {/* Header Bar */}
-          <div className="flex items-center justify-between pb-3 border-b border-black/5">
-            <button
-              type="button"
-              onClick={handleClear}
-              className="text-xs font-bold text-[#1C1917]/50 hover:text-[#FF6A39] transition-colors cursor-pointer"
-            >
-              Clear all
-            </button>
-            <span className="text-xs font-extrabold uppercase tracking-widest text-[#1C1917]/40">
+      <div className="fixed inset-0 z-[1000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden">
+        
+        {/* ─── Top Sticky Header Bar ─── */}
+        <header className="w-full h-16 px-4 sm:px-8 border-b border-black/8 bg-white/95 backdrop-blur-md flex items-center justify-between flex-shrink-0 z-20">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917] transition-all cursor-pointer active:scale-95"
+            aria-label="Back to browse"
+          >
+            <ArrowLeft size={20} className="stroke-[2.5]" />
+          </button>
+          
+          <div className="text-center">
+            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[#1C1917]">
               Preferences
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917] transition-all cursor-pointer"
-              aria-label="Close preferences"
-            >
-              <X size={16} className="stroke-[2.5]" />
-            </button>
+            </h2>
+            <p className="text-[11px] font-semibold text-[#1C1917]/50 -mt-0.5">
+              Refine your Cupid discoveries
+            </p>
           </div>
 
-          <div className="flex flex-col gap-8 my-5">
-            {/* ───────────────────────────────────────────────────────────── */}
-            {/* 1. Who would you like to meet? (Age Range Dual Slider) */}
-            {/* ───────────────────────────────────────────────────────────── */}
-            <div>
-              <h3 className="text-2xl sm:text-[28px] font-extrabold text-[#1C1917] tracking-tight leading-tight">
-                Who would you like to meet?
+          <button
+            type="button"
+            onClick={handleClear}
+            className="text-xs font-bold text-[#FF6A39] hover:underline transition-colors px-2 py-1 cursor-pointer"
+          >
+            Clear all
+          </button>
+        </header>
+
+        {/* ─── Scrollable Filter Content ─── */}
+        <main className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-48 space-y-8 scroll-smooth">
+          
+          {/* 1. Who would you like to meet? (Interested In) */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
+            <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+              Interested in
+            </h3>
+            <p className="text-xs text-[#1C1917]/55 font-medium mt-0.5 mb-4">
+              Select who you'd like to discover on Cupid
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { value: '', label: 'Everyone' },
+                { value: 'woman', label: 'Women' },
+                { value: 'man', label: 'Men' },
+                { value: 'non-binary', label: 'Non-binary' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setGender(opt.value)}
+                  className={`py-3 px-3 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                    gender === opt.value
+                      ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                      : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. Age Range Dual Slider */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
+            <div className="flex items-center justify-between mb-1">
+              <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+                Age Range
               </h3>
-              <p className="text-xs sm:text-sm text-[#1C1917]/55 font-medium mt-1 mb-5">
-                Choose an age range that feels right for you.
-              </p>
+              <span className="text-sm font-black text-[#FF6A39] bg-[#FF6A39]/10 px-3 py-1 rounded-full">
+                {minAge} – {maxAge} years
+              </span>
+            </div>
+            <p className="text-xs text-[#1C1917]/55 font-medium mb-6">
+              Find singles within your preferred age group
+            </p>
 
-              {/* Age Value Labels */}
-              <div className="relative w-full h-8 mb-2">
-                <span
-                  style={{ left: `${minAgePct}%`, transform: 'translateX(-50%)' }}
-                  className="absolute bottom-0 text-2xl font-black text-[#1C1917] tracking-tight transition-all"
-                >
-                  {minAge}
-                </span>
-                <span
-                  style={{ left: `${maxAgePct}%`, transform: 'translateX(-50%)' }}
-                  className="absolute bottom-0 text-2xl font-black text-[#1C1917] tracking-tight transition-all"
-                >
-                  {maxAge}
-                </span>
+            {/* Slider Track Container */}
+            <div className="relative w-full h-10 flex items-center select-none px-2">
+              {/* Background Ruler Track */}
+              <div className="ruler-tick-track h-3.5 w-full rounded-sm opacity-55" />
+
+              {/* Active Range Pill Bar */}
+              <div
+                style={{
+                  left: `${minAgePct}%`,
+                  width: `${maxAgePct - minAgePct}%`,
+                }}
+                className="absolute h-5 rounded-full bg-[#1C1917] pointer-events-none transition-all duration-75"
+              />
+
+              {/* Left Handle */}
+              <div
+                style={{ left: `${minAgePct}%` }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
+              >
+                <div className="w-2 h-2 rounded-full bg-white" />
               </div>
 
-              {/* Slider Track Container */}
-              <div className="relative w-full h-10 flex items-center select-none">
-                {/* Background Segmented Ruler Ticks */}
-                <div className="ruler-tick-track h-3.5 w-full rounded-sm opacity-55" />
-
-                {/* Active Range Pill Bar */}
-                <div
-                  style={{
-                    left: `${minAgePct}%`,
-                    width: `${maxAgePct - minAgePct}%`,
-                  }}
-                  className="absolute h-5 rounded-full bg-[#1C1917] pointer-events-none transition-all duration-75"
-                />
-
-                {/* Left Handle (Double Ring) */}
-                <div
-                  style={{ left: `${minAgePct}%` }}
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
-                >
-                  <div className="w-2 h-2 rounded-full bg-white" />
-                </div>
-
-                {/* Right Handle (Double Ring) */}
-                <div
-                  style={{ left: `${maxAgePct}%` }}
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
-                >
-                  <div className="w-2 h-2 rounded-full bg-white" />
-                </div>
-
-                {/* Dual Interactive HTML Range Sliders */}
-                <input
-                  type="range"
-                  min="18"
-                  max="60"
-                  value={minAge}
-                  onChange={handleMinAgeChange}
-                  className="range-slider-thumb absolute inset-0 w-full h-full z-20"
-                />
-                <input
-                  type="range"
-                  min="18"
-                  max="60"
-                  value={maxAge}
-                  onChange={handleMaxAgeChange}
-                  className="range-slider-thumb absolute inset-0 w-full h-full z-20"
-                />
+              {/* Right Handle */}
+              <div
+                style={{ left: `${maxAgePct}%` }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
+              >
+                <div className="w-2 h-2 rounded-full bg-white" />
               </div>
 
-              {/* Gender Preference Chips */}
-              <div className="mt-4 flex flex-wrap gap-2">
-                {[
-                  { value: '', label: 'Everyone' },
-                  { value: 'woman', label: 'Women' },
-                  { value: 'man', label: 'Men' },
-                  { value: 'non-binary', label: 'Non-binary' },
-                ].map((opt) => (
+              {/* Dual Interactive Sliders */}
+              <input
+                type="range"
+                min="18"
+                max="60"
+                value={minAge}
+                onChange={handleMinAgeChange}
+                className="range-slider-thumb absolute inset-0 w-full h-full z-20"
+              />
+              <input
+                type="range"
+                min="18"
+                max="60"
+                value={maxAge}
+                onChange={handleMaxAgeChange}
+                className="range-slider-thumb absolute inset-0 w-full h-full z-20"
+              />
+            </div>
+            <div className="flex justify-between items-center text-[11px] font-bold text-[#1C1917]/40 mt-1 px-1">
+              <span>18 yrs</span>
+              <span>60 yrs</span>
+            </div>
+          </section>
+
+          {/* 3. Distance Radius Slider */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
+            <div className="flex items-center justify-between mb-1">
+              <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+                Maximum Distance
+              </h3>
+              <span className="text-sm font-black text-[#FF6A39] bg-[#FF6A39]/10 px-3 py-1 rounded-full">
+                Within {distance} km
+              </span>
+            </div>
+            <p className="text-xs text-[#1C1917]/55 font-medium mb-6">
+              Only see profiles located within this radius
+            </p>
+
+            <div className="relative w-full h-10 flex items-center select-none px-2">
+              <div className="ruler-tick-track h-3.5 w-full rounded-sm opacity-55" />
+              <div
+                style={{ left: 0, width: `${distPct}%` }}
+                className="absolute h-5 rounded-full bg-[#1C1917] pointer-events-none transition-all duration-75"
+              />
+              <div
+                style={{ left: `${distPct}%` }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
+              >
+                <div className="w-2 h-2 rounded-full bg-white" />
+              </div>
+              <input
+                type="range"
+                min="1"
+                max="100"
+                value={distance}
+                onChange={(e) => setDistance(Number(e.target.value))}
+                className="range-slider-thumb absolute inset-0 w-full h-full z-20"
+              />
+            </div>
+            <div className="flex justify-between items-center text-[11px] font-bold text-[#1C1917]/40 mt-1 px-1">
+              <span>1 km</span>
+              <span>100 km</span>
+            </div>
+          </section>
+
+          {/* 4. Quality & Verification Toggles */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs space-y-4">
+            <h3 className="text-lg font-black text-[#1C1917] tracking-tight mb-2">
+              Trust & Media Filters
+            </h3>
+
+            {/* Verified Profiles Only Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FCFBF7] border border-black/5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 flex-shrink-0">
+                  <ShieldCheck size={22} className="fill-emerald-100 text-emerald-600" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#1C1917]">Verified Profiles Only</h4>
+                  <p className="text-[11px] text-[#1C1917]/55 font-medium">Only show members with approved photo verification</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerifiedOnly(!verifiedOnly)}
+                className={`w-13 h-7.5 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+                  verifiedOnly ? 'bg-emerald-500 justify-end' : 'bg-black/15 justify-start'
+                }`}
+              >
+                <motion.div layout className="w-5.5 h-5.5 rounded-full bg-white shadow-sm" />
+              </button>
+            </div>
+
+            {/* Has Voice Prompt Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FCFBF7] border border-black/5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FFF5F2] text-[#FF6A39] flex items-center justify-center border border-[#FF6A39]/15 flex-shrink-0">
+                  <Mic size={20} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#1C1917]">Has Voice Prompt</h4>
+                  <p className="text-[11px] text-[#1C1917]/55 font-medium">Only show singles with a voice note recorded</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHasVoice(!hasVoice)}
+                className={`w-13 h-7.5 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+                  hasVoice ? 'bg-[#FF6A39] justify-end' : 'bg-black/15 justify-start'
+                }`}
+              >
+                <motion.div layout className="w-5.5 h-5.5 rounded-full bg-white shadow-sm" />
+              </button>
+            </div>
+          </section>
+
+          {/* 5. City Search & Popular Cities */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
+            <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+              City
+            </h3>
+            <p className="text-xs text-[#1C1917]/55 font-medium mt-0.5 mb-3">
+              Search singles in a specific metropolitan city
+            </p>
+
+            <div className="relative mb-3">
+              <input
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Search city e.g. Mumbai, Delhi, Jaipur..."
+                className="w-full h-[52px] pl-11 pr-4 rounded-2xl bg-[#FCFBF7] border border-black/10 text-sm font-bold text-[#1C1917] placeholder:text-[#1C1917]/35 focus:border-[#FF6A39] outline-none shadow-2xs"
+              />
+              <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF6A39]" />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {POPULAR_CITIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCity(city === c ? '' : c)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                    city.toLowerCase() === c.toLowerCase()
+                      ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                      : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* 6. Looking For / Relationship Intent */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
+            <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+              Looking For
+            </h3>
+            <p className="text-xs text-[#1C1917]/55 font-medium mt-0.5 mb-3">
+              Match with people who share the same relationship intent
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {['', 'Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Casual'].map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setLookingFor(opt)}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
+                    lookingFor === opt
+                      ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                      : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                  }`}
+                >
+                  {opt || 'Any Intent'}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* 7. Lifestyle & Habits (Drinking, Smoking, Diet) */}
+          <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs space-y-5">
+            <h3 className="text-lg font-black text-[#1C1917] tracking-tight">
+              Lifestyle Habits
+            </h3>
+
+            {/* Drinking */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
+                Drinking
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {['', 'Never', 'Socially', 'Regularly'].map((opt) => (
                   <button
-                    key={opt.value}
+                    key={opt}
                     type="button"
-                    onClick={() => setGender(opt.value)}
-                    className={`px-4 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                      gender === opt.value
-                        ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-xs'
-                        : 'bg-white text-[#1C1917]/70 border-black/10 hover:border-black/25'
+                    onClick={() => setDrinking(opt)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      drinking === opt
+                        ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                        : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
                     }`}
                   >
-                    {opt.label}
+                    {opt || 'Any'}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* ───────────────────────────────────────────────────────────── */}
-            {/* 2. How close should they be? (Distance Slider) */}
-            {/* ───────────────────────────────────────────────────────────── */}
+            {/* Smoking */}
             <div>
-              <h3 className="text-2xl sm:text-[28px] font-extrabold text-[#1C1917] tracking-tight leading-tight">
-                How close should they be?
-              </h3>
-              <p className="text-xs sm:text-sm text-[#1C1917]/55 font-medium mt-1 mb-5">
-                Set the maximum distance for your discoveries.
-              </p>
-
-              {/* Distance Value Display */}
-              <div className="flex items-baseline justify-center mb-2">
-                <span className="text-2xl font-black text-[#1C1917] tracking-tight">
-                  +{distance}
-                </span>
-                <span className="text-sm font-bold text-[#1C1917]/40 ml-1">
-                  km
-                </span>
-              </div>
-
-              {/* Slider Track Container */}
-              <div className="relative w-full h-10 flex items-center select-none">
-                {/* Background Segmented Ruler Ticks */}
-                <div className="ruler-tick-track h-3.5 w-full rounded-sm opacity-55" />
-
-                {/* Active Pill Bar */}
-                <div
-                  style={{
-                    left: 0,
-                    width: `${distPct}%`,
-                  }}
-                  className="absolute h-5 rounded-full bg-[#1C1917] pointer-events-none transition-all duration-75"
-                />
-
-                {/* End Handle (Double Ring) */}
-                <div
-                  style={{ left: `${distPct}%` }}
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[#1C1917] border-2 border-white shadow-md flex items-center justify-center pointer-events-none transition-all duration-75 z-10"
-                >
-                  <div className="w-2 h-2 rounded-full bg-white" />
-                </div>
-
-                {/* Interactive HTML Range Slider */}
-                <input
-                  type="range"
-                  min="1"
-                  max="50"
-                  value={distance}
-                  onChange={(e) => setDistance(Number(e.target.value))}
-                  className="range-slider-thumb absolute inset-0 w-full h-full z-20"
-                />
-              </div>
-
-              {/* Min & Max Labels */}
-              <div className="flex justify-between items-center text-xs font-bold text-[#1C1917]/40 mt-1 px-1">
-                <span>1 km</span>
-                <span>50 km</span>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
+                Smoking
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {['', 'Never', 'Socially', 'Regularly'].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSmoking(opt)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      smoking === opt
+                        ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                        : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                    }`}
+                  >
+                    {opt || 'Any'}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* ───────────────────────────────────────────────────────────── */}
-            {/* 3. Additional Filters (City & Relationship Goals) */}
-            {/* ───────────────────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-4 pt-2 border-t border-black/5">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
-                  City
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Delhi, Mumbai, Bengaluru..."
-                    className="w-full h-[50px] pl-11 pr-4 rounded-2xl bg-white border border-black/10 text-sm font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] outline-none shadow-xs"
-                  />
-                  <MapPin size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#1C1917]/40" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
-                  Looking For
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {['', 'Something Serious', 'Open to Dating', 'Life Partner', 'Marriage'].map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setLookingFor(opt)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                        lookingFor === opt
-                          ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                          : 'bg-white text-[#1C1917]/70 border-black/10 hover:border-black/25'
-                      }`}
-                    >
-                      {opt || 'Any'}
-                    </button>
-                  ))}
-                </div>
+            {/* Diet */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
+                Diet
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {['', 'Vegetarian', 'Non-vegetarian', 'Vegan'].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setDiet(opt)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      diet === opt
+                        ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                        : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                    }`}
+                  >
+                    {opt || 'Any'}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
 
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* Apply Preferences Button (Matching Screenshot in Existing Theme) */}
-          {/* ───────────────────────────────────────────────────────────── */}
-          <div className="pt-3">
+            {/* Zodiac */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C1917]/60 mb-2">
+                Zodiac Sign
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {['', 'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setZodiac(opt)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      zodiac === opt
+                        ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                        : 'bg-[#FCFBF7] text-[#1C1917]/70 border-black/8 hover:border-black/20'
+                    }`}
+                  >
+                    {opt || 'Any'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+        </main>
+
+        {/* ─── Pinned Bottom Sticky Apply Button Bar ─── */}
+        <footer className="fixed bottom-0 left-0 right-0 bg-white/98 backdrop-blur-xl border-t border-black/8 p-4 pb-[calc(1.2rem+env(safe-area-inset-bottom,0px))] z-40 shadow-[0_-8px_30px_rgba(0,0,0,0.12)]">
+          <div className="max-w-2xl mx-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="h-14 px-6 rounded-2xl bg-black/5 hover:bg-black/10 text-xs font-extrabold text-[#1C1917] transition-all cursor-pointer flex-shrink-0"
+            >
+              Reset
+            </button>
             <button
               type="button"
               onClick={handleApply}
-              className="w-full h-[54px] sm:h-[56px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center shadow-[0_10px_28px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer"
+              className="flex-1 h-14 rounded-2xl text-white font-black text-base tracking-wide flex items-center justify-center shadow-[0_8px_24px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] cursor-pointer"
               style={{
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)',
               }}
@@ -344,7 +533,8 @@ export default function PreferencesModal({
               Apply Preferences
             </button>
           </div>
-        </motion.div>
+        </footer>
+
       </div>
     </AnimatePresence>
   );

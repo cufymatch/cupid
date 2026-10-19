@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
-import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
+import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
@@ -142,12 +142,34 @@ export default function MatchesPage() {
 
       // Filter out profiles that are already matched
       const matchedUserIds = new Set(enrichedMatches.map((m: any) => m.other?.id).filter(Boolean));
+      // Parse elite likes metadata from current user profile
+      let eliteMap: { [key: string]: number } = {};
+      try {
+        const elitePrompt = me.prompts?.find((p: any) => p.question === '_metadata_elite_likes');
+        if (elitePrompt) {
+          eliteMap = JSON.parse(elitePrompt.answer || '{}');
+        }
+      } catch (e) {}
+
       const incomingLikesList = rawLikes
-        .map((l: any) => profilesMap[l.from_user_id])
+        .map((l: any) => {
+          const prof = profilesMap[l.from_user_id];
+          if (!prof) return null;
+          const score = Number(l.elite_score) || eliteMap[l.from_user_id] || 0;
+          return {
+            ...prof,
+            elite_score: score,
+          };
+        })
         .filter((u: any) => u && !matchedUserIds.has(u.id));
 
-      // Sort verified profiles to the very top
+      // Sort: Highest Elite Like score to the VERY TOP! Then verified, then rest
       incomingLikesList.sort((a: any, b: any) => {
+        const scoreA = a.elite_score || 0;
+        const scoreB = b.elite_score || 0;
+        if (scoreB !== scoreA) {
+          return scoreB - scoreA;
+        }
         const aVerified = a.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
         const bVerified = b.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
         if (aVerified && !bVerified) return -1;
@@ -418,6 +440,28 @@ export default function MatchesPage() {
                     return (
                       <div key={profile.id} style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(16px)', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 24, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
                         <div style={{ position: 'relative', height: 260 }}>
+                          {profile.elite_score > 0 && (
+                            <div style={{
+                              position: 'absolute',
+                              top: 14,
+                              left: 14,
+                              zIndex: 20,
+                              background: 'linear-gradient(135deg, #FF6A39 0%, #D946EF 100%)',
+                              color: 'white',
+                              padding: '6px 14px',
+                              borderRadius: 999,
+                              fontSize: 11,
+                              fontWeight: 900,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              boxShadow: '0 4px 16px rgba(255,106,57,0.45)',
+                              letterSpacing: '0.01em',
+                            }}>
+                              <Flame size={14} className="fill-white" />
+                              <span>Elite: {profile.elite_score}% Interest</span>
+                            </div>
+                          )}
                           <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.8) 100%)' }} />
                           <div style={{ position: 'absolute', bottom: 16, left: 20, right: 20, color: 'white' }}>
