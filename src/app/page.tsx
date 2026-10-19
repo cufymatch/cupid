@@ -11,6 +11,7 @@ import { isNativeApp } from '@/lib/isNativeApp';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
+import CupidLoading from '@/components/CupidLoading';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/MagneticButton';
 import type { BookCfg } from '@/components/ui/books-showcase';
@@ -334,39 +335,50 @@ export default function LandingPage() {
     };
   }, []);
 
-  // Auto-redirect if user is already logged in (like Cufy/Tinder - never ask logged-in user to login again)
+  // Auto-redirect if user is already logged in with guaranteed initial 2s loading video loop
   useEffect(() => {
     let mounted = true;
+    const startTime = Date.now();
+
     const checkAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user || !mounted) {
-          if (mounted) setCheckingAuth(false);
-          return;
+        let destination: string | null = null;
+        if (session?.user) {
+          if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+            destination = '/admin/dashboard';
+          } else {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('status')
+              .eq('id', session.user.id)
+              .maybeSingle();
+
+            if (profile?.status === 'approved') {
+              destination = '/browse';
+            } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
+              destination = '/pending';
+            }
+          }
         }
 
-        if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
-          router.replace('/admin/dashboard');
-          return;
-        }
+        const elapsed = Date.now() - startTime;
+        const waitMs = Math.max(0, 2000 - elapsed);
 
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('status')
-          .eq('id', session.user.id)
-          .maybeSingle();
-
-        if (!mounted) return;
-
-        if (profile?.status === 'approved') {
-          router.replace('/browse');
-        } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
-          router.replace('/pending');
-        } else {
-          setCheckingAuth(false);
-        }
+        setTimeout(() => {
+          if (!mounted) return;
+          if (destination) {
+            router.replace(destination);
+          } else {
+            setCheckingAuth(false);
+          }
+        }, waitMs);
       } catch (err) {
-        if (mounted) setCheckingAuth(false);
+        const elapsed = Date.now() - startTime;
+        const waitMs = Math.max(0, 2000 - elapsed);
+        setTimeout(() => {
+          if (mounted) setCheckingAuth(false);
+        }, waitMs);
       }
     };
 
@@ -509,34 +521,9 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Native Splash pulse screen while checking existing auth session
+  // App Launch Loading Screen (plays 2-sec loop of user loading.mp4 video on launch)
   if (checkingAuth && isAppMode) {
-    return (
-      <div 
-        className="fixed inset-0 w-full h-full overflow-hidden select-none flex flex-col items-center justify-center"
-        style={{
-          background: 'radial-gradient(circle at 50% 28%, #FFA066 0%, #FF6A39 42%, #E36833 75%, #B8471D 100%)'
-        }}
-      >
-        <ThemeColor color="#E36833" />
-        <div className="relative flex flex-col items-center">
-          <motion.div
-            animate={{ scale: [1, 1.08, 1], opacity: [0.9, 1, 0.9] }}
-            transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-            className="w-24 h-24 rounded-3xl overflow-hidden shadow-2xl"
-          >
-            <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
-          </motion.div>
-          <motion.span 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="font-serif text-3xl font-black text-white mt-4 tracking-tight drop-shadow-sm"
-          >
-            Cupid
-          </motion.span>
-        </div>
-      </div>
-    );
+    return <CupidLoading fullScreen />;
   }
 
   return (

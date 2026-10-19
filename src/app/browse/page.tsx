@@ -7,6 +7,7 @@ import { Heart, X, Star, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHo
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
+import CupidLoading from '@/components/CupidLoading';
 
 type Filters = { gender: string; city: string; looking_for: string; minAge: string; maxAge: string; };
 const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '' };
@@ -467,15 +468,7 @@ export default function BrowsePage() {
   const p = profiles[idx];
 
   if (loading) return (
-    <div className="mesh-bg" style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <style>{BG}</style>
-      <div style={{ textAlign:'center' }}>
-        <div style={{ width:56,height:56,borderRadius:'50%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 14px',animation:'pulse 1.4s ease-in-out infinite' }}>
-          <Heart size={24} color="white" fill="white" />
-        </div>
-        <p style={{ color:'#9CA3AF' }}>Finding amazing people…</p>
-      </div>
-    </div>
+    <CupidLoading fullScreen text="Finding amazing people…" />
   );
 
   return (

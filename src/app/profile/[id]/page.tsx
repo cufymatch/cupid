@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import { Heart, MapPin, Briefcase, GraduationCap, ArrowLeft, MessageCircle, ShieldCheck } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
+import CupidLoading from '@/components/CupidLoading';
 
 export default function ProfileViewPage() {
   const params = useParams();
@@ -54,7 +55,7 @@ export default function ProfileViewPage() {
 
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
 
-  if (!profile) return <div className="mesh-bg" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><style>{BG}</style><div style={{ width: 320, height: 400, borderRadius: 20, background: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(12px)' }} /></div>;
+  if (!profile) return <CupidLoading fullScreen text="Loading profile…" />;
 
   return (
     <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif', paddingBottom: 40 }}>

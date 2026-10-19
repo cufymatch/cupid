@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Users, CheckCircle, Clock, TrendingUp, LogOut, Image as ImageIcon, X, ArrowUpCircle, ChevronUp, Save, Wallet } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
+import CupidLoading from '@/components/CupidLoading';
 import { format } from 'date-fns';
 
 interface ReferredUser {
@@ -156,14 +157,7 @@ export default function AgentDashboardPage() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen mesh-gradient-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-[#FF6A39] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-bold text-[#1C1917]/40">Loading Agent Portal...</p>
-        </div>
-      </div>
-    );
+    return <CupidLoading fullScreen text="Loading Agent Portal..." />;
   }
 
   const commissionColor = (rate: number) =>
