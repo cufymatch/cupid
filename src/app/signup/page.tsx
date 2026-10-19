@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import { fetchAppConfig } from '@/lib/config';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
@@ -73,6 +73,29 @@ function InstagramIcon({ size = 20, className = "" }: { size?: number; className
 // ─────────────────────────────────────────────────────────────────────────────
 // DrumWheelPicker — Hinge-style slot-machine age picker
 // ─────────────────────────────────────────────────────────────────────────────
+function GoogleIcon({ size = 19 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      />
+    </svg>
+  );
+}
+
 function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const ITEM_H = 48; // px per item
   const VISIBLE = 5;  // items visible in viewport
@@ -566,9 +589,7 @@ function CustomSelect({
 }
 
 const STEPS = [
-  'Contact',
-  'Password',
-  'Your Name',
+  'Account',
   'Your Age',
   'Gender',
   'Location',
@@ -590,6 +611,54 @@ const STEPS = [
 export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [signupEmailOrPhone, setSignupEmailOrPhone] = useState('');
+  const [showSignupPass, setShowSignupPass] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/browse`
+        }
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      toast.error(err.message || 'Google sign-in failed');
+    }
+  };
+
+  const handleStep0SignUp = async () => {
+    if (!form.full_name || form.full_name.trim().length < 2) {
+      toast.error('Please enter your full name');
+      return;
+    }
+    const val = (signupEmailOrPhone || form.email || form.phone || '').trim();
+    if (!val) {
+      toast.error('Please enter your email or phone number');
+      return;
+    }
+    if (!form.password || form.password.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+
+    if (val.includes('@')) {
+      set('email', val.toLowerCase());
+    } else {
+      const digits = val.replace(/\D/g, '');
+      if (digits.length < 10) {
+        toast.error('Please enter a valid 10-digit phone number or email');
+        return;
+      }
+      set('phone', digits);
+      set('email', `${digits}@cupid.phone`);
+    }
+    set('confirmPassword', form.password);
+
+    setDirection(1);
+    setStep(1);
+  };
   const [direction, setDirection] = useState(1);
   const [loading, setLoading] = useState(false);
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
@@ -688,7 +757,7 @@ export default function SignupPage() {
               instagram_id: instagramPrompt
             }));
 
-            setStep(2);
+            setStep(1);
           }
         }
       }
@@ -1023,48 +1092,10 @@ export default function SignupPage() {
   };
 
   const handleNextStep = async () => {
-    // Step 0: Phone & Email
     if (step === 0) {
-      const digits = (form.phone || '').replace(/\D/g, '');
-      if (digits.length < 10) {
-        toast.error('Please enter a valid 10-digit phone number');
-        return;
-      }
-      if (!form.email || !form.email.includes('@')) {
-        toast.error('Please enter a valid email address');
-        return;
-      }
+      await handleStep0SignUp();
+      return;
     }
-
-    // Step 1: Password & Referral validation (client-side instant verification)
-    if (step === 1) {
-      if (form.password.length < 6) {
-        toast.error('Password must be at least 6 characters');
-        return;
-      }
-      if (form.password !== form.confirmPassword) {
-        toast.error('Passwords do not match');
-        return;
-      }
-
-      if (form.referral_code && form.referral_code.trim()) {
-        setLoading(true);
-        try {
-          const res = await fetch(`/api/validate-referral?code=${encodeURIComponent(form.referral_code.trim())}`);
-          const data = await res.json();
-          if (!res.ok || !data.valid) {
-            toast.error('Invalid Referral Code');
-            setLoading(false);
-            return;
-          }
-        } catch (e) {
-          // Allow progression if offline / network glitch
-        } finally {
-          setLoading(false);
-        }
-      }
-    }
-
     setDirection(1);
     setStep(s => s + 1);
   };
@@ -1076,46 +1107,80 @@ export default function SignupPage() {
 
   const canNext = () => {
     if (step === 0) {
-      const digits = (form.phone || '').replace(/\D/g, '');
-      return digits.length >= 10 && !!form.email.trim() && form.email.includes('@');
+      const val = (signupEmailOrPhone || form.email || form.phone || '').trim();
+      return form.full_name.trim().length >= 2 && !!val && form.password.length >= 6;
     }
-    if (step === 1) return form.password.length >= 6 && form.password === form.confirmPassword;
-    if (step === 2) return !!form.full_name.trim();
-    if (step === 3) {
+    if (step === 1) {
       const ageNum = parseInt(form.age);
       return form.age && !isNaN(ageNum) && ageNum >= 18 && ageNum <= 60;
     }
-    if (step === 4) return !!form.gender && !!form.interested_in;
-    if (step === 5) return !!form.city.trim();
+    if (step === 2) return !!form.gender && !!form.interested_in;
+    if (step === 3) return !!form.city.trim();
+    if (step === 4) return true;
+    if (step === 5) return true;
     if (step === 6) return true;
-    if (step === 7) return true;
-    if (step === 8) return true;
-    if (step === 9) return !!form.instagram_id.trim();
-    if (step === 10) return !!form.looking_for;
-    if (step === 11) return true; // Love Style
-    if (step === 12) return true; // Date Vibe
-    if (step === 13) return true; // Lifestyle
-    if (step === 14) return form.interests.length >= 3;
-    if (step === 15) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
-    if (step === 16) return true; // Voice Prompt (optional)
-    if (step === 17) return form.photos.length >= 2;
+    if (step === 7) return !!form.instagram_id.trim();
+    if (step === 8) return !!form.looking_for;
+    if (step === 9) return true; // Love Style
+    if (step === 10) return true; // Date Vibe
+    if (step === 11) return true; // Lifestyle
+    if (step === 12) return form.interests.length >= 3;
+    if (step === 13) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
+    if (step === 14) return true; // Voice Prompt (optional)
+    if (step === 15) return form.photos.length >= 2;
     return true;
   };
 
   return (
-    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden">
-      <ThemeColor color="#FCFBF7" />
-      {/* Dynamic Faded Question Photo Background from Cup/photos */}
-      <QuestionPhotoBackground currentStep={step} />
+    <div
+      className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]"
+      style={{
+        backgroundImage: 'url(/photos/back1_opt.jpg)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat'
+      }}
+    >
+      <ThemeColor color="#FAF5EE" />
+      {/* Background for step > 0 */}
+      {step > 0 && <QuestionPhotoBackground currentStep={step} />}
 
-      {/* Main Cufy-Style Borderless Container — Sits DIRECTLY on background */}
-      <div className="relative z-10 w-full max-w-[480px] mx-auto min-h-screen flex flex-col justify-between px-5 sm:px-6 pt-5 pb-7">
+      {/* Main Container */}
+      <div className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
         
         {/* Top Header & Navigation */}
-        <div className="w-full mb-6 sm:mb-8">
-          <div className="flex items-center justify-between mb-4">
-            {/* Top-left: Back button or Login link */}
-            {step > 0 ? (
+        {step === 0 ? (
+          <div className="w-full">
+            <div className="relative flex items-center justify-center w-full pt-1 pb-4">
+              <button
+                type="button"
+                onClick={() => router.push('/')}
+                className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
+                aria-label="Back"
+              >
+                <ArrowLeft size={22} className="stroke-[2.5]" />
+              </button>
+              <div onClick={handleLogoClick} className="cursor-pointer">
+                <img
+                  src="/photos/logo.png"
+                  alt="Cupid"
+                  className="w-14 h-14 object-contain active:scale-95 transition-transform"
+                />
+              </div>
+            </div>
+
+            <div className="text-center mt-3 mb-6">
+              <h1 className="text-[34px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.15]">
+                Create your<br />account
+              </h1>
+              <p className="text-sm sm:text-base font-medium text-[#6B7280] mt-1.5">
+                Let's get you started.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="w-full mb-6 sm:mb-8">
+            <div className="flex items-center justify-between mb-4">
               <button
                 type="button"
                 onClick={handleBackStep}
@@ -1124,182 +1189,146 @@ export default function SignupPage() {
               >
                 <ArrowLeft size={18} />
               </button>
-            ) : (
-              <Link
-                href="/login"
-                className="text-xs font-bold text-[#1C1917]/70 hover:text-[#FF6A39] transition-colors py-1.5 px-3 rounded-full bg-white/80 border border-black/5 shadow-xs"
-              >
-                Log in
-              </Link>
-            )}
 
-            {/* Cupid Logo Brand in Center */}
-            <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
-              <img src="/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
-              <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+              <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
+                <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
+                <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+              </div>
+
+              <div className="text-xs font-bold text-[#1C1917]/50 tracking-wider">
+                {step}/{STEPS.length - 1}
+              </div>
             </div>
 
-            {/* Step Counter */}
-            <div className="text-xs font-bold text-[#1C1917]/50 tracking-wider">
-              {step + 1}/{STEPS.length}
+            <div className="flex gap-1.5 items-center w-full">
+              {STEPS.slice(1).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-1 sm:h-1.5 rounded-full flex-1 transition-all duration-300"
+                  style={{
+                    backgroundColor: i + 1 <= step ? '#1C1917' : 'rgba(28,25,23,0.12)',
+                  }}
+                />
+              ))}
             </div>
           </div>
-
-          {/* Minimalist Segmented Progress Bar directly at top */}
-          <div className="flex gap-1.5 items-center w-full">
-            {STEPS.map((_, i) => (
-              <div
-                key={i}
-                className="h-1 sm:h-1.5 rounded-full flex-1 transition-all duration-300"
-                style={{
-                  backgroundColor: i <= step ? '#1C1917' : 'rgba(28,25,23,0.12)',
-                }}
-              />
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Question & Input Area (DIRECTLY ON BACKGROUND — NO WHITE CARD BOX) */}
         <div className="flex-1 flex flex-col justify-start">
           <div key={step} className="w-full step-fade-in">
 
-              {/* Step 0 — Can we get your number? (Matching Cufy Reference Exactly) */}
+              {/* Step 0 — Create your account (Screen 2) */}
               {step === 0 && (
-                <div className="flex flex-col gap-6">
-                  <div>
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Can we get your<br />number?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Cupid uses your phone number to verify authentic members (Compulsory).
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-4 mt-2">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Phone Number <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="flex gap-2.5 items-center">
-                        <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
-                          +91
-                        </div>
-                        <input
-                          type="tel"
-                          value={form.phone}
-                          onChange={e => set('phone', e.target.value)}
-                          placeholder="98765 43210"
-                          autoFocus
-                          className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                        />
+                <div className="flex flex-col gap-4">
+                  <div className="space-y-3.5 w-full">
+                    {/* Full Name */}
+                    <div className="relative">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
+                        <User size={19} />
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Email Address <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        value={form.email}
-                        onChange={e => set('email', e.target.value)}
-                        placeholder="you@email.com"
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Step 1 — Create a password */}
-              {step === 1 && (
-                <div className="flex flex-col gap-6">
-                  <div>
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Create a<br />password
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Set a secure password so you can easily sign back in anytime.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-4 mt-2">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Password <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <input
-                        type="password"
-                        value={form.password}
-                        onChange={e => set('password', e.target.value)}
-                        placeholder="At least 6 characters"
-                        autoFocus
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Confirm Password <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <input
-                        type="password"
-                        value={form.confirmPassword}
-                        onChange={e => set('confirmPassword', e.target.value)}
-                        placeholder="Re-type your password"
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                      />
-                      {form.confirmPassword && form.password !== form.confirmPassword && (
-                        <p className="text-[#FF5A26] text-xs font-bold mt-2 px-1">Passwords do not match</p>
-                      )}
-                    </div>
-
-                    <div className="mt-1">
-                      <label className="block text-xs font-bold text-[#1C1917]/70 uppercase tracking-wider mb-2">
-                        Referral Code <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
                       <input
                         type="text"
-                        value={form.referral_code}
-                        onChange={e => set('referral_code', e.target.value)}
-                        placeholder="Enter referral code"
-                        className="w-full h-[54px] px-5 rounded-2xl bg-white/85 border border-black/10 text-base font-semibold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none"
+                        value={form.full_name}
+                        onChange={e => set('full_name', e.target.value)}
+                        placeholder="Full name"
+                        required
+                        className="w-full h-[52px] pl-12 pr-4 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
                       />
                     </div>
-                  </div>
-                </div>
-              )}
 
-              {/* Step 2 — What is your name? */}
-              {step === 2 && (
-                <div className="flex flex-col gap-6">
-                  <div>
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      What is your<br />name?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      This will be shown on your profile.
+                    {/* Email or phone number */}
+                    <div className="relative">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
+                        <Mail size={19} />
+                      </div>
+                      <input
+                        type="text"
+                        value={signupEmailOrPhone}
+                        onChange={e => {
+                          setSignupEmailOrPhone(e.target.value);
+                          if (e.target.value.includes('@')) {
+                            set('email', e.target.value);
+                          } else {
+                            set('phone', e.target.value);
+                          }
+                        }}
+                        placeholder="Email or phone number"
+                        required
+                        className="w-full h-[52px] pl-12 pr-4 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                      />
+                    </div>
+
+                    {/* Password */}
+                    <div className="relative">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
+                        <Lock size={19} />
+                      </div>
+                      <input
+                        type={showSignupPass ? 'text' : 'password'}
+                        value={form.password}
+                        onChange={e => set('password', e.target.value)}
+                        placeholder="Password"
+                        required
+                        className="w-full h-[52px] pl-12 pr-12 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSignupPass(!showSignupPass)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
+                        aria-label="Toggle password"
+                      >
+                        {showSignupPass ? <EyeOff size={19} /> : <Eye size={19} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Sign Up Button */}
+                  <button
+                    type="button"
+                    onClick={handleStep0SignUp}
+                    className="w-full h-[54px] rounded-full text-white font-bold text-base flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_8px_24px_rgba(255,90,38,0.35)] mt-3 cursor-pointer"
+                    style={{
+                      background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+                    }}
+                  >
+                    <span>Sign Up</span>
+                    <ArrowRight size={20} className="stroke-[2.5]" />
+                  </button>
+
+                  {/* Divider */}
+                  <div className="relative my-3 flex items-center justify-center">
+                    <div className="border-t border-black/10 w-full" />
+                    <span className="bg-transparent px-3 text-xs font-semibold text-[#9CA3AF] tracking-wider">
+                      OR
+                    </span>
+                    <div className="border-t border-black/10 w-full" />
+                  </div>
+
+                  {/* Google Button */}
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    className="w-full h-[52px] rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-semibold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer"
+                  >
+                    <GoogleIcon size={19} />
+                    <span>Continue with Google</span>
+                  </button>
+
+                  {/* Footer */}
+                  <div className="text-center pt-4">
+                    <p className="text-xs sm:text-sm font-medium text-[#4B5563]">
+                      Already have an account?{' '}
+                      <Link href="/login" className="text-[#FF5A26] font-bold hover:underline">
+                        Log In
+                      </Link>
                     </p>
                   </div>
-
-                  <div className="mt-2">
-                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                      Full Name <span className="text-[#FF6A39]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={form.full_name}
-                      onChange={e => set('full_name', e.target.value)}
-                      placeholder="Enter your name"
-                      autoFocus
-                      className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                    />
-                  </div>
                 </div>
               )}
 
-              {/* Step 3 — How old are you? */}
-              {step === 3 && (
+              {/* Step 1 — How old are you? */}
+              {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1322,7 +1351,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 4 — Gender & Dating Preference */}
-              {step === 4 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1390,7 +1419,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 5 — Where do you live? */}
-              {step === 5 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1418,7 +1447,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 6 — Write your bio */}
-              {step === 6 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1449,7 +1478,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 7 — Vitals */}
-              {step === 7 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1489,7 +1518,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 8 — Work & Study */}
-              {step === 8 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1531,7 +1560,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 9 — Instagram */}
-              {step === 9 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1564,7 +1593,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 10 — Looking For */}
-              {step === 10 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1599,7 +1628,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 11 — Love Style (Cupid Dating Questions) */}
-              {step === 11 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1667,7 +1696,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 12 — Date Vibe (Cupid Dating Questions) */}
-              {step === 12 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1735,7 +1764,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 13 — Lifestyle */}
-              {step === 13 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1783,7 +1812,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 14 — Interests */}
-              {step === 14 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1818,7 +1847,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 15 — Prompts */}
-              {step === 15 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1870,7 +1899,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 16 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
-              {step === 16 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1891,7 +1920,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 17 — Photos */}
-              {step === 17 && (
+              {step === 1 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1950,7 +1979,7 @@ export default function SignupPage() {
               )}
 
               {/* Step 18 — Preview */}
-              {step === 18 && (
+              {step === 2 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2040,8 +2069,9 @@ export default function SignupPage() {
           </div>
         </div>
 
-        {/* Pinned Bottom Button Bar (Cufy Style Full-Width Pill) */}
-        <div className="w-full pt-4 mt-auto">
+        {/* Pinned Bottom Button Bar (only for profile setup steps) */}
+        {step > 0 && (
+          <div className="w-full pt-4 mt-auto">
           {step < STEPS.length - 1 ? (
             <button
               type="button"
@@ -2070,6 +2100,7 @@ export default function SignupPage() {
             <Link href="/privacy" className="underline hover:text-[#1C1917]">Privacy Policy</Link>
           </p>
         </div>
+      )}
 
       </div>
 
