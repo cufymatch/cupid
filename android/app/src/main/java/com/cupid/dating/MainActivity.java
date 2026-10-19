@@ -101,9 +101,10 @@ public class MainActivity extends AppCompatActivity {
         cookieManager.setCookie("https://cupid-swipe.vercel.app", "is_cupid_native_app=true; path=/; max-age=31536000");
         cookieManager.flush();
 
-        // Set User-Agent indicating Official Cupid Native App
-        String customUA = settings.getUserAgentString() + " CupidNativeApp/1.0.0 (Android)";
-        settings.setUserAgentString(customUA);
+        // Sanitize User-Agent: Strip WebView markers (; wv and Version/X.X) so Google OAuth allows login without 403 disallowed_useragent
+        String rawUA = settings.getUserAgentString();
+        String cleanUA = rawUA.replace("; wv", "").replaceAll("Version\\/\\d+\\.\\d+\\s", "");
+        settings.setUserAgentString(cleanUA);
 
         // Add native bridge
         webView.addJavascriptInterface(new Object() {

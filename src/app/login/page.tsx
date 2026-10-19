@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
 
-function GoogleIcon({ size = 19 }: { size?: number }) {
+function GoogleIcon({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24">
       <path
@@ -37,6 +37,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [logoClicks, setLogoClicks] = useState(0);
 
   const handleLogoClick = () => {
@@ -166,15 +167,24 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     try {
+      setGoogleLoading(true);
+      const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/browse`
+          redirectTo: `${redirectOrigin}/browse`,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent'
+          }
         }
       });
       if (error) throw error;
     } catch (err: any) {
-      toast.error(err.message || 'Google sign-in failed');
+      console.error('Google sign-in error:', err);
+      toast.error(err.message || 'Google sign-in failed. Please check Supabase Google provider configuration.');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -196,45 +206,48 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      className="fixed inset-0 w-full h-full h-[100dvh] overflow-y-auto select-none flex items-center justify-center bg-[#FCFAF6]"
-      style={{
-        backgroundImage: 'url(/photos/back2_opt.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
+    <div className="fixed inset-0 w-full h-full h-[100dvh] overflow-y-auto select-none flex items-center justify-center bg-[#FCFAF6]">
       <ThemeColor color="#FAF5EE" />
+
+      {/* Soft blurred background artwork layer (gentle, dreamy, not harsh) */}
+      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
+        <img
+          src="/photos/back2_opt.jpg"
+          alt=""
+          className="w-full h-full object-cover object-center filter blur-[5px] scale-105 opacity-80"
+        />
+        {/* Soft frosted warm overlay for pristine contrast & modern dating app feel */}
+        <div className="absolute inset-0 bg-[#FCFAF6]/45 backdrop-blur-[1.5px]" />
+      </div>
 
       {/* Screen container */}
       <div className="w-full max-w-md min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 relative z-10">
-        {/* Top Header with Back button and Centered Logo */}
+        {/* Top Header with Back button and Centered Transparent Logo */}
         <div>
           <div className="relative flex items-center justify-center w-full pt-1 pb-4">
             <button
               onClick={() => router.push('/')}
-              className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all"
+              className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
               aria-label="Back"
             >
-              <ArrowLeft size={22} className="stroke-[2.5]" />
+              <ArrowLeft size={24} className="stroke-[2.8]" />
             </button>
 
             <div onClick={handleLogoClick} className="cursor-pointer">
               <img
                 src="/photos/logo.png"
                 alt="Cupid"
-                className="w-14 h-14 object-contain active:scale-95 transition-transform"
+                className="w-16 h-16 object-contain active:scale-95 transition-transform drop-shadow-sm"
               />
             </div>
           </div>
 
-          {/* Headline & Subhead */}
+          {/* Dating App Heavy Bold Headline & Subhead */}
           <div className="text-center mt-3 mb-6">
-            <h1 className="text-[34px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.15]">
+            <h1 className="text-[38px] sm:text-[42px] font-black text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
               Welcome back
             </h1>
-            <p className="text-sm sm:text-base font-medium text-[#6B7280] mt-1.5">
+            <p className="text-sm sm:text-base font-semibold text-[#6B7280] mt-1.5 tracking-[-0.01em]">
               Good to see you again.
             </p>
           </div>
@@ -244,7 +257,7 @@ export default function LoginPage() {
             {/* Email or phone number */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                <Mail size={19} />
+                <Mail size={19} className="stroke-[2.2]" />
               </div>
               <input
                 type="text"
@@ -252,14 +265,14 @@ export default function LoginPage() {
                 onChange={e => setEmailOrPhone(e.target.value)}
                 placeholder="Email or phone number"
                 required
-                className="w-full h-[52px] pl-12 pr-4 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
               />
             </div>
 
             {/* Password */}
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                <Lock size={19} />
+                <Lock size={19} className="stroke-[2.2]" />
               </div>
               <input
                 type={showPass ? 'text' : 'password'}
@@ -267,7 +280,7 @@ export default function LoginPage() {
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Password"
                 required
-                className="w-full h-[52px] pl-12 pr-12 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                className="w-full h-[54px] pl-12 pr-12 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
               />
               <button
                 type="button"
@@ -275,7 +288,7 @@ export default function LoginPage() {
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
                 aria-label="Toggle password visibility"
               >
-                {showPass ? <EyeOff size={19} /> : <Eye size={19} />}
+                {showPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
               </button>
             </div>
 
@@ -284,17 +297,17 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={handleForgotPassword}
-                className="text-xs sm:text-sm font-medium text-[#FF5A26] hover:underline"
+                className="text-xs sm:text-sm font-bold text-[#FF5A26] hover:underline cursor-pointer"
               >
                 Forgot password?
               </button>
             </div>
 
-            {/* Log In Button */}
+            {/* Log In Button (Heavy Bold Pill) */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[54px] rounded-full text-white font-bold text-base flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_8px_24px_rgba(255,90,38,0.35)] mt-5 disabled:opacity-60 cursor-pointer"
+              className="w-full h-[54px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_10px_28px_rgba(255,90,38,0.4)] mt-5 disabled:opacity-60 cursor-pointer"
               style={{
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
               }}
@@ -304,7 +317,7 @@ export default function LoginPage() {
               ) : (
                 <>
                   <span>Log In</span>
-                  <ArrowRight size={20} className="stroke-[2.5]" />
+                  <ArrowRight size={21} className="stroke-[2.8]" />
                 </>
               )}
             </button>
@@ -313,7 +326,7 @@ export default function LoginPage() {
           {/* Divider */}
           <div className="relative my-5 flex items-center justify-center">
             <div className="border-t border-black/10 w-full" />
-            <span className="bg-transparent px-3 text-xs font-semibold text-[#9CA3AF] tracking-wider">
+            <span className="bg-transparent px-3 text-xs font-bold text-[#9CA3AF] tracking-widest uppercase">
               OR
             </span>
             <div className="border-t border-black/10 w-full" />
@@ -323,18 +336,19 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="w-full h-[52px] rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-semibold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer"
+            disabled={googleLoading}
+            className="w-full h-[54px] rounded-full bg-white/95 backdrop-blur-md border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
           >
-            <GoogleIcon size={19} />
-            <span>Continue with Google</span>
+            <GoogleIcon size={20} />
+            <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
           </button>
         </div>
 
         {/* Footer */}
         <div className="text-center pt-6 pb-2">
-          <p className="text-xs sm:text-sm font-medium text-[#4B5563]">
+          <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
             Don't have an account?{' '}
-            <Link href="/signup" className="text-[#FF5A26] font-bold hover:underline">
+            <Link href="/signup" className="text-[#FF5A26] font-extrabold hover:underline">
               Sign Up
             </Link>
           </p>

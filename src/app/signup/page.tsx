@@ -613,18 +613,28 @@ export default function SignupPage() {
   const [step, setStep] = useState(0);
   const [signupEmailOrPhone, setSignupEmailOrPhone] = useState('');
   const [showSignupPass, setShowSignupPass] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleGoogleSignIn = async () => {
     try {
+      setGoogleLoading(true);
+      const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/browse`
+          redirectTo: `${redirectOrigin}/browse`,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent'
+          }
         }
       });
       if (error) throw error;
     } catch (err: any) {
-      toast.error(err.message || 'Google sign-in failed');
+      console.error('Google sign-in error:', err);
+      toast.error(err.message || 'Google sign-in failed. Please check Supabase Google provider configuration.');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -758,6 +768,21 @@ export default function SignupPage() {
             }));
 
             setStep(1);
+          }
+        } else {
+          // User authenticated with Google OAuth or email, but no profile created yet!
+          const googleName = user.user_metadata?.full_name || user.user_metadata?.name || '';
+          const googleEmail = user.email || '';
+          if (googleName || googleEmail) {
+            setForm(p => ({
+              ...p,
+              full_name: googleName || p.full_name,
+              email: googleEmail || p.email
+            }));
+            if (googleEmail) setSignupEmailOrPhone(googleEmail);
+            if (googleName && googleEmail) {
+              setStep(1); // Jump straight to age & rest of questionnaire!
+            }
           }
         }
       }
@@ -1132,16 +1157,20 @@ export default function SignupPage() {
   };
 
   return (
-    <div
-      className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]"
-      style={{
-        backgroundImage: 'url(/photos/back1_opt.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
+    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]">
       <ThemeColor color="#FAF5EE" />
+
+      {/* Soft blurred background artwork layer (gentle, dreamy, not harsh) */}
+      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
+        <img
+          src="/photos/back1_opt.jpg"
+          alt=""
+          className="w-full h-full object-cover object-center filter blur-[5px] scale-105 opacity-80"
+        />
+        {/* Soft frosted warm overlay for pristine contrast & modern dating app feel */}
+        <div className="absolute inset-0 bg-[#FCFAF6]/45 backdrop-blur-[1.5px]" />
+      </div>
+
       {/* Background for step > 0 */}
       {step > 0 && <QuestionPhotoBackground currentStep={step} />}
 
@@ -1158,22 +1187,22 @@ export default function SignupPage() {
                 className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
                 aria-label="Back"
               >
-                <ArrowLeft size={22} className="stroke-[2.5]" />
+                <ArrowLeft size={24} className="stroke-[2.8]" />
               </button>
               <div onClick={handleLogoClick} className="cursor-pointer">
                 <img
                   src="/photos/logo.png"
                   alt="Cupid"
-                  className="w-14 h-14 object-contain active:scale-95 transition-transform"
+                  className="w-16 h-16 object-contain active:scale-95 transition-transform drop-shadow-sm"
                 />
               </div>
             </div>
 
             <div className="text-center mt-3 mb-6">
-              <h1 className="text-[34px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.15]">
+              <h1 className="text-[38px] sm:text-[42px] font-black text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
                 Create your<br />account
               </h1>
-              <p className="text-sm sm:text-base font-medium text-[#6B7280] mt-1.5">
+              <p className="text-sm sm:text-base font-semibold text-[#6B7280] mt-1.5 tracking-[-0.01em]">
                 Let's get you started.
               </p>
             </div>
@@ -1225,7 +1254,7 @@ export default function SignupPage() {
                     {/* Full Name */}
                     <div className="relative">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <User size={19} />
+                        <User size={19} className="stroke-[2.2]" />
                       </div>
                       <input
                         type="text"
@@ -1233,14 +1262,14 @@ export default function SignupPage() {
                         onChange={e => set('full_name', e.target.value)}
                         placeholder="Full name"
                         required
-                        className="w-full h-[52px] pl-12 pr-4 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                        className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
                       />
                     </div>
 
                     {/* Email or phone number */}
                     <div className="relative">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <Mail size={19} />
+                        <Mail size={19} className="stroke-[2.2]" />
                       </div>
                       <input
                         type="text"
@@ -1255,14 +1284,14 @@ export default function SignupPage() {
                         }}
                         placeholder="Email or phone number"
                         required
-                        className="w-full h-[52px] pl-12 pr-4 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                        className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
                       />
                     </div>
 
                     {/* Password */}
                     <div className="relative">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <Lock size={19} />
+                        <Lock size={19} className="stroke-[2.2]" />
                       </div>
                       <input
                         type={showSignupPass ? 'text' : 'password'}
@@ -1270,7 +1299,7 @@ export default function SignupPage() {
                         onChange={e => set('password', e.target.value)}
                         placeholder="Password"
                         required
-                        className="w-full h-[52px] pl-12 pr-12 bg-white/70 backdrop-blur-sm border border-black/10 rounded-2xl text-sm font-medium text-[#1C1917] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/15 transition-all shadow-xs"
+                        className="w-full h-[54px] pl-12 pr-12 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
                       />
                       <button
                         type="button"
@@ -1278,28 +1307,28 @@ export default function SignupPage() {
                         className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
                         aria-label="Toggle password"
                       >
-                        {showSignupPass ? <EyeOff size={19} /> : <Eye size={19} />}
+                        {showSignupPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
                       </button>
                     </div>
                   </div>
 
-                  {/* Sign Up Button */}
+                  {/* Sign Up Button (Heavy Bold Pill) */}
                   <button
                     type="button"
                     onClick={handleStep0SignUp}
-                    className="w-full h-[54px] rounded-full text-white font-bold text-base flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_8px_24px_rgba(255,90,38,0.35)] mt-3 cursor-pointer"
+                    className="w-full h-[54px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_10px_28px_rgba(255,90,38,0.4)] mt-3 cursor-pointer"
                     style={{
                       background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
                     }}
                   >
                     <span>Sign Up</span>
-                    <ArrowRight size={20} className="stroke-[2.5]" />
+                    <ArrowRight size={21} className="stroke-[2.8]" />
                   </button>
 
                   {/* Divider */}
-                  <div className="relative my-3 flex items-center justify-center">
+                  <div className="relative my-4 flex items-center justify-center">
                     <div className="border-t border-black/10 w-full" />
-                    <span className="bg-transparent px-3 text-xs font-semibold text-[#9CA3AF] tracking-wider">
+                    <span className="bg-transparent px-3 text-xs font-bold text-[#9CA3AF] tracking-widest uppercase">
                       OR
                     </span>
                     <div className="border-t border-black/10 w-full" />
@@ -1309,17 +1338,18 @@ export default function SignupPage() {
                   <button
                     type="button"
                     onClick={handleGoogleSignIn}
-                    className="w-full h-[52px] rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-semibold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer"
+                    disabled={googleLoading}
+                    className="w-full h-[54px] rounded-full bg-white/95 backdrop-blur-md border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
                   >
-                    <GoogleIcon size={19} />
-                    <span>Continue with Google</span>
+                    <GoogleIcon size={20} />
+                    <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
                   </button>
 
                   {/* Footer */}
-                  <div className="text-center pt-4">
-                    <p className="text-xs sm:text-sm font-medium text-[#4B5563]">
+                  <div className="text-center pt-5">
+                    <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
                       Already have an account?{' '}
-                      <Link href="/login" className="text-[#FF5A26] font-bold hover:underline">
+                      <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
                         Log In
                       </Link>
                     </p>
