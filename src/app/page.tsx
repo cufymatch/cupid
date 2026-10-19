@@ -11,7 +11,6 @@ import { isNativeApp } from '@/lib/isNativeApp';
 import BackgroundVideo from '@/components/BackgroundVideo';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
-import CupidLoading from '@/components/CupidLoading';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/MagneticButton';
 import type { BookCfg } from '@/components/ui/books-showcase';
@@ -335,50 +334,39 @@ export default function LandingPage() {
     };
   }, []);
 
-  // Auto-redirect if user is already logged in with guaranteed initial 2s loading video loop
+  // Instant Auto-redirect if user is already logged in (like Hinge/Tinder - 0ms delay)
   useEffect(() => {
     let mounted = true;
-    const startTime = Date.now();
-
     const checkAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        let destination: string | null = null;
-        if (session?.user) {
-          if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
-            destination = '/admin/dashboard';
-          } else {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('status')
-              .eq('id', session.user.id)
-              .maybeSingle();
-
-            if (profile?.status === 'approved') {
-              destination = '/browse';
-            } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
-              destination = '/pending';
-            }
-          }
+        if (!session?.user || !mounted) {
+          if (mounted) setCheckingAuth(false);
+          return;
         }
 
-        const elapsed = Date.now() - startTime;
-        const waitMs = Math.max(0, 2000 - elapsed);
+        if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+          router.replace('/admin/dashboard');
+          return;
+        }
 
-        setTimeout(() => {
-          if (!mounted) return;
-          if (destination) {
-            router.replace(destination);
-          } else {
-            setCheckingAuth(false);
-          }
-        }, waitMs);
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('status')
+          .eq('id', session.user.id)
+          .maybeSingle();
+
+        if (!mounted) return;
+
+        if (profile?.status === 'approved') {
+          router.replace('/browse');
+        } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
+          router.replace('/pending');
+        } else {
+          setCheckingAuth(false);
+        }
       } catch (err) {
-        const elapsed = Date.now() - startTime;
-        const waitMs = Math.max(0, 2000 - elapsed);
-        setTimeout(() => {
-          if (mounted) setCheckingAuth(false);
-        }, waitMs);
+        if (mounted) setCheckingAuth(false);
       }
     };
 
@@ -521,9 +509,16 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // App Launch Loading Screen (plays full screen loading.mp4 video on launch)
-  if (checkingAuth) {
-    return <CupidLoading fullScreen />;
+  // Instant lightweight splash while checking session
+  if (checkingAuth && isAppMode) {
+    return (
+      <div className="fixed inset-0 w-full h-full bg-[#FCFBF7] flex items-center justify-center z-[99999]">
+        <ThemeColor color="#FCFBF7" />
+        <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-sm animate-pulse flex items-center justify-center">
+          <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -286,15 +286,8 @@ export default function PaymentPage() {
       {showProcessingModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl border border-gray-100">
-            <div className="w-24 h-24 rounded-2xl overflow-hidden shadow-md mx-auto mb-4 bg-black flex items-center justify-center">
-              <video
-                src="/loading.mp4"
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-contain"
-              />
+            <div className="w-16 h-16 rounded-full bg-orange-100 text-[#FF6A39] flex items-center justify-center mx-auto mb-4 animate-pulse">
+              <RefreshCw size={30} className="animate-spin text-[#FF6A39]" />
             </div>
             <h3 className="font-serif text-xl font-extrabold text-[#1C1917] mb-2">
               Processing Payment...
