@@ -164,24 +164,43 @@ input[type="range"].range-slider-thumb::-moz-range-thumb {
 /* Form Controls */
 .cupid-input, .cupid-select, .cupid-textarea {
   width: 100%;
-  padding: 14px 18px;
-  border-radius: 16px;
-  border: 1.5px solid rgba(28, 25, 23, 0.08);
-  background: rgba(255, 255, 255, 0.55);
-  color: #1C1917;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(28, 25, 23, 0.09);
+  background: #FFFFFF;
+  color: #111827;
   font-size: 14px;
   font-weight: 500;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 .cupid-input:focus, .cupid-select:focus, .cupid-textarea:focus {
-  border-color: var(--cupid-orange);
+  border-color: #111827;
   background: #FFFFFF;
-  box-shadow: 0 0 0 4px rgba(255, 106, 57, 0.12);
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
 }
 .cupid-textarea {
-  min-height: 100px;
+  min-height: 90px;
   resize: vertical;
+}
+.cupid-textarea::-webkit-scrollbar,
+textarea::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.cupid-textarea::-webkit-scrollbar-track,
+textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cupid-textarea::-webkit-scrollbar-thumb,
+textarea::-webkit-scrollbar-thumb {
+  background: rgba(17, 24, 39, 0.15);
+  border-radius: 999px;
+}
+.cupid-textarea::-webkit-scrollbar-thumb:hover,
+textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(17, 24, 39, 0.3);
 }
 
 /* Premium Buttons */
@@ -238,28 +257,29 @@ input[type="range"].range-slider-thumb::-moz-range-thumb {
 
 /* Lifestyle Chips */
 .chip {
-  background: rgba(255, 255, 255, 0.55);
-  border: 1.5px solid rgba(28, 25, 23, 0.06);
-  color: #1C1917;
+  background: #FFFFFF;
+  border: 1.5px solid rgba(28, 25, 23, 0.08);
+  color: #374151;
   padding: 8px 16px;
-  border-radius: 20px;
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 .chip:hover {
-  border-color: var(--cupid-orange);
-  background: rgba(255, 106, 57, 0.04);
+  border-color: rgba(28, 25, 23, 0.2);
+  background: #F9FAFB;
 }
 .chip.selected {
-  background: var(--cupid-orange);
-  border-color: var(--cupid-orange);
+  background: #111827;
+  border-color: #111827;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(255, 106, 57, 0.25);
+  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.18);
 }
 
 /* Progress Tracker Dots */

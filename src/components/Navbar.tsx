@@ -228,6 +228,7 @@ export default function Navbar({ active }: NavProps) {
     /* Universal Mobile View (<=768px): Show Bottom Nav Bar on all mobile devices/browsers */
     @media (max-width: 768px) {
       .nav-desktop-links, .nav-desktop-logout { display: none !important; }
+      .top-navbar-hidden-on-mobile { display: none !important; }
       .app-bottom-nav {
         display: flex !important;
         position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
@@ -249,7 +250,7 @@ export default function Navbar({ active }: NavProps) {
       <style>{styleTag}</style>
       
       {/* ─── Top Navbar (Sleek Happn-Style Top Bar) ─── */}
-      <nav className="top-navbar-container" style={{
+      <nav className={`top-navbar-container ${active !== 'browse' ? 'top-navbar-hidden-on-mobile' : ''}`} style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
         background: 'rgba(253,248,245,0.94)', backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',

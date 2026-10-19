@@ -27,6 +27,7 @@ import {
   Check,
   ChevronLeft,
   Lock,
+  MapPin,
 } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
@@ -411,7 +412,7 @@ export default function MyProfilePage() {
       <QuestionPhotoBackground currentStep={2} />
       <Navbar active="profile" />
 
-      <div style={{ maxWidth: 520, margin: '0 auto', padding: '16px 18px 40px', position: 'relative', zIndex: 10 }}>
+      <div style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
 
         {/* ─── Top Header Bar ─── */}
         <div style={{
@@ -1249,91 +1250,212 @@ export default function MyProfilePage() {
               background: '#FFFFFF',
               borderRadius: 24,
               border: '1px solid rgba(0,0,0,0.06)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-              padding: 22,
+              boxShadow: '0 4px 24px rgba(0,0,0,0.03)',
+              padding: '24px 20px',
               display: 'flex',
               flexDirection: 'column',
-              gap: 16,
+              gap: 20,
             }}>
+              {/* Bio Section */}
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                  Bio
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <label style={{ fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Bio
+                  </label>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: (profile.bio?.length || 0) > 280 ? '#EF4444' : '#9CA3AF' }}>
+                    {profile.bio?.length || 0}/300
+                  </span>
+                </div>
                 <textarea
                   value={profile.bio || ''}
                   onChange={(e) => set('bio', e.target.value.slice(0, 300))}
-                  className="cupid-textarea"
                   placeholder="Share what makes you unique..."
-                  style={{ minHeight: 80, fontSize: 14 }}
+                  className="cupid-textarea"
+                  style={{
+                    width: '100%',
+                    minHeight: 88,
+                    background: '#FAF9F7',
+                    border: '1.5px solid rgba(0,0,0,0.07)',
+                    borderRadius: 16,
+                    padding: '14px 16px',
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    color: '#111827',
+                    resize: 'none',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                    transition: 'all 0.2s ease',
+                  }}
+                  onFocus={e => {
+                    e.currentTarget.style.borderColor = '#111827';
+                    e.currentTarget.style.background = '#FFFFFF';
+                  }}
+                  onBlur={e => {
+                    e.currentTarget.style.borderColor = 'rgba(0,0,0,0.07)';
+                    e.currentTarget.style.background = '#FAF9F7';
+                  }}
                 />
               </div>
 
+              {/* City & Occupation Inputs */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                     City
                   </label>
-                  <input
-                    value={profile.city || ''}
-                    onChange={(e) => set('city', e.target.value)}
-                    className="cupid-input"
-                    placeholder="New Delhi"
-                  />
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    background: '#FAF9F7',
+                    border: '1.5px solid rgba(0,0,0,0.07)',
+                    borderRadius: 16,
+                    padding: '0 12px',
+                    boxSizing: 'border-box',
+                    transition: 'all 0.2s ease',
+                  }}>
+                    <MapPin size={16} color="#9CA3AF" style={{ flexShrink: 0 }} />
+                    <input
+                      value={profile.city || ''}
+                      onChange={(e) => set('city', e.target.value)}
+                      placeholder="Greater Noida"
+                      style={{
+                        width: '100%',
+                        height: 44,
+                        border: 'none',
+                        background: 'transparent',
+                        outline: 'none',
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: '#111827',
+                      }}
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                     Occupation
                   </label>
-                  <input
-                    value={profile.occupation || ''}
-                    onChange={(e) => set('occupation', e.target.value)}
-                    className="cupid-input"
-                    placeholder="Designer, Engineer..."
-                  />
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    background: '#FAF9F7',
+                    border: '1.5px solid rgba(0,0,0,0.07)',
+                    borderRadius: 16,
+                    padding: '0 12px',
+                    boxSizing: 'border-box',
+                    transition: 'all 0.2s ease',
+                  }}>
+                    <Briefcase size={16} color="#9CA3AF" style={{ flexShrink: 0 }} />
+                    <input
+                      value={profile.occupation || ''}
+                      onChange={(e) => set('occupation', e.target.value)}
+                      placeholder="Student"
+                      style={{
+                        width: '100%',
+                        height: 44,
+                        border: 'none',
+                        background: 'transparent',
+                        outline: 'none',
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: '#111827',
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
 
+              {/* Looking For Chips */}
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
                   Looking For
                 </label>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => set('looking_for', opt)}
-                      className={`chip ${profile.looking_for === opt ? 'selected' : ''}`}
-                      style={{ fontSize: 12 }}
-                    >
-                      {opt}
-                    </button>
-                  ))}
+                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map((opt) => {
+                    const isSel = profile.looking_for === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => set('looking_for', opt)}
+                        style={{
+                          padding: '9px 18px',
+                          borderRadius: 999,
+                          border: isSel ? '1.5px solid #111827' : '1.5px solid rgba(0,0,0,0.08)',
+                          background: isSel ? '#111827' : '#FFFFFF',
+                          color: isSel ? '#FFFFFF' : '#374151',
+                          fontSize: 13,
+                          fontWeight: isSel ? 750 : 600,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                          boxShadow: isSel ? '0 4px 14px rgba(17,24,39,0.18)' : '0 1px 3px rgba(0,0,0,0.02)',
+                        }}
+                      >
+                        {isSel && <Check size={14} strokeWidth={3} />}
+                        {opt}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* Interests Chips */}
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                  Interests (pick 3–10)
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <label style={{ fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Interests
+                  </label>
+                  <span style={{
+                    fontSize: 11,
+                    fontWeight: 750,
+                    color: (profile.interests?.length || 0) >= 3 ? '#059669' : '#D97706',
+                    background: (profile.interests?.length || 0) >= 3 ? '#ECFDF5' : '#FEF3C7',
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                  }}>
+                    {profile.interests?.length || 0} selected (pick 3–10)
+                  </span>
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {INTERESTS.map((i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => toggleInterest(i)}
-                      className={`chip ${profile.interests?.includes(i) ? 'selected' : ''}`}
-                      style={{ fontSize: 12 }}
-                    >
-                      {i}
-                    </button>
-                  ))}
+                  {INTERESTS.map((i) => {
+                    const isSel = profile.interests?.includes(i);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => toggleInterest(i)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: 999,
+                          border: isSel ? '1.5px solid #111827' : '1.5px solid rgba(0,0,0,0.08)',
+                          background: isSel ? '#111827' : '#FFFFFF',
+                          color: isSel ? '#FFFFFF' : '#374151',
+                          fontSize: 13,
+                          fontWeight: isSel ? 750 : 600,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                          boxShadow: isSel ? '0 4px 14px rgba(17,24,39,0.18)' : '0 1px 3px rgba(0,0,0,0.02)',
+                        }}
+                      >
+                        {isSel && <Check size={13} strokeWidth={3} />}
+                        {i}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Prompts Section */}
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
                   Profile Prompts
                 </label>
                 {(profile.prompts || [])
@@ -1342,14 +1464,14 @@ export default function MyProfilePage() {
                     <div
                       key={i}
                       style={{
-                        background: '#FAF8F5',
-                        borderRadius: 14,
-                        padding: 14,
-                        marginBottom: 10,
-                        border: '1px solid rgba(0,0,0,0.06)',
+                        background: '#FAF9F7',
+                        borderRadius: 18,
+                        padding: '16px 18px',
+                        marginBottom: 12,
+                        border: '1.5px solid rgba(0,0,0,0.05)',
                       }}
                     >
-                      <p style={{ fontSize: 12, color: '#FF6A39', fontWeight: 700, margin: '0 0 6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      <p style={{ fontSize: 11, color: '#FF6A39', fontWeight: 800, margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         {p.question}
                       </p>
                       <textarea
@@ -1363,9 +1485,22 @@ export default function MyProfilePage() {
                           });
                           set('prompts', updated);
                         }}
-                        className="cupid-textarea"
                         placeholder="Your answer..."
-                        style={{ minHeight: 60, fontSize: 13 }}
+                        className="cupid-textarea"
+                        style={{
+                          width: '100%',
+                          minHeight: 64,
+                          background: '#FFFFFF',
+                          border: '1.5px solid rgba(0,0,0,0.06)',
+                          borderRadius: 12,
+                          padding: '10px 14px',
+                          fontSize: 14,
+                          color: '#111827',
+                          lineHeight: 1.5,
+                          resize: 'none',
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                        }}
                       />
                     </div>
                   ))}
@@ -1377,7 +1512,7 @@ export default function MyProfilePage() {
                 disabled={saving}
                 style={{
                   width: '100%',
-                  padding: '15px',
+                  padding: '16px',
                   borderRadius: 999,
                   background: '#111827',
                   color: '#FFFFFF',
@@ -1389,9 +1524,12 @@ export default function MyProfilePage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  boxShadow: '0 4px 18px rgba(0, 0, 0, 0.15)',
-                  marginTop: 8,
+                  boxShadow: '0 8px 24px rgba(17, 24, 39, 0.2)',
+                  transition: 'all 0.18s ease',
+                  marginTop: 6,
                 }}
+                onMouseEnter={e => e.currentTarget.style.background = '#000000'}
+                onMouseLeave={e => e.currentTarget.style.background = '#111827'}
               >
                 <Save size={16} /> {saving ? 'Saving...' : 'Save Profile Changes'}
               </button>

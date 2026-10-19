@@ -149,7 +149,17 @@ const BG = `
   .chip-filter:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
   .flash-green { animation: bgFlashGreen 0.6s ease both; }
   .flash-red   { animation: bgFlashRed   0.6s ease both; }
-  .cupid-mobile-dock { display: flex !important; }
+  .cupid-mobile-dock {
+    display: flex !important;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  @media (max-width: 480px) {
+    .cupid-mobile-dock {
+      bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+      gap: 10px !important;
+      padding: 7px 14px !important;
+    }
+  }
   @media (min-width: 900px) {
     .cupid-mobile-dock { display: none !important; }
   }
@@ -1222,68 +1232,69 @@ export default function BrowsePage() {
                 )}
                 
                 {/* Spacer for bottom nav & floating dock */}
-                <div style={{ height: 160 }} />
+                <div style={{ height: 210 }} />
               </div>
             </div>
           </>
         )}
       </div>
 
-      {/* ─── Floating Action Dock with Custom Cupid Actions ─── */}
+      {/* ─── Floating Action Dock with Photo 3 White Capsule Container ─── */}
       {!loading && profiles.length > 0 && idx < profiles.length && p && (
         <div
           className="cupid-mobile-dock"
           style={{
             position: 'fixed',
-            bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))',
+            bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 999998,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 14,
-            background: 'transparent',
-            padding: 0,
-            border: 'none',
-            boxShadow: 'none',
+            gap: 12,
+            background: '#FFFFFF',
+            padding: '8px 18px',
+            borderRadius: 9999,
+            border: '1.5px solid rgba(0, 0, 0, 0.07)',
+            boxShadow: '0 16px 42px rgba(0, 0, 0, 0.14), 0 2px 10px rgba(0, 0, 0, 0.05)',
             pointerEvents: 'auto',
           }}
         >
-          {/* 1. Pass / Nope (Sleek dark circular button with crisp white X) */}
+          {/* 1. Pass / Nope (Circular button with bold black X) */}
           <button
             className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
             onClick={handlePassWithAnim}
             disabled={acting || isHoldingElite}
             title="Pass"
             style={{
-              width: 56,
-              height: 56,
+              width: 50,
+              height: 50,
               borderRadius: '50%',
-              background: '#181716',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: '#F5F5F7',
+              border: '1px solid rgba(0, 0, 0, 0.06)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: '#FFFFFF',
+              color: '#111827',
               transition: 'transform 0.18s ease, background 0.18s ease',
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.32)',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
             }}
             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
             onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
-            <X size={26} color="#FFFFFF" strokeWidth={2.6} />
+            <X size={24} color="#111827" strokeWidth={2.8} />
           </button>
 
           {/* 2. Elite Like (App logo shape without dots, inline circular border charging + floating live percentage) */}
-          <div style={{ position: 'relative', width: 68, height: 68, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ position: 'relative', width: 58, height: 58, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {/* Live Floating Percentage Pill directly above button */}
             {isHoldingElite && (
               <div
                 style={{
                   position: 'absolute',
-                  bottom: 'calc(100% + 12px)',
+                  bottom: 'calc(100% + 14px)',
                   left: '50%',
                   transform: 'translateX(-50%)',
                   background: '#181716',
@@ -1313,8 +1324,8 @@ export default function BrowsePage() {
 
             {/* Circular Progress Stroke wrapping the button */}
             <svg
-              width="68"
-              height="68"
+              width="58"
+              height="58"
               style={{
                 position: 'absolute',
                 top: 0,
@@ -1331,23 +1342,23 @@ export default function BrowsePage() {
                 </linearGradient>
               </defs>
               <circle
-                cx="34"
-                cy="34"
-                r="31"
+                cx="29"
+                cy="29"
+                r="26.5"
                 fill="none"
                 stroke={isHoldingElite ? 'rgba(255, 106, 57, 0.25)' : 'transparent'}
-                strokeWidth="4"
+                strokeWidth="3.5"
               />
               {isHoldingElite && (
                 <circle
-                  cx="34"
-                  cy="34"
-                  r="31"
+                  cx="29"
+                  cy="29"
+                  r="26.5"
                   fill="none"
                   stroke="url(#eliteInlineGrad)"
-                  strokeWidth="4"
-                  strokeDasharray={194.78}
-                  strokeDashoffset={194.78 * (1 - eliteScore / 100)}
+                  strokeWidth="3.5"
+                  strokeDasharray={166.5}
+                  strokeDashoffset={166.5 * (1 - eliteScore / 100)}
                   strokeLinecap="round"
                   style={{ transition: 'stroke-dashoffset 0.03s linear' }}
                 />
@@ -1363,11 +1374,11 @@ export default function BrowsePage() {
               disabled={acting}
               title="Press and hold for Elite Like"
               style={{
-                width: 58,
-                height: 58,
+                width: 50,
+                height: 50,
                 borderRadius: '50%',
-                background: '#181716',
-                border: isHoldingElite ? 'none' : '1px solid rgba(255, 106, 57, 0.35)',
+                background: '#FFF5F0',
+                border: isHoldingElite ? 'none' : '1.5px solid rgba(255, 106, 57, 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1377,7 +1388,7 @@ export default function BrowsePage() {
                 touchAction: 'none',
                 transform: isHoldingElite ? 'scale(1.08)' : 'scale(1)',
                 transition: 'transform 0.15s ease',
-                boxShadow: isHoldingElite ? '0 0 25px rgba(255, 106, 57, 0.5)' : '0 8px 24px rgba(0, 0, 0, 0.32)',
+                boxShadow: isHoldingElite ? '0 0 20px rgba(255, 106, 57, 0.5)' : '0 2px 8px rgba(255, 106, 57, 0.12)',
               }}
               onMouseEnter={e => { if (!isHoldingElite) e.currentTarget.style.transform = 'scale(1.08)'; }}
               onMouseLeave={e => { if (!isHoldingElite) e.currentTarget.style.transform = 'scale(1)'; }}
@@ -1386,64 +1397,63 @@ export default function BrowsePage() {
                 src="/cupid-elite-logo.png"
                 alt="Elite Like"
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 28,
+                  height: 28,
                   objectFit: 'contain',
                   pointerEvents: 'none',
-                  filter: 'drop-shadow(0 2px 6px rgba(255, 106, 57, 0.4))',
+                  filter: 'drop-shadow(0 2px 4px rgba(255, 106, 57, 0.35))',
                 }}
               />
             </button>
           </div>
 
-          {/* 3. Like (Cupid Signature Coral Heart) */}
+          {/* 3. Like (Black circle with solid red/coral Heart - matching Photo 3) */}
           <button
             className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
             onClick={handleLikeWithAnim}
             disabled={acting || isHoldingElite}
             title="Like"
             style={{
-              width: 66,
-              height: 66,
+              width: 56,
+              height: 56,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #FF6A39 0%, #FF2E56 100%)',
+              background: '#111827',
               border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
               transition: 'transform 0.18s ease, box-shadow 0.18s ease',
-              boxShadow: '0 8px 28px rgba(255, 51, 86, 0.42)',
+              boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
             }}
             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
             onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
-            <Heart size={30} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
+            <Heart size={28} color="#FF3355" fill="#FF3355" strokeWidth={0} />
           </button>
 
-          {/* 4. View Full Profile */}
+          {/* 4. Super Like / View Full Profile (Warm circle with Gold Star - matching Photo 3) */}
           <button
             onClick={() => router.push(`/profile/${p.id}`)}
             disabled={acting || isHoldingElite}
             title="View Full Profile"
             style={{
-              width: 56,
-              height: 56,
+              width: 50,
+              height: 50,
               borderRadius: '50%',
-              background: '#181716',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: '#FFFDF0',
+              border: '1.5px solid #FDE68A',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: '#FFFFFF',
               transition: 'transform 0.18s ease',
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.32)',
+              boxShadow: '0 2px 8px rgba(245, 158, 11, 0.12)',
             }}
             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
             onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
-            <User size={24} color="#FFFFFF" />
+            <Star size={24} color="#F59E0B" fill="#F59E0B" strokeWidth={0} />
           </button>
         </div>
       )}
