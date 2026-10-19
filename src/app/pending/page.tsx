@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
-import { Heart, Clock, CheckCircle, Mail, AlertOctagon, RefreshCw, Upload, Eye } from 'lucide-react';
+import { Clock, CheckCircle2, ShieldCheck, Mail, AlertOctagon, RefreshCw, ArrowLeft, ArrowRight, UserCheck } from 'lucide-react';
+import ThemeColor from '@/components/ThemeColor';
+import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
 export default function PendingPage() {
   const router = useRouter();
@@ -97,196 +99,249 @@ export default function PendingPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
-      {/* Floating blurred orbs in the background */}
-      <div className="absolute top-[15%] left-[10%] orb-purple pointer-events-none" />
-      <div className="absolute bottom-[15%] right-[10%] orb-orange pointer-events-none" />
+    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6] font-sans">
+      <ThemeColor color="#FAF5EE" />
 
-      <div className="w-full max-w-[500px] relative z-10 text-center">
-        {status === 'rejected' ? (
-          <>
-            <div className="relative inline-flex items-center justify-center mb-8">
-              <div
-                className={`w-20 h-20 rounded-[28px] flex items-center justify-center shadow-xl ${
-                  isSuspended
-                    ? 'bg-red-100 border border-red-200'
-                    : 'bg-orange-100 border border-orange-200'
-                }`}
-              >
-                {isSuspended ? (
-                  <AlertOctagon size={36} className="text-red-500" />
-                ) : (
-                  <RefreshCw size={36} className="text-orange-500" />
-                )}
-              </div>
-            </div>
+      {/* Unified warm linen and ambient glow background */}
+      <QuestionPhotoBackground currentStep={0} />
 
-            {isSuspended ? (
-              <>
-                <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-3">
-                  Account Suspended
-                </h1>
-                <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-8 max-w-[380px] mx-auto">
-                  Your account has been suspended by the administrator for violating community guidelines.
-                </p>
-                <div className="glass p-8 text-left mb-8 border border-red-100 bg-red-50/20">
-                  <h3 className="text-base font-extrabold text-red-700 mb-2">Access Restricted</h3>
-                  <p className="text-xs font-semibold text-red-600/70 leading-relaxed">
-                    If you believe this is a mistake, please contact our support team.
-                  </p>
-                </div>
-                <Link
-                  href="/"
-                  className="inline-block text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
+      {/* Main Container */}
+      <div className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-8 sm:px-8 sm:py-10">
+        
+        {/* Top Brand Header */}
+        <div className="w-full flex items-center justify-between mb-6">
+          <Link href="/" className="inline-flex items-center gap-2 group cursor-pointer">
+            <img
+              src="/photos/logo.png"
+              alt="Cupid Logo"
+              className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform"
+            />
+            <span className="font-sans text-xl font-extrabold tracking-tight text-[#1C1917]">
+              Cupid
+            </span>
+          </Link>
+          <div className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-widest bg-white/70 px-3 py-1.5 rounded-full border border-black/5 shadow-2xs">
+            Status: {status === 'rejected' ? (isSuspended ? 'Suspended' : 'Attention') : 'Under Review'}
+          </div>
+        </div>
+
+        {/* Content Body */}
+        <div className="flex-1 flex flex-col items-center justify-center text-center my-auto">
+          {status === 'rejected' ? (
+            <>
+              {/* Alert Icon Badge */}
+              <div className="relative inline-flex items-center justify-center mb-6">
+                <div
+                  className={`w-20 h-20 rounded-[28px] flex items-center justify-center shadow-lg border ${
+                    isSuspended
+                      ? 'bg-red-50 border-red-200 text-red-500'
+                      : 'bg-amber-50 border-amber-200 text-amber-600'
+                  }`}
                 >
-                  ← Back to Home
-                </Link>
-              </>
-            ) : (
-              <>
-                <h1 className="font-serif text-3xl font-extrabold text-[#1C1917] mb-3">
-                  Profile Needs Attention
-                </h1>
-                <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-6 max-w-[380px] mx-auto">
-                  Your profile was not approved. Please update your details or re-upload your payment proof.
-                </p>
-                <div className="flex flex-col gap-3 w-full mb-6">
+                  {isSuspended ? (
+                    <AlertOctagon size={36} className="stroke-[2.2]" />
+                  ) : (
+                    <RefreshCw size={36} className="stroke-[2.2]" />
+                  )}
+                </div>
+              </div>
+
+              {isSuspended ? (
+                <>
+                  <h1 className="font-sans text-3xl sm:text-[34px] font-extrabold text-[#1C1917] tracking-tight leading-tight mb-3">
+                    Account Suspended
+                  </h1>
+                  <p className="text-sm font-medium text-[#1C1917]/70 leading-relaxed mb-6 max-w-[340px] mx-auto">
+                    Your account has been suspended by the administrator for violating community guidelines.
+                  </p>
+                  <div className="w-full p-6 text-left mb-6 rounded-3xl border border-red-200/80 bg-red-50/50 backdrop-blur-sm shadow-xs">
+                    <h3 className="text-sm font-bold text-red-700 mb-1">Access Restricted</h3>
+                    <p className="text-xs font-medium text-red-600/80 leading-relaxed">
+                      If you believe this is a mistake, please reach out to our support team at support@cupid.com.
+                    </p>
+                  </div>
                   <Link
-                    href="/signup"
-                    className="btn-primary w-full py-3 text-center block text-sm font-extrabold"
+                    href="/"
+                    className="inline-flex items-center gap-2 text-xs font-bold text-[#1C1917]/50 hover:text-[#FF6A39] transition-colors"
                   >
-                    Edit Profile & Resubmit
+                    <ArrowLeft size={14} /> Back to Home
                   </Link>
+                </>
+              ) : (
+                <>
+                  <h1 className="font-sans text-3xl sm:text-[34px] font-extrabold text-[#1C1917] tracking-tight leading-tight mb-3">
+                    Profile Needs Attention
+                  </h1>
+                  <p className="text-sm font-medium text-[#1C1917]/70 leading-relaxed mb-6 max-w-[340px] mx-auto">
+                    Your profile was not approved. Please update your details or re-upload your payment proof.
+                  </p>
+                  <div className="flex flex-col gap-3 w-full mb-6">
+                    <Link
+                      href="/signup"
+                      className="w-full h-[52px] rounded-full text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-[0_10px_26px_rgba(255,90,38,0.35)] cursor-pointer"
+                      style={{
+                        background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+                      }}
+                    >
+                      <span>Edit Profile & Resubmit</span>
+                      <ArrowRight size={16} />
+                    </Link>
+                    <Link
+                      href="/payment"
+                      className="w-full h-[52px] rounded-full bg-white border border-black/10 text-[#1C1917] font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-black/5 transition-all cursor-pointer shadow-xs"
+                    >
+                      <span>Re-upload Payment Proof</span>
+                    </Link>
+                  </div>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 text-xs font-bold text-[#1C1917]/50 hover:text-[#FF6A39] transition-colors"
+                  >
+                    <ArrowLeft size={14} /> Back to Home
+                  </Link>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Animated Clock / Status Emblem */}
+              <div className="relative inline-flex items-center justify-center mb-6">
+                <div className="w-20 h-20 rounded-[28px] bg-white/95 border border-black/10 flex items-center justify-center shadow-[0_12px_32px_rgba(255,106,57,0.18)]">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#FF6A39] to-[#FF451A] flex items-center justify-center text-white shadow-md">
+                    <Clock size={28} className="stroke-[2.4] animate-pulse" />
+                  </div>
+                </div>
+              </div>
+
+              <h1 className="font-sans text-3xl sm:text-[36px] font-extrabold text-[#1C1917] tracking-tight leading-tight mb-2.5">
+                {isFree ? 'Profile Under Review' : 'Payment Under Review'}
+              </h1>
+
+              <p className="text-xs sm:text-sm font-medium text-[#1C1917]/70 leading-relaxed mb-6 max-w-[340px] mx-auto">
+                {isFree
+                  ? 'We received your profile details! Verification is typically completed within 24 hours.'
+                  : 'We have received your payment proof! The administrator is reviewing it and your profile will be approved shortly.'}
+              </p>
+
+              {/* Receipt / Screenshot Submitted Pill */}
+              {paymentScreenshot && (
+                <div className="w-full mb-5 p-4 rounded-2xl bg-white/90 border border-black/10 flex items-center justify-between text-left shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black text-sm border border-emerald-100">
+                      <CheckCircle2 size={18} />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-[#1C1917]">Payment Proof Submitted</h4>
+                      <p className="text-[11px] font-medium text-[#1C1917]/50">Matching against bank records</p>
+                    </div>
+                  </div>
                   <Link
                     href="/payment"
-                    className="btn-secondary w-full py-3 text-center block text-sm font-extrabold"
+                    className="text-xs font-bold text-[#FF6A39] hover:underline"
                   >
-                    Re-upload Payment Proof
+                    Change
                   </Link>
                 </div>
-                <Link
-                  href="/"
-                  className="inline-block text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
-                >
-                  ← Back to Home
-                </Link>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            {/* Animated clock header icon */}
-            <div className="relative inline-flex items-center justify-center mb-6">
-              <div className="w-20 h-20 rounded-[28px] bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] flex items-center justify-center shadow-2xl animate-pulse">
-                <Clock size={36} className="text-white" />
-              </div>
-            </div>
+              )}
 
-            <h1 className="font-serif text-4xl font-extrabold text-[#1C1917] mb-2">
-              Payment Under Review
-            </h1>
-
-            <p className="text-sm font-semibold text-[#1C1917]/60 leading-relaxed mb-6 max-w-[380px] mx-auto">
-              {isFree
-                ? 'We received your profile details! Verification is typically completed within 24 hours.'
-                : 'We have received your payment proof! The administrator is reviewing it and your profile will be approved shortly.'}
-            </p>
-
-            {/* Receipt Submitted Banner */}
-            {paymentScreenshot && (
-              <div className="mb-6 p-4 rounded-2xl bg-white/60 border border-[#FF6A39]/20 flex items-center justify-between text-left shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                    ✓
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-[#1C1917]">Payment Screenshot Submitted</h4>
-                    <p className="text-[11px] text-[#1C1917]/50">Waiting for admin backend confirmation</p>
-                  </div>
-                </div>
-                <Link
-                  href="/payment"
-                  className="text-xs font-bold text-[#FF6A39] hover:underline"
-                >
-                  Change Screenshot
-                </Link>
-              </div>
-            )}
-
-            {/* What Happens Next Card */}
-            <div className="glass p-6 sm:p-8 text-left mb-6">
-              <h3 className="text-base font-extrabold text-[#1C1917] mb-5">What happens next?</h3>
-              {[
-                {
-                  icon: CheckCircle,
-                  title: 'Profile & Payment Submitted',
-                  desc: 'Your details and payment proof have been securely recorded.',
-                  done: true,
-                },
-                {
-                  icon: Clock,
-                  title: 'Admin Verification',
-                  desc: 'Admin verifies the transaction against bank records in the backend.',
-                  done: false,
-                },
-                {
-                  icon: Heart,
-                  title: 'Profile Goes Live',
-                  desc: 'Once approved, you will be redirected directly to matches!',
-                  done: false,
-                },
-              ].map((item, i) => (
-                <div key={i} className="flex gap-4 items-start mb-5 last:mb-0">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm ${
-                      item.done
-                        ? 'bg-emerald-100 text-emerald-600'
-                        : 'bg-[#FF6A39]/10 text-[#FF6A39]'
-                    }`}
-                  >
-                    <item.icon size={16} />
-                  </div>
-                  <div>
-                    <p
-                      className={`text-sm font-extrabold ${
-                        item.done ? 'text-[#1C1917]' : 'text-[#1C1917]/70'
+              {/* What Happens Next Card (Clean, modern stepper, strictly NO stars and NO hearts) */}
+              <div className="w-full bg-white/90 border border-black/10 rounded-3xl p-6 sm:p-7 text-left mb-5 shadow-sm">
+                <h3 className="text-sm font-extrabold text-[#1C1917] uppercase tracking-wider mb-4">
+                  What happens next?
+                </h3>
+                {[
+                  {
+                    icon: CheckCircle2,
+                    title: isFree ? 'Profile Submitted' : 'Profile & Payment Submitted',
+                    desc: 'Your details and payment proof have been securely recorded.',
+                    done: true,
+                    active: false,
+                  },
+                  {
+                    icon: Clock,
+                    title: 'Admin Verification',
+                    desc: 'Admin verifies profile identity and authenticity in the backend.',
+                    done: false,
+                    active: true,
+                  },
+                  {
+                    icon: UserCheck,
+                    title: 'Profile Goes Live',
+                    desc: 'Once approved, you will be redirected directly to matches!',
+                    done: false,
+                    active: false,
+                  },
+                ].map((item, i) => (
+                  <div key={i} className="flex gap-3.5 items-start mb-4.5 last:mb-0">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 shadow-2xs border ${
+                        item.done
+                          ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                          : item.active
+                          ? 'bg-[#FF6A39]/10 text-[#FF6A39] border-[#FF6A39]/20'
+                          : 'bg-black/5 text-[#1C1917]/40 border-black/5'
                       }`}
                     >
-                      {item.title}
-                    </p>
-                    <p className="text-xs font-semibold text-[#1C1917]/40 mt-0.5">
-                      {item.desc}
-                    </p>
+                      <item.icon size={16} className="stroke-[2.2]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className={`text-xs sm:text-sm font-extrabold ${
+                          item.done || item.active ? 'text-[#1C1917]' : 'text-[#1C1917]/50'
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#1C1917]/55 mt-0.5 leading-snug">
+                        {item.desc}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            {/* Notification Banner */}
-            <div className="flex items-center gap-3 justify-center mb-6 p-4 bg-white/40 border border-[#FF6A39]/10 rounded-2xl">
-              <Mail size={16} className="text-[#1C1917]/40" />
-              <span className="text-xs font-bold text-[#1C1917]/50">
-                You will also receive an email notification as soon as your account is approved
-              </span>
-            </div>
+              {/* Email Notification Note */}
+              <div className="w-full flex items-center gap-2.5 justify-center mb-6 p-3.5 bg-white/80 border border-black/5 rounded-2xl shadow-2xs">
+                <Mail size={15} className="text-[#1C1917]/45 flex-shrink-0" />
+                <span className="text-[11px] font-bold text-[#1C1917]/65 text-left leading-tight">
+                  You will also receive a notification as soon as your account is approved
+                </span>
+              </div>
 
-            <div className="flex items-center justify-center gap-4">
-              <Link
-                href="/payment"
-                className="text-xs font-bold text-[#FF6A39] hover:underline"
-              >
-                Payment Page
-              </Link>
-              <span className="text-[#1C1917]/20">·</span>
-              <Link
-                href="/"
-                className="text-xs font-bold text-[#1C1917]/40 hover:text-[#FF6A39] transition-colors"
-              >
-                ← Back to Home
-              </Link>
-            </div>
-          </>
-        )}
+              {/* Bottom Actions */}
+              <div className="flex items-center justify-center gap-4">
+                {!isFree && (
+                  <>
+                    <Link
+                      href="/payment"
+                      className="text-xs font-bold text-[#FF6A39] hover:underline"
+                    >
+                      Payment Page
+                    </Link>
+                    <span className="text-[#1C1917]/20">·</span>
+                  </>
+                )}
+                <Link
+                  href="/"
+                  className="text-xs font-bold text-[#1C1917]/50 hover:text-[#1C1917] transition-colors inline-flex items-center gap-1"
+                >
+                  <ArrowLeft size={13} /> Back to Home
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Micro Footer */}
+        <div className="w-full pt-4 text-center">
+          <p className="text-[11px] font-medium text-[#1C1917]/40">
+            Need help? Contact{' '}
+            <a href="mailto:support@cupid.com" className="font-bold underline hover:text-[#1C1917]">
+              support@cupid.com
+            </a>
+          </p>
+        </div>
+
       </div>
     </div>
   );

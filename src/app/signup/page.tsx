@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, Camera, Sparkles, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import { fetchAppConfig } from '@/lib/config';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
@@ -643,6 +643,13 @@ export default function SignupPage() {
   const [direction, setDirection] = useState(1);
   const [loading, setLoading] = useState(false);
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (step === 18 && previewScrollRef.current) {
+      previewScrollRef.current.scrollTop = 0;
+    }
+  }, [step]);
 
   useEffect(() => {
     fetchAppConfig().then(setPrices);
@@ -2278,28 +2285,30 @@ export default function SignupPage() {
 
               {/* Step 18 — Preview */}
               {step === 18 && (
-                <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-4">
                   <motion.div
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    <h1 className="font-dating-question text-[32px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       You're ready,<br />{form.full_name ? form.full_name.split(' ')[0] : 'there'}!
                     </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
+                    <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium leading-relaxed mt-1.5">
                       Review your profile before finding your person.
                     </p>
                   </motion.div>
 
-                  {/* Profile Card Mockup */}
+                  {/* Profile Card Mockup — Exactly mirrors how other users see your profile on Cupid /browse */}
                   <motion.div
+                    ref={previewScrollRef}
                     initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="border border-black/10 rounded-3xl overflow-hidden bg-white shadow-xl w-full max-h-[420px] overflow-y-auto"
+                    className="w-full max-h-[440px] sm:max-h-[500px] overflow-y-auto rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner scroll-smooth"
                   >
-                    <div className="w-full aspect-[4/5] relative">
+                    {/* 1. Main Cover Photo Card (Full bleed with overlay) */}
+                    <div className="w-full aspect-[4/5] min-h-[340px] max-h-[380px] rounded-[24px] overflow-hidden relative shadow-sm border border-black/5 flex-shrink-0 bg-neutral-200">
                       {form.photos[0] ? (
                         <img
                           src={typeof form.photos[0] === 'string' ? form.photos[0] : URL.createObjectURL(form.photos[0])}
@@ -2307,68 +2316,182 @@ export default function SignupPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full bg-neutral-200 flex items-center justify-center font-bold">No Cover</div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <div className="absolute bottom-4 left-4 right-4 text-white">
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-serif text-2xl font-black">{form.full_name}</span>
-                          <span className="text-xl font-bold">{form.age}</span>
+                        <div className="w-full h-full bg-[#1C1917]/5 flex items-center justify-center text-xs font-bold text-[#1C1917]/40">
+                          No Cover Photo
                         </div>
-                        {form.city && (
-                          <div className="flex items-center gap-1 text-white/80 text-xs font-semibold mt-0.5">
-                            <MapPin size={12} />
-                            {form.city}
-                          </div>
-                        )}
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent 40% via-black/60 75% to-black/95 pointer-events-none" />
+                      <div className="absolute bottom-4 left-4 right-4 text-white z-10">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
+                            {form.full_name}{form.age ? `, ${form.age}` : ''}
+                          </h3>
+                          <ShieldCheck size={22} className="text-emerald-400 fill-emerald-950/40 shrink-0 drop-shadow-sm" />
+                        </div>
+                        <div className="flex items-center gap-2 text-white/90 text-xs sm:text-sm font-semibold mt-1 flex-wrap">
+                          {form.city && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin size={12} className="text-[#FF6A39]" />
+                              {form.city}
+                            </span>
+                          )}
+                          {form.city && (form.occupation || form.college_name) && <span className="opacity-60">·</span>}
+                          {(form.occupation || form.college_name) && (
+                            <span className="inline-flex items-center gap-1">
+                              <Briefcase size={12} className="text-[#FF6A39]" />
+                              {form.occupation || form.college_name}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="p-4 flex flex-col gap-3">
-                      {/* Playable Voice Prompt Preview */}
-                      {voiceData?.url && (
+
+                    {/* 2. Playable Voice Prompt Preview */}
+                    {voiceData?.url && (
+                      <div className="w-full flex-shrink-0">
                         <VoicePromptPlayer
                           audioUrl={voiceData.url}
                           promptQuestion={voiceData.question}
                           duration={voiceData.duration}
-                          className="border border-black/10"
+                          className="bg-white rounded-2xl border border-black/5 shadow-2xs"
                         />
-                      )}
-
-                      {form.bio && (
-                        <p className="text-sm font-medium text-[#1C1917]/80 italic">"{form.bio}"</p>
-                      )}
-
-                      <div className="flex flex-wrap gap-1.5">
-                        {form.looking_for && (
-                          <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#1C1917]/5 text-[#1C1917]">
-                            {form.looking_for}
-                          </span>
-                        )}
-                        {form.love_language && (
-                          <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#FF6A39]/10 text-[#FF6A39]">
-                            {form.love_language}
-                          </span>
-                        )}
-                        {form.ideal_date && (
-                          <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
-                            {form.ideal_date}
-                          </span>
-                        )}
-                        {form.communication_style && (
-                          <span className="text-xs font-bold px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
-                            {form.communication_style}
-                          </span>
-                        )}
                       </div>
+                    )}
 
-                      {/* Prompts list preview */}
-                      {form.prompts.filter(p => p.answer.trim()).map((p, i) => (
-                        <div key={i} className="bg-neutral-50 p-3 rounded-2xl border border-black/5">
-                          <p className="text-[10px] font-black uppercase text-[#FF6A39] tracking-wider mb-1">{p.question}</p>
-                          <p className="text-xs font-medium text-[#1C1917] italic">"{p.answer}"</p>
+                    {/* 3. Lifestyle & Dating Details Pills (Unified style matching /browse) */}
+                    {(() => {
+                      const tags = [
+                        form.looking_for ? { label: `Looking for ${form.looking_for}`, isPrimary: true } : null,
+                        form.love_language ? { label: form.love_language } : null,
+                        form.ideal_date ? { label: form.ideal_date } : null,
+                        form.communication_style ? { label: form.communication_style } : null,
+                        form.weekend_rhythm ? { label: form.weekend_rhythm } : null,
+                        form.height ? { label: `${form.height} cm` } : null,
+                        form.education ? { label: form.education } : null,
+                        form.religion ? { label: form.religion } : null,
+                        form.zodiac ? { label: form.zodiac } : null,
+                        form.diet ? { label: form.diet } : null,
+                        form.drinking ? { label: `Drinks: ${form.drinking}` } : null,
+                        form.smoking ? { label: `Smokes: ${form.smoking}` } : null,
+                      ].filter(Boolean) as { label: string; isPrimary?: boolean }[];
+
+                      return tags.length > 0 ? (
+                        <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-4 border border-black/5 shadow-2xs flex flex-wrap gap-2 flex-shrink-0">
+                          {tags.map((t, i) => (
+                            <span
+                              key={i}
+                              className={`rounded-full px-3 py-1.5 text-xs font-bold inline-flex items-center ${
+                                t.isPrimary
+                                  ? 'bg-[#FFF5F2] border border-[#FF6A39]/20 text-[#FF6A39]'
+                                  : 'bg-white border border-black/10 text-[#374151] shadow-2xs'
+                              }`}
+                            >
+                              {t.label}
+                            </span>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      ) : null;
+                    })()}
+
+                    {/* 4. Prompt 1 (Hinge-style feed card) */}
+                    {form.prompts?.[0]?.answer?.trim() && (
+                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                          {form.prompts[0].question}
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                          "{form.prompts[0].answer}"
+                        </p>
+                      </div>
+                    )}
+
+                    {/* 5. Photo 2 (Secondary photo card) */}
+                    {form.photos[1] && (
+                      <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
+                        <img
+                          src={typeof form.photos[1] === 'string' ? form.photos[1] : URL.createObjectURL(form.photos[1])}
+                          alt="Photo 2"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    {/* 6. Bio Quote Card */}
+                    {form.bio?.trim() && (
+                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                          About Me
+                        </p>
+                        <p className="text-sm font-medium text-[#1C1917]/85 leading-relaxed italic">
+                          "{form.bio}"
+                        </p>
+                      </div>
+                    )}
+
+                    {/* 7. Prompt 2 Card */}
+                    {form.prompts?.[1]?.answer?.trim() && (
+                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                          {form.prompts[1].question}
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                          "{form.prompts[1].answer}"
+                        </p>
+                      </div>
+                    )}
+
+                    {/* 8. Photo 3 */}
+                    {form.photos[2] && (
+                      <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
+                        <img
+                          src={typeof form.photos[2] === 'string' ? form.photos[2] : URL.createObjectURL(form.photos[2])}
+                          alt="Photo 3"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    {/* 9. Prompt 3 Card */}
+                    {form.prompts?.[2]?.answer?.trim() && (
+                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                          {form.prompts[2].question}
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                          "{form.prompts[2].answer}"
+                        </p>
+                      </div>
+                    )}
+
+                    {/* 10. Additional Photos (Photos 4, 5, 6) */}
+                    {form.photos.slice(3).map((photo, idx) => (
+                      <div key={idx} className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
+                        <img
+                          src={typeof photo === 'string' ? photo : URL.createObjectURL(photo)}
+                          alt={`Photo ${idx + 4}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
+
+                    {/* 11. Interests */}
+                    {form.interests?.length > 0 && (
+                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider mb-2.5">
+                          Interests
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {form.interests.map(t => (
+                            <span
+                              key={t}
+                              className="bg-white border border-black/10 rounded-full px-3 py-1 text-xs font-bold text-[#1C1917]/75 shadow-2xs"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </motion.div>
                 </div>
               )}
@@ -2403,7 +2526,6 @@ export default function SignupPage() {
               }}
             >
               <span>{loading ? 'Creating Account...' : 'Complete Profile'}</span>
-              <Sparkles size={20} />
             </button>
           )}
 
