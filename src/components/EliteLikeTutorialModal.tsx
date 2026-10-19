@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Zap, Trophy, X, ArrowRight } from 'lucide-react';
+import { X, Sparkles, Check, Flame } from 'lucide-react';
 
 interface EliteLikeTutorialModalProps {
   isOpen: boolean;
@@ -23,89 +23,261 @@ export default function EliteLikeTutorialModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[1000020] flex items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-hidden">
+      <div 
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 1000020,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'rgba(0, 0, 0, 0.65)',
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          padding: 20,
+          overflow: 'hidden',
+        }}
+        onClick={handleGotIt}
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.92, y: 24 }}
+          initial={{ opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.92, y: 24 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-sm bg-[#FCFBF7] rounded-[36px] border border-black/10 shadow-[0_24px_70px_rgba(28,25,23,0.35)] p-6 sm:p-7 text-center font-sans overflow-hidden"
+          exit={{ opacity: 0, scale: 0.95, y: 16 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'relative',
+            width: '100%',
+            maxWidth: 360,
+            background: '#FFFFFF',
+            borderRadius: 32,
+            boxShadow: '0 24px 70px rgba(0, 0, 0, 0.22)',
+            border: '1px solid rgba(0, 0, 0, 0.06)',
+            padding: '28px 24px 24px',
+            textAlign: 'center',
+            fontFamily: 'Plus Jakarta Sans, sans-serif',
+            overflow: 'hidden',
+          }}
         >
-          {/* Ambient Glow */}
-          <div className="absolute -top-16 -right-16 w-44 h-44 bg-gradient-to-bl from-[#FF6A39]/20 via-[#D946EF]/20 to-transparent blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-44 h-44 bg-gradient-to-tr from-[#7C3AED]/20 via-[#FF451A]/20 to-transparent blur-2xl pointer-events-none" />
-
           {/* Close button */}
           <button
             onClick={handleGotIt}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917]/60 cursor-pointer transition-colors"
+            aria-label="Close"
+            style={{
+              position: 'absolute',
+              top: 18,
+              right: 18,
+              width: 32,
+              height: 32,
+              borderRadius: '50%',
+              background: '#F3F4F6',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: '#6B7280',
+              transition: 'background 0.15s ease',
+            }}
           >
             <X size={16} />
           </button>
 
-          {/* Top Emblem */}
-          <div className="relative inline-flex items-center justify-center mb-4 mt-1">
-            <div className="w-20 h-20 rounded-[28px] bg-gradient-to-tr from-[#FF6A39] via-[#D946EF] to-[#8B5CF6] flex items-center justify-center text-white shadow-[0_12px_32px_rgba(255,106,57,0.38)] animate-pulse">
-              <Flame size={40} className="fill-white" />
-            </div>
+          {/* Cupid Elite Logo (without the two dots) */}
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 72,
+            height: 72,
+            borderRadius: 24,
+            background: '#FFF4EF',
+            marginBottom: 16,
+            boxShadow: '0 8px 24px rgba(255, 106, 57, 0.15)',
+          }}>
+            <img 
+              src="/cupid-elite-logo.png" 
+              alt="Elite Like" 
+              style={{ width: 44, height: 44, objectFit: 'contain' }}
+            />
           </div>
 
-          <h3 className="text-2xl font-black text-[#1C1917] tracking-tight leading-tight mb-1.5">
-            Introducing Elite Like 🔥
-          </h3>
-          <p className="text-xs font-semibold text-[#1C1917]/60 leading-relaxed mb-6">
-            Stand out with a personalized interest score from 1 to 100!
+          {/* Heading & Badge */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 6 }}>
+            <h3 style={{
+              fontSize: 22,
+              fontWeight: 800,
+              color: '#111827',
+              margin: 0,
+              letterSpacing: '-0.02em',
+            }}>
+              Elite Like
+            </h3>
+            <span style={{
+              fontSize: 10,
+              fontWeight: 800,
+              color: '#FF6A39',
+              background: '#FFF0EA',
+              padding: '3px 8px',
+              borderRadius: 999,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+            }}>
+              1 Free / Day
+            </span>
+          </div>
+
+          <p style={{
+            fontSize: 13,
+            color: '#6B7280',
+            lineHeight: 1.5,
+            margin: '0 0 20px',
+            fontWeight: 500,
+          }}>
+            Express your exact level of interest with a personalized score from 1% to 100%.
           </p>
 
-          {/* 3 Value Pillars */}
-          <div className="space-y-3.5 text-left mb-6">
-            <div className="flex items-start gap-3 p-3 rounded-2xl bg-white border border-black/6 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-[#FFF5F2] text-[#FF6A39] flex items-center justify-center flex-shrink-0 font-black text-xs">
-                <Zap size={16} />
+          {/* 3 Simple Value Rows */}
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+            textAlign: 'left',
+            marginBottom: 24,
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 12,
+              padding: '12px 14px',
+              borderRadius: 16,
+              background: '#F9FAFB',
+              border: '1px solid #F3F4F6',
+            }}>
+              <div style={{
+                width: 28,
+                height: 28,
+                borderRadius: 10,
+                background: '#FFF0EA',
+                color: '#FF6A39',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: 12,
+                flexShrink: 0,
+              }}>
+                1
               </div>
               <div>
-                <h4 className="text-xs font-black text-[#1C1917]">Hold for up to 2.5s</h4>
-                <p className="text-[11px] text-[#1C1917]/60 font-medium leading-snug">
-                  Press and hold the Elite button to charge your interest meter from 1 to 100.
+                <h4 style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0 }}>
+                  Press & Hold the Button
+                </h4>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', lineHeight: 1.4 }}>
+                  The border around the button charges from 1% to 100%.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-2xl bg-white border border-black/6 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0 font-black text-xs">
-                <Flame size={16} />
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 12,
+              padding: '12px 14px',
+              borderRadius: 16,
+              background: '#F9FAFB',
+              border: '1px solid #F3F4F6',
+            }}>
+              <div style={{
+                width: 28,
+                height: 28,
+                borderRadius: 10,
+                background: '#FFF0EA',
+                color: '#FF6A39',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: 12,
+                flexShrink: 0,
+              }}>
+                2
               </div>
               <div>
-                <h4 className="text-xs font-black text-[#1C1917]">Release to Send Score</h4>
-                <p className="text-[11px] text-[#1C1917]/60 font-medium leading-snug">
-                  Wherever you lift your finger, that exact interest score is sent directly to them.
+                <h4 style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0 }}>
+                  Release to Send Score
+                </h4>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', lineHeight: 1.4 }}>
+                  Wherever you lift your finger, that exact score is delivered.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-2xl bg-white border border-black/6 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0 font-black text-xs">
-                <Trophy size={16} />
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 12,
+              padding: '12px 14px',
+              borderRadius: 16,
+              background: '#F9FAFB',
+              border: '1px solid #F3F4F6',
+            }}>
+              <div style={{
+                width: 28,
+                height: 28,
+                borderRadius: 10,
+                background: '#FFF0EA',
+                color: '#FF6A39',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: 12,
+                flexShrink: 0,
+              }}>
+                3
               </div>
               <div>
-                <h4 className="text-xs font-black text-[#1C1917]">Boosts You to the Very Top</h4>
-                <p className="text-[11px] text-[#1C1917]/60 font-medium leading-snug">
-                  The higher your score, the higher your profile ranks at the very top of their feed!
+                <h4 style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0 }}>
+                  Top of Their Deck
+                </h4>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', lineHeight: 1.4 }}>
+                  Higher scores rank at the very top of their matches and likes feed.
                 </p>
               </div>
             </div>
           </div>
+
+          {/* Daily Limit Footnote */}
+          <p style={{
+            fontSize: 11,
+            color: '#9CA3AF',
+            fontWeight: 600,
+            margin: '0 0 16px',
+          }}>
+            ⚡ Limited to 1 Elite Like every 24 hours. Resets at midnight.
+          </p>
 
           {/* Action button */}
           <button
             onClick={handleGotIt}
-            className="w-full h-13 rounded-2xl text-white font-black text-sm tracking-wide flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(255,90,38,0.38)] active:scale-95 transition-all cursor-pointer"
             style={{
-              background: 'linear-gradient(90deg, #FF6A39 0%, #D946EF 100%)',
+              width: '100%',
+              padding: '14px',
+              borderRadius: 999,
+              background: '#111827',
+              color: '#FFFFFF',
+              border: 'none',
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: 'pointer',
+              transition: 'transform 0.15s ease, background 0.15s ease',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.18)',
             }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = '#111827')}
           >
-            <span>Got It, Let's Try!</span>
-            <ArrowRight size={16} />
+            Got it, let's go
           </button>
         </motion.div>
       </div>

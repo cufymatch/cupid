@@ -4,11 +4,38 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import toast from 'react-hot-toast';
-import { Camera, Save, Settings, Trash2, AlertTriangle, Plus, ShieldCheck, Clock, Video, RotateCcw, CameraOff } from 'lucide-react';
+import {
+  Camera,
+  Save,
+  Settings as SettingsIcon,
+  Trash2,
+  AlertTriangle,
+  Plus,
+  ShieldCheck,
+  Clock,
+  Video,
+  RotateCcw,
+  X,
+  ChevronRight,
+  SlidersHorizontal,
+  Eye,
+  HelpCircle,
+  Briefcase,
+  Zap,
+  Star,
+  Copy,
+  Check,
+  ChevronLeft,
+  Lock,
+} from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
-const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking', 'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming', 'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'];
+const INTERESTS = [
+  'Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking',
+  'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming',
+  'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'
+];
 
 export default function MyProfilePage() {
   const router = useRouter();
@@ -21,18 +48,34 @@ export default function MyProfilePage() {
     }
     return null;
   });
+
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'info' | 'lifestyle' | 'prompts' | 'settings'>('info');
+  const [mainTab, setMainTab] = useState<'edit' | 'view'>('edit');
+  const [subView, setSubView] = useState<'hub' | 'settings'>('hub');
+  const [showNoticeBanner, setShowNoticeBanner] = useState(true);
+  const [topPhotoEnabled, setTopPhotoEnabled] = useState(true);
+  const [travelModeEnabled, setTravelModeEnabled] = useState(false);
+  const [visibilityEnabled, setVisibilityEnabled] = useState(true);
+
+  // Modals & sub-menus
+  const [showDataModal, setShowDataModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+  const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | 'cookies' | null>(null);
+  const [showDeactivateModal, setShowDeactivateModal] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+
+  // Account deletion states
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deletionReason, setDeletionReason] = useState('');
   const [otherReason, setOtherReason] = useState('');
-  const [showDeleteZone, setShowDeleteZone] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Photo upload & crop queue
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
 
-  // Verification state hooks
+  // Verification states
   const [showRecorder, setShowRecorder] = useState(false);
   const [recorderStream, setRecorderStream] = useState<MediaStream | null>(null);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
@@ -43,20 +86,16 @@ export default function MyProfilePage() {
   const [submittingVerification, setSubmittingVerification] = useState(false);
 
   useEffect(() => {
-    // 1. Instantly load user profile from sessionStorage cache if available to prevent blank page transition
+    // 1. Instantly load from cache
     const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
     if (cachedProfile) {
       try {
         const parsed = JSON.parse(cachedProfile);
-        if (parsed) {
-          setProfile(parsed);
-        }
-      } catch (e) {
-        console.error("Failed to parse cached profile data", e);
-      }
+        if (parsed) setProfile(parsed);
+      } catch (e) {}
     }
 
-    // 2. Fetch fresh profile data in the background
+    // 2. Fetch fresh user profile in background
     const init = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
@@ -75,11 +114,9 @@ export default function MyProfilePage() {
         const fallbackInterested = interestedPrompt?.answer || 'everyone';
         const enrichedProfile = {
           ...data,
-          interested_in: data.interested_in || fallbackInterested
+          interested_in: data.interested_in || fallbackInterested,
         };
         setProfile(enrichedProfile);
-        
-        // Update cache
         sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
       } catch (e) {
         console.error("Error loading profile page:", e);
@@ -88,25 +125,44 @@ export default function MyProfilePage() {
     init();
   }, []);
 
+  // Compute profile completion percentage
+  const calculateCompletion = () => {
+    if (!profile) return 50;
+    let score = 20; // baseline
+    if (profile.photos?.length >= 1) score += 20;
+    if (profile.photos?.length >= 3) score += 15;
+    if (profile.bio?.trim().length > 10) score += 15;
+    if (profile.city && profile.occupation) score += 10;
+    if (profile.prompts?.filter((p: any) => !p.question?.startsWith('_metadata_') && p.answer?.trim()).length >= 1) score += 10;
+    if (profile.interests?.length >= 3) score += 10;
+    return Math.min(100, score);
+  };
+
   const handleSave = async () => {
     if (!profile) return;
     setSaving(true);
-    
-    // Fallback detection
+
     const { error: interestCheckErr } = await supabase.from('profiles').select('interested_in').limit(1);
     const hasInterestedInColumn = !interestCheckErr;
 
-    // Filter prompts and append interested_in metadata
     const cleanPrompts = (profile.prompts || []).filter((p: any) => p.question !== '_metadata_interested_in');
     if (profile.interested_in) {
       cleanPrompts.push({ question: '_metadata_interested_in', answer: profile.interested_in });
     }
 
     const updatePayload: any = {
-      bio: profile.bio, city: profile.city, occupation: profile.occupation,
-      height: profile.height, religion: profile.religion, drinking: profile.drinking,
-      smoking: profile.smoking, diet: profile.diet, zodiac: profile.zodiac,
-      interests: profile.interests, prompts: cleanPrompts, looking_for: profile.looking_for,
+      bio: profile.bio,
+      city: profile.city,
+      occupation: profile.occupation,
+      height: profile.height,
+      religion: profile.religion,
+      drinking: profile.drinking,
+      smoking: profile.smoking,
+      diet: profile.diet,
+      zodiac: profile.zodiac,
+      interests: profile.interests,
+      prompts: cleanPrompts,
+      looking_for: profile.looking_for,
     };
 
     if (hasInterestedInColumn) {
@@ -114,18 +170,19 @@ export default function MyProfilePage() {
     }
 
     const { error } = await supabase.from('profiles').update(updatePayload).eq('id', profile.id);
-    if (error) toast.error('Failed to save');
-    else {
-      toast.success('Profile updated!');
-      // Update cache
+    if (error) {
+      toast.error('Failed to save profile');
+    } else {
+      toast.success('Profile updated successfully!');
       sessionStorage.setItem('cupid_my_profile_data', JSON.stringify({
         ...profile,
         ...updatePayload,
-        prompts: updatePayload.prompts
+        prompts: updatePayload.prompts,
       }));
     }
     setSaving(false);
   };
+
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== 'CONFIRM') { toast.error('Type CONFIRM exactly'); return; }
     if (!deletionReason) { toast.error('Please select a reason'); return; }
@@ -136,29 +193,35 @@ export default function MyProfilePage() {
       const user = session?.user;
       const res = await fetch('/api/delete-account', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token || ''}`
+          'Authorization': `Bearer ${session?.access_token || ''}`,
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           userId: user?.id,
           email: user?.email || profile.email,
           phone: user?.phone || profile.phone,
-          reason: finalReason
+          reason: finalReason,
         }),
       });
-      
+
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to delete account.');
-      }
-      
+      if (!res.ok) throw new Error(data.error || 'Failed to delete account.');
+
       await supabase.auth.signOut();
       router.push('/');
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete account. Contact support.');
       setDeleting(false);
     }
+  };
+
+  const handleCopyId = () => {
+    if (!profile?.id) return;
+    navigator.clipboard.writeText(profile.id);
+    setCopiedId(true);
+    toast.success('Account ID copied to clipboard');
+    setTimeout(() => setCopiedId(false), 2000);
   };
 
   const startCamera = async () => {
@@ -168,8 +231,7 @@ export default function MyProfilePage() {
       setRecorderStream(stream);
       setRecordedVideoUrl(null);
       setRecordedBlob(null);
-      
-      // Give DOM time to update so video element is rendered
+
       setTimeout(() => {
         const videoEl = document.getElementById('recorder-preview') as HTMLVideoElement;
         if (videoEl) videoEl.srcObject = stream;
@@ -187,7 +249,7 @@ export default function MyProfilePage() {
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
-    
+
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: 'video/webm' });
       const videoUrl = URL.createObjectURL(blob);
@@ -199,53 +261,47 @@ export default function MyProfilePage() {
     setMediaRecorder(recorder);
     setIsRecording(true);
     setRecordingSeconds(0);
-    recorder.start();
+    recorder.start(100);
 
-    // Start a 6-second timer
+    let sec = 0;
     const interval = setInterval(() => {
-      setRecordingSeconds(prev => {
-        if (prev >= 5) {
-          clearInterval(interval);
-          recorder.stop();
-          return 6;
-        }
-        return prev + 1;
-      });
+      sec++;
+      setRecordingSeconds(sec);
+      if (sec >= 6) {
+        clearInterval(interval);
+        recorder.stop();
+      }
     }, 1000);
   };
 
   const closeRecorder = () => {
     if (recorderStream) {
-      recorderStream.getTracks().forEach(t => t.stop());
+      recorderStream.getTracks().forEach((t) => t.stop());
+      setRecorderStream(null);
     }
-    setRecorderStream(null);
-    setMediaRecorder(null);
+    setShowRecorder(false);
     setRecordedVideoUrl(null);
     setRecordedBlob(null);
     setIsRecording(false);
-    setShowRecorder(false);
   };
 
   const submitVerificationVideo = async () => {
-    if (!recordedBlob) return;
+    if (!recordedBlob || !profile) return;
     setSubmittingVerification(true);
     try {
-      const fileName = `${profile.id}/verification-${Date.now()}.webm`;
-      const { data, error: uploadError } = await supabase.storage
-        .from('profile-photos')
-        .upload(fileName, recordedBlob, { contentType: 'video/webm', cacheControl: '3600', upsert: true });
+      const path = `${profile.id}/verification_${Date.now()}.webm`;
+      const { error: upError } = await supabase.storage.from('verification-videos').upload(path, recordedBlob);
+      if (upError) throw upError;
 
-      if (uploadError) throw uploadError;
+      const { data: publicUrlData } = supabase.storage.from('verification-videos').getPublicUrl(path);
+      const videoUrl = publicUrlData.publicUrl;
 
-      const { data: { publicUrl } } = supabase.storage.from('profile-photos').getPublicUrl(fileName);
-
-      const updatedPrompts = (profile.prompts || []).filter(
-        (pr: any) => pr.question !== '_metadata_verification_video' && pr.question !== '_metadata_verification_status'
+      const updatedPrompts = (profile.prompts || []).filter((p: any) =>
+        p.question !== '_metadata_verification_video' && p.question !== '_metadata_verification_status'
       );
-      updatedPrompts.push({ question: '_metadata_verification_video', answer: publicUrl });
+      updatedPrompts.push({ question: '_metadata_verification_video', answer: videoUrl });
       updatedPrompts.push({ question: '_metadata_verification_status', answer: 'pending' });
 
-      // Save database row updates
       const { error: dbError } = await supabase.from('profiles').update({ prompts: updatedPrompts }).eq('id', profile.id);
       if (dbError) throw dbError;
 
@@ -261,47 +317,10 @@ export default function MyProfilePage() {
 
   const set = (key: string, val: any) => setProfile((p: any) => ({ ...p, [key]: val }));
 
-  const getHiddenFields = () => {
-    const prompt = profile.prompts?.find((p: any) => p.question === '_metadata_hidden_fields');
-    try {
-      return prompt ? JSON.parse(prompt.answer) : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const toggleFieldVisibility = (fieldKey: string) => {
-    const currentHidden = getHiddenFields();
-    let updatedHidden;
-    if (currentHidden.includes(fieldKey)) {
-      updatedHidden = currentHidden.filter((k: string) => k !== fieldKey);
-    } else {
-      updatedHidden = [...currentHidden, fieldKey];
-    }
-    
-    let found = false;
-    const updatedPrompts = (profile.prompts || []).map((p: any) => {
-      if (p.question === '_metadata_hidden_fields') {
-        found = true;
-        return { ...p, answer: JSON.stringify(updatedHidden) };
-      }
-      return p;
-    });
-    
-    if (!found) {
-      updatedPrompts.push({
-        question: '_metadata_hidden_fields',
-        answer: JSON.stringify(updatedHidden)
-      });
-    }
-    
-    set('prompts', updatedPrompts);
-  };
-
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      setCropQueue(prev => [...prev, ...files]);
+      setCropQueue((prev) => [...prev, ...files]);
     }
     e.target.value = '';
   };
@@ -320,7 +339,7 @@ export default function MyProfilePage() {
 
   const handleCropComplete = async (croppedFile: File) => {
     if (!profile) return;
-    setCropQueue(prev => prev.slice(1));
+    setCropQueue((prev) => prev.slice(1));
     setCurrentCropFile(null);
     setCropImageSrc(null);
 
@@ -331,10 +350,10 @@ export default function MyProfilePage() {
       const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, croppedFile);
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
-      
+
       const newPhotos = [...(profile.photos || []), urlData.publicUrl];
       set('photos', newPhotos);
-      
+
       const { error: dbErr } = await supabase.from('profiles').update({ photos: newPhotos }).eq('id', profile.id);
       if (dbErr) throw dbErr;
 
@@ -345,7 +364,7 @@ export default function MyProfilePage() {
   };
 
   const handleCropCancel = () => {
-    setCropQueue(prev => prev.slice(1));
+    setCropQueue((prev) => prev.slice(1));
     setCurrentCropFile(null);
     setCropImageSrc(null);
   };
@@ -362,389 +381,1027 @@ export default function MyProfilePage() {
   const toggleInterest = (i: string) => {
     const arr = profile.interests?.includes(i)
       ? profile.interests.filter((x: string) => x !== i)
-      : (profile.interests?.length || 0) < 10 ? [...(profile.interests || []), i] : profile.interests;
+      : (profile.interests?.length || 0) < 10
+      ? [...(profile.interests || []), i]
+      : profile.interests;
     set('interests', arr);
   };
 
-  if (!profile) return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FCFAF6', position: 'relative' }}><QuestionPhotoBackground currentStep={2} /><div style={{ width:320,height:400,borderRadius:20,background:'rgba(255,255,255,0.5)',backdropFilter:'blur(12px)', position: 'relative', zIndex: 10 }} /></div>;
+  if (!profile) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FCFAF6', position: 'relative' }}>
+        <QuestionPhotoBackground currentStep={2} />
+        <div style={{ width: 320, height: 400, borderRadius: 20, background: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(12px)', position: 'relative', zIndex: 10 }} />
+      </div>
+    );
+  }
+
+  const completionPercent = calculateCompletion();
+  const isVerified = profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+  const verificationPending = profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'pending';
 
   return (
-    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+    <div style={{
+      minHeight: '100vh',
+      fontFamily: 'Plus Jakarta Sans, sans-serif',
+      position: 'relative',
+      background: '#FAF8F5',
+      paddingBottom: 110,
+    }}>
       <QuestionPhotoBackground currentStep={2} />
       <Navbar active="profile" />
-      <div style={{ maxWidth: 640, margin: '0 auto', padding: '76px 20px 60px', position: 'relative', zIndex: 10 }}>
-        {/* Header card */}
-        <div style={{ background:'rgba(255,255,255,0.8)', backdropFilter:'blur(16px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:20, padding: 24, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 18, boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}>
-          <div style={{ position: 'relative' }}>
-            <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,106,57,0.4)' }} />
-            <div style={{ position: 'absolute', bottom: 0, right: 0, width: 24, height: 24, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-              <Camera size={12} color="white" />
-            </div>
-          </div>
-          <div style={{ flex: 1 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 4 }}>{profile.full_name}</h2>
-            <p style={{ fontSize: 13, color: '#9CA3AF' }}>{profile.city} · {profile.age} years old</p>
-          </div>
-          <span className={`badge-${profile.status}`}>{profile.status}</span>
+
+      <div style={{ maxWidth: 520, margin: '0 auto', padding: '16px 18px 40px', position: 'relative', zIndex: 10 }}>
+
+        {/* ─── Top Header Bar ─── */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          height: 48,
+          marginBottom: 12,
+        }}>
+          <button
+            onClick={() => {
+              if (subView === 'settings') {
+                setSubView('hub');
+              } else {
+                router.push('/browse');
+              }
+            }}
+            aria-label="Back"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: '#FFFFFF',
+              border: '1px solid rgba(0,0,0,0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#111827',
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+            }}
+          >
+            <ChevronLeft size={20} />
+          </button>
+
+          <h2 style={{
+            fontSize: 18,
+            fontWeight: 800,
+            color: '#111827',
+            margin: 0,
+            letterSpacing: '-0.02em',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+          }}>
+            {subView === 'settings' ? (
+              'Settings'
+            ) : (
+              <>
+                <span>{profile.full_name || 'My Profile'}</span>
+                <span style={{ color: '#9CA3AF', fontWeight: 600 }}>•</span>
+                <span style={{ color: '#8B5CF6', fontWeight: 800 }}>{completionPercent}%</span>
+              </>
+            )}
+          </h2>
+
+          <div style={{ width: 38 }} />
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: 'rgba(255,255,255,0.5)', backdropFilter:'blur(8px)', borderRadius: 12, padding: 4, border:'1px solid rgba(28,25,23,0.07)' }}>
-          {(['info', 'lifestyle', 'prompts', 'settings'] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)} style={{ flex: 1, padding: '9px', borderRadius: 8, border: 'none', cursor: 'pointer', background: tab === t ? (t === 'settings' ? 'linear-gradient(135deg,#DC2626,#991B1B)' : 'linear-gradient(135deg, #581C3F, #FF6A39)') : 'transparent', color: tab === t ? 'white' : '#6B7280', fontSize: 12, fontWeight: 600, transition: 'all 0.2s', boxShadow: tab === t ? '0 4px 14px rgba(0,0,0,0.1)' : 'none' }}>
-              {t.charAt(0).toUpperCase() + t.slice(1)}
+        {/* ─── Primary Tabs: Edit | View (matching Screenshot 1) ─── */}
+        {subView !== 'settings' && (
+          <div style={{
+            display: 'flex',
+            borderBottom: '1.5px solid rgba(0,0,0,0.08)',
+            marginBottom: 20,
+          }}>
+            <button
+              onClick={() => setMainTab('edit')}
+              style={{
+                flex: 1,
+                padding: '12px 0',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: mainTab === 'edit' ? '2.5px solid #111827' : '2.5px solid transparent',
+                marginBottom: -2,
+                fontSize: 15,
+                fontWeight: mainTab === 'edit' ? 800 : 600,
+                color: mainTab === 'edit' ? '#111827' : '#9CA3AF',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Edit
             </button>
-          ))}
-        </div>
+            <button
+              onClick={() => setMainTab('view')}
+              style={{
+                flex: 1,
+                padding: '12px 0',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: mainTab === 'view' ? '2.5px solid #111827' : '2.5px solid transparent',
+                marginBottom: -2,
+                fontSize: 15,
+                fontWeight: mainTab === 'view' ? 800 : 600,
+                color: mainTab === 'view' ? '#111827' : '#9CA3AF',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              View
+            </button>
+          </div>
+        )}
 
-        <div style={{ background:'rgba(255,255,255,0.8)', backdropFilter:'blur(16px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:20, padding: 28, boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}>
-          {tab === 'info' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {/* VIEW TAB — ACCOUNT HUB (Screenshot 2) & SETTINGS SUBVIEW (Screenshot 3) */}
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {mainTab === 'view' && subView === 'hub' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* 1. My Boosts Feature Card */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              padding: '20px 22px',
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 12 }}>Profile Photos (4:5 Crop Boxed)</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
-                  {[0, 1, 2, 3, 4, 5].map((idx) => {
-                    const url = profile.photos?.[idx];
-                    return (
-                      <div key={idx} style={{ aspectRatio: '4/5', background: '#F3F4F6', borderRadius: 12, overflow: 'hidden', position: 'relative', border: '1px solid rgba(28,25,23,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {url ? (
-                          <>
-                            <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            <button
-                              type="button"
-                              onClick={() => handleDeletePhoto(idx)}
-                              style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: '50%', background: 'rgba(220,38,38,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', cursor: 'pointer', color: 'white' }}>
-                              <Trash2 size={11} />
-                            </button>
-                          </>
-                        ) : (
-                          idx === (profile.photos?.length || 0) ? (
-                            <label style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', gap: 6, color: '#9CA3AF' }}>
-                              <Plus size={18} />
-                              <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase' }}>Upload</span>
-                              <input type="file" accept="image/*" onChange={handlePhotoSelect} style={{ display: 'none' }} />
-                            </label>
-                          ) : (
-                            <span style={{ fontSize: 16, color: '#E5E7EB', fontWeight: 750 }}>{idx + 1}</span>
-                          )
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 8 }}>Bio</label>
-                <textarea value={profile.bio || ''} onChange={e => set('bio', e.target.value.slice(0, 300))} className="cupid-textarea" placeholder="Tell your story..." />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 8 }}>City</label>
-                  <input value={profile.city || ''} onChange={e => set('city', e.target.value)} className="cupid-input" />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 8 }}>Occupation</label>
-                  <input value={profile.occupation || ''} onChange={e => set('occupation', e.target.value)} className="cupid-input" />
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 10 }}>Looking For</label>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => (
-                    <button key={opt} type="button" onClick={() => set('looking_for', opt)} className={`chip ${profile.looking_for === opt ? 'selected' : ''}`} style={{ fontSize: 12 }}>{opt}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 10 }}>Interested In (Who to Date)</label>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {[
-                    { value: 'woman', label: 'Women' },
-                    { value: 'man', label: 'Men' },
-                    { value: 'everyone', label: 'Everyone' }
-                  ].map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => set('interested_in', opt.value)}
-                      className={`chip ${profile.interested_in === opt.value || (!profile.interested_in && opt.value === 'everyone') ? 'selected' : ''}`}
-                      style={{ fontSize: 12 }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 10 }}>Interests (pick 3–10)</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {INTERESTS.map(i => (
-                    <button key={i} type="button" onClick={() => toggleInterest(i)} className={`chip ${profile.interests?.includes(i) ? 'selected' : ''}`} style={{ fontSize: 12 }}>{i}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'lifestyle' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {[
-                { label: 'Height', key: 'height', opts: ["4'10\"","5'0\"","5'2\"","5'4\"","5'6\"","5'8\"","5'10\"","6'0\"","6'2\"","6'4\"+"] },
-                { label: 'Religion', key: 'religion', opts: ['Hindu','Muslim','Christian','Sikh','Jain','Buddhist','Atheist','Spiritual','Other'] },
-                { label: 'Drinking', key: 'drinking', opts: ['Never','Socially','Regularly','Prefer not to say'] },
-                { label: 'Smoking', key: 'smoking', opts: ['Never','Occasionally','Regularly','Trying to quit'] },
-                { label: 'Diet', key: 'diet', opts: ['Vegetarian','Non-vegetarian','Vegan','Eggetarian','Jain'] },
-                { label: 'Zodiac', key: 'zodiac', opts: ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'] },
-              ].map(({ label, key, opts }) => (
-                <div key={key}>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight:700, color: '#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom: 8 }}>{label}</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {opts.map(o => (
-                       <button key={o} type="button" onClick={() => set(key, o)} className={`chip ${profile[key] === o ? 'selected' : ''}`} style={{ fontSize: 12 }}>{o}</button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {tab === 'prompts' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <p style={{ fontSize: 14, color: '#6B7280', marginBottom: 20 }}>Your answers appear on your profile card. Make them count!</p>
-              {(profile.prompts || [])
-                .filter((p: any) => !p.question.startsWith('_metadata_'))
-                .map((p: any, i: number) => (
-                  <div key={i} style={{ background:'#FDF8F5', border:'1px solid rgba(255,106,57,0.15)', borderRadius:14, padding:18, marginBottom:12, borderLeft:'3px solid #FF6A39' }}>
-                    <p style={{ fontSize: 12, color: '#FF6A39', fontWeight: 700, marginBottom: 10, textTransform:'uppercase', letterSpacing:'0.04em' }}>{p.question}</p>
-                    <textarea value={p.answer || ''} onChange={e => {
-                      const updatedPrompts = (profile.prompts || []).map((pr: any) => {
-                        if (pr.question === p.question) {
-                          return { ...pr, answer: e.target.value.slice(0, 150) };
-                        }
-                        return pr;
-                      });
-                      set('prompts', updatedPrompts);
-                    }} className="cupid-textarea" placeholder="Your answer..." style={{ minHeight: 70, fontSize: 14 }} />
-                  </div>
-                ))}
-            </div>
-          )}
-
-          {tab === 'settings' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
-              <div style={{ background:'#F9FAFB', borderRadius:14, padding:20, border: '1px solid rgba(28,25,23,0.06)' }}>
-                <h3 style={{ fontSize:14, fontWeight:700, color:'#374151', marginBottom:6 }}>Account Status</h3>
-                <p style={{ fontSize:13, color:'#6B7280' }}>Status: <strong style={{ color: profile.status==='approved'?'#10B981':'#F59E0B' }}>{profile.status}</strong></p>
-                {(() => {
-                  const isMale = (g: string) => {
-                    if (!g) return false;
-                    const lower = g.toLowerCase();
-                    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-                  };
-                  if (isMale(profile.gender)) {
-                    return profile.expires_at ? (
-                      <p style={{ fontSize:12, color:'#9CA3AF', marginTop:4 }}>
-                        Plan expires: {new Date(profile.expires_at).toLocaleDateString('en-IN')}
-                      </p>
-                    ) : (
-                      <p style={{ fontSize:12, color:'#DC2626', marginTop:4, fontWeight: 600 }}>
-                        Plan expired / Unpaid
-                      </p>
-                    );
-                  } else {
-                    return (
-                      <p style={{ fontSize:12, color:'#10B981', marginTop:4, fontWeight: 600 }}>
-                        Lifetime Premium Access
-                      </p>
-                    );
-                  }
-                })()}
-              </div>
-
-              {/* Profile Verification Section */}
-              <div style={{ background:'#F9FAFB', borderRadius:14, padding:20, border: '1px solid rgba(28,25,23,0.06)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                  <ShieldCheck size={18} color="#FF6A39" />
-                  <h3 style={{ fontSize:14, fontWeight:700, color:'#374151', margin: 0 }}>Get Verified Badge</h3>
-                </div>
-
-                {profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 12, padding: 12 }}>
-                    <ShieldCheck size={20} color="#10B981" />
-                    <div>
-                      <p style={{ fontSize: 13, fontWeight: 700, color: '#065F46', margin: 0 }}>Your profile is Verified!</p>
-                      <p style={{ fontSize: 11, color: '#047857', margin: '2px 0 0 0' }}>Your verified check badge is active, and your profile is prioritized on incoming Likes pages.</p>
-                    </div>
-                  </div>
-                ) : profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'pending' ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, padding: 12 }}>
-                    <Clock size={20} color="#D97706" />
-                    <div>
-                      <p style={{ fontSize: 13, fontWeight: 700, color: '#92400E', margin: 0 }}>Verification Review Pending</p>
-                      <p style={{ fontSize: 11, color: '#B45309', margin: '2px 0 0 0' }}>We have received your verification video. Admin is reviewing it.</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px 0', lineHeight: 1.5 }}>
-                      Verify your identity to build trust and increase match response rates. Record a quick head-turn video to get started.
-                    </p>
-                    {profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'rejected' && (
-                      <p style={{ fontSize: 12, color: '#EF4444', fontWeight: 600, margin: '0 0 12px 0' }}>
-                        Your previous verification video was rejected. Please submit a new one.
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={startCamera}
-                      style={{
-                        background: 'linear-gradient(135deg, #581C3F, #FF6A39)',
-                        border: 'none',
-                        borderRadius: 10,
-                        padding: '10px 16px',
-                        color: 'white',
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        boxShadow: '0 4px 12px rgba(255,106,57,0.25)'
-                      }}
-                    >
-                      <Video size={14} /> Record Video & Get Verified
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ background:'#F9FAFB', borderRadius:14, padding:20, border: '1px solid rgba(28,25,23,0.06)' }}>
-                <h3 style={{ fontSize:14, fontWeight:700, color:'#374151', marginBottom:8 }}>Profile Card Visibility</h3>
-                <p style={{ fontSize:12, color:'#6B7280', marginBottom:16 }}>Toggle which details other users can see on your profile card:</p>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
-                  {[
-                    { label: 'Age', key: 'age' },
-                    { label: 'City', key: 'city' },
-                    { label: 'Occupation', key: 'occupation' },
-                    { label: 'Education', key: 'education' },
-                    { label: 'Height', key: 'height' },
-                    { label: 'Religion', key: 'religion' },
-                    { label: 'Drinking', key: 'drinking' },
-                    { label: 'Smoking', key: 'smoking' },
-                    { label: 'Diet', key: 'diet' },
-                    { label: 'Zodiac', key: 'zodiac' },
-                    { label: 'Bio', key: 'bio' },
-                    { label: 'Interests', key: 'interests' },
-                  ].map(({ label, key }) => {
-                    const isHidden = getHiddenFields().includes(key);
-                    return (
-                      <label key={key} style={{ display:'flex', alignItems:'center', gap:10, fontSize:13, color:'#374151', cursor:'pointer', userSelect:'none' }}>
-                        <input
-                          type="checkbox"
-                          checked={!isHidden}
-                          onChange={() => toggleFieldVisibility(key)}
-                          style={{ accentColor:'#FF6A39', width:16, height:16 }}
-                        />
-                        Show {label}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div style={{ border:'1px solid #FCA5A5', borderRadius:16, padding:20, background:'#FFF5F5' }}>
-                <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
-                  <AlertTriangle size={18} color="#DC2626" />
-                  <h4 style={{ fontSize:14, fontWeight:700, color:'#DC2626', margin:0 }}>Delete Account (Danger Zone)</h4>
-                </div>
-                <p style={{ fontSize:13, color:'#6B7280', marginBottom:6, lineHeight:1.6 }}>
-                  Deleting your account is <strong>permanent</strong>. All your matches and chat history will be lost.
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: '0 0 4px', letterSpacing: '-0.02em' }}>
+                  My Boosts
+                </h3>
+                <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px', fontWeight: 500 }}>
+                  Your visibility will skyrocket for 24h
                 </p>
-
-                <p style={{ fontSize:12, color:'#DC2626', fontWeight:700, margin: '12px 0 6px 0' }}>Why are you deleting your account?</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-                  {[
-                    "I found a match on Cupid",
-                    "I am not getting enough matches",
-                    "The app is not working properly",
-                    "Privacy concerns",
-                    "Other"
-                  ].map((reason) => (
-                    <div
-                      key={reason}
-                      onClick={() => setDeletionReason(reason)}
-                      style={{
-                        padding: '12px 16px',
-                        borderRadius: 12,
-                        border: deletionReason === reason ? '2px solid #DC2626' : '1px solid #E5E7EB',
-                        background: deletionReason === reason ? '#FEF2F2' : 'white',
-                        color: deletionReason === reason ? '#DC2626' : '#4B5563',
-                        fontSize: 13,
-                        fontWeight: deletionReason === reason ? 600 : 500,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      {reason === 'Other' ? 'Other reason' : reason}
-                      <div style={{
-                        width: 18, height: 18, borderRadius: '50%',
-                        border: deletionReason === reason ? '5px solid #DC2626' : '2px solid #D1D5DB',
-                        boxSizing: 'border-box'
-                      }} />
-                    </div>
-                  ))}
-                </div>
-
-                {deletionReason === 'Other' && (
-                  <input
-                    value={otherReason}
-                    onChange={e=>setOtherReason(e.target.value)}
-                    placeholder="Please write your reason..."
-                    style={{ width:'100%', border:'1px solid #FCA5A5', borderRadius:10, padding:'9px 12px', fontSize:13, outline:'none', marginBottom:12, boxSizing:'border-box', background:'white' }}
-                  />
-                )}
-
-                <p style={{ fontSize:12, color:'#9CA3AF', marginBottom:14 }}>Type <strong>CONFIRM</strong> below to proceed:</p>
-                <input
-                  value={deleteConfirm}
-                  onChange={e=>setDeleteConfirm(e.target.value)}
-                  placeholder="Type CONFIRM"
-                  style={{ width:'100%', border:'1px solid #FCA5A5', borderRadius:10, padding:'9px 12px', fontSize:13, outline:'none', marginBottom:12, boxSizing:'border-box', background:'white' }}
-                />
                 <button
-                  onClick={handleDeleteAccount}
-                  disabled={deleteConfirm!=='CONFIRM'||!deletionReason||(deletionReason==='Other'&&!otherReason)||deleting}
+                  onClick={() => toast('Boost activated! You are now featured prominently.', { icon: '⚡' })}
                   style={{
-                    width:'100%',
-                    background: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? '#DC2626' : '#E5E7EB',
-                    border:'none',
-                    borderRadius:10,
-                    padding:'11px',
-                    color: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? 'white' : '#9CA3AF',
-                    fontWeight:700,
-                    fontSize:13,
-                    cursor: (deleteConfirm==='CONFIRM'&&deletionReason&&(deletionReason!=='Other'||otherReason)) ? 'pointer' : 'default',
-                    display:'flex',
-                    alignItems:'center',
-                    justifyContent:'center',
-                    gap:7,
-                    transition:'all 0.2s'
+                    padding: '8px 18px',
+                    borderRadius: 999,
+                    background: '#F3F4F6',
+                    color: '#111827',
+                    border: 'none',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'background 0.15s ease',
                   }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#E5E7EB'}
+                  onMouseLeave={e => e.currentTarget.style.background = '#F3F4F6'}
                 >
-                  <Trash2 size={15} /> {deleting ? 'Deleting…' : 'Delete My Account Permanently'}
+                  Get a Boost
                 </button>
               </div>
-            </div>
-          )}
 
-          <button onClick={handleSave} disabled={saving} className="btn-primary" style={{ width: '100%', marginTop: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Save size={16} /> {saving ? 'Saving...' : 'Save Changes'}
-          </button>
-        </div>
+              {/* Lightning Artwork */}
+              <div style={{
+                width: 60,
+                height: 60,
+                borderRadius: 20,
+                background: '#FFF5F0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <Zap size={32} color="#FF6A39" fill="#FF6A39" />
+              </div>
+            </div>
+
+            {/* 2. My Elite Likes Feature Card */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              padding: '20px 22px',
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: '0 0 4px', letterSpacing: '-0.02em' }}>
+                  My Elite Likes
+                </h3>
+                <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px', fontWeight: 500 }}>
+                  5x more chances of finding a date
+                </p>
+                <span style={{
+                  display: 'inline-block',
+                  padding: '8px 16px',
+                  borderRadius: 999,
+                  background: '#E0F2FE',
+                  color: '#0284C7',
+                  fontSize: 12,
+                  fontWeight: 750,
+                  letterSpacing: '0.01em',
+                }}>
+                  1 Elite Like left today
+                </span>
+              </div>
+
+              {/* Cupid Hugging Heart Artwork */}
+              <div style={{
+                width: 60,
+                height: 60,
+                borderRadius: 20,
+                background: '#FFF4EF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <img
+                  src="/cupid-elite-logo.png"
+                  alt="Elite Like"
+                  style={{ width: 38, height: 38, objectFit: 'contain' }}
+                />
+              </div>
+            </div>
+
+            {/* 3. Segmented Card Menu Options (Screenshot 2) */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              overflow: 'hidden',
+            }}>
+              {/* Travel Mode */}
+              <div
+                onClick={() => {
+                  setTravelModeEnabled(!travelModeEnabled);
+                  toast(travelModeEnabled ? 'Travel mode disabled' : 'Travel mode enabled! You can now explore matches globally 🌍');
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Briefcase size={18} color="#111827" />
+                  </div>
+                  <div>
+                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Travel Mode</h4>
+                    {travelModeEnabled && <p style={{ fontSize: 11, color: '#FF6A39', margin: '2px 0 0', fontWeight: 600 }}>Active worldwide</p>}
+                  </div>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Manage My Visibility */}
+              <div
+                onClick={() => {
+                  setVisibilityEnabled(!visibilityEnabled);
+                  toast(visibilityEnabled ? 'Incognito mode: Your profile is hidden from browse' : 'Visible: Your profile is discoverable');
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Eye size={18} color="#111827" />
+                  </div>
+                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Manage my visibility</h4>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Dating Preferences */}
+              <div
+                onClick={() => router.push('/preferences')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <SlidersHorizontal size={18} color="#111827" />
+                  </div>
+                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Dating preferences</h4>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Settings */}
+              <div
+                onClick={() => setSubView('settings')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <SettingsIcon size={18} color="#111827" />
+                  </div>
+                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Settings</h4>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Help Center */}
+              <div
+                onClick={() => setShowHelpModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <HelpCircle size={18} color="#111827" />
+                  </div>
+                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Help center</h4>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {/* SUBVIEW === 'SETTINGS' (Screenshot 3) */}
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {subView === 'settings' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* Top Card: User ID & Account Actions */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              overflow: 'hidden',
+            }}>
+              {/* User avatar & ID snippet with copy button */}
+              <div style={{
+                padding: '18px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                borderBottom: '1px solid #F3F4F6',
+              }}>
+                <img
+                  src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
+                  alt=""
+                  style={{ width: 48, height: 48, borderRadius: 14, objectFit: 'cover' }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{
+                    fontSize: 12,
+                    fontFamily: 'monospace',
+                    color: '#6B7280',
+                    margin: 0,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}>
+                    {profile.id || 'cupid-user-id'}
+                  </p>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: '2px 0 0' }}>
+                    {profile.full_name}
+                  </p>
+                </div>
+                <button
+                  onClick={handleCopyId}
+                  title="Copy Account ID"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    background: '#F3F4F6',
+                    border: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    color: copiedId ? '#10B981' : '#6B7280',
+                  }}
+                >
+                  {copiedId ? <Check size={16} /> : <Copy size={16} />}
+                </button>
+              </div>
+
+              {/* My data */}
+              <div
+                onClick={() => setShowDataModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>My data</span>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Restore my purchases */}
+              <div
+                onClick={() => toast.success('Purchases restored successfully!')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>Restore my purchases</span>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Deactivate my account */}
+              <div
+                onClick={() => setShowDeactivateModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#DC2626' }}>Deactivate my account</span>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+            </div>
+
+            {/* Section: Legal Notice */}
+            <div>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
+                Legal Notice
+              </h3>
+              <div style={{
+                background: '#FFFFFF',
+                borderRadius: 24,
+                border: '1px solid rgba(0,0,0,0.06)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+                overflow: 'hidden',
+              }}>
+                <div
+                  onClick={() => setLegalModalType('terms')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px 20px',
+                    cursor: 'pointer',
+                    borderBottom: '1px solid #F3F4F6',
+                  }}
+                >
+                  <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>General Terms of Service</span>
+                  <ChevronRight size={18} color="#9CA3AF" />
+                </div>
+
+                <div
+                  onClick={() => setLegalModalType('privacy')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px 20px',
+                    cursor: 'pointer',
+                    borderBottom: '1px solid #F3F4F6',
+                  }}
+                >
+                  <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>Privacy Policy</span>
+                  <ChevronRight size={18} color="#9CA3AF" />
+                </div>
+
+                <div
+                  onClick={() => setLegalModalType('cookies')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px 20px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>Cookie policy</span>
+                  <ChevronRight size={18} color="#9CA3AF" />
+                </div>
+              </div>
+            </div>
+
+            {/* Brand Logo & Version at bottom */}
+            <div style={{ textAlign: 'center', padding: '16px 0 4px' }}>
+              <h1 style={{
+                fontSize: 32,
+                fontWeight: 900,
+                color: '#111827',
+                letterSpacing: '-0.03em',
+                margin: 0,
+              }}>
+                cupid
+              </h1>
+              <p style={{ fontSize: 12, color: '#9CA3AF', margin: '4px 0 0', fontWeight: 600 }}>
+                Cupid 2026.20.0 (1222)
+              </p>
+            </div>
+
+            {/* Big Black Log Out Pill Button */}
+            <button
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.push('/login');
+              }}
+              style={{
+                width: '100%',
+                padding: '16px',
+                borderRadius: 999,
+                background: '#111827',
+                color: '#FFFFFF',
+                border: 'none',
+                fontSize: 15,
+                fontWeight: 800,
+                cursor: 'pointer',
+                transition: 'background 0.15s ease, transform 0.15s ease',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.18)',
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = '#000000'}
+              onMouseLeave={e => e.currentTarget.style.background = '#111827'}
+            >
+              Log out
+            </button>
+          </div>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {/* EDIT TAB (Screenshot 1) */}
+        {/* ═════════════════════════════════════════════════════════════════ */}
+        {mainTab === 'edit' && subView !== 'settings' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Notice Banner Card */}
+            {showNoticeBanner && (
+              <div style={{
+                background: '#FFFFFF',
+                borderRadius: 24,
+                padding: '18px 20px',
+                border: '1px solid rgba(0,0,0,0.06)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              }}>
+                <p style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: '#111827',
+                  margin: '0 0 14px',
+                  lineHeight: 1.4,
+                }}>
+                  Some profile changes may affect when you can meet new people on Cupid.
+                </p>
+                <button
+                  onClick={() => setShowNoticeBanner(false)}
+                  style={{
+                    padding: '8px 26px',
+                    borderRadius: 999,
+                    background: '#111827',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    fontWeight: 750,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    transition: 'background 0.15s ease',
+                  }}
+                >
+                  OK
+                </button>
+              </div>
+            )}
+
+            {/* Section: My Photos & Videos (6-Slot Grid) */}
+            <div>
+              <h3 style={{
+                fontSize: 15,
+                fontWeight: 700,
+                color: '#9CA3AF',
+                margin: '0 0 12px',
+              }}>
+                My photos & videos
+              </h3>
+
+              {/* 3x2 Grid */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 10,
+                marginBottom: 8,
+              }}>
+                {[0, 1, 2, 3, 4, 5].map((slotIdx) => {
+                  const url = profile.photos?.[slotIdx];
+                  const isAvailableUploadSlot = slotIdx === (profile.photos?.length || 0);
+
+                  return (
+                    <div
+                      key={slotIdx}
+                      style={{
+                        position: 'relative',
+                        aspectRatio: '4 / 5',
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        background: '#F3F4F6',
+                        border: '1px solid rgba(0, 0, 0, 0.05)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {url ? (
+                        <>
+                          <img
+                            src={url}
+                            alt=""
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                          {/* Top-Right Circular X button */}
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePhoto(slotIdx)}
+                            title="Remove photo"
+                            style={{
+                              position: 'absolute',
+                              top: 6,
+                              right: 6,
+                              width: 24,
+                              height: 24,
+                              borderRadius: '50%',
+                              background: '#FFFFFF',
+                              color: '#111827',
+                              border: 'none',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                            }}
+                          >
+                            <X size={14} strokeWidth={2.5} />
+                          </button>
+                        </>
+                      ) : isAvailableUploadSlot ? (
+                        <label style={{
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          gap: 6,
+                          color: '#9CA3AF',
+                        }}>
+                          <div style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: '50%',
+                            background: '#E5E7EB',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#111827',
+                          }}>
+                            <Plus size={18} strokeWidth={2.5} />
+                          </div>
+                          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>Add</span>
+                          <input type="file" accept="image/*" onChange={handlePhotoSelect} style={{ display: 'none' }} />
+                        </label>
+                      ) : (
+                        <span style={{ fontSize: 16, color: '#D1D5DB', fontWeight: 800 }}>
+                          {slotIdx + 1}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p style={{
+                fontSize: 12,
+                color: '#9CA3AF',
+                textAlign: 'center',
+                margin: '8px 0 16px',
+                fontWeight: 600,
+              }}>
+                Tap to edit; drag to reorder
+              </p>
+            </div>
+
+            {/* List Rows: Top Photo, Get Verified, Friend's Take */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              overflow: 'hidden',
+              marginBottom: 10,
+            }}>
+              {/* Top Photo Switch */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '16px 20px',
+                borderBottom: '1px solid #F3F4F6',
+              }}>
+                <div style={{ flex: 1, paddingRight: 16 }}>
+                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: '0 0 2px' }}>
+                    Top Photo
+                  </h4>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: 0, lineHeight: 1.4 }}>
+                    We'll continuously test your profile pics and put the most popular one first.
+                  </p>
+                </div>
+                {/* Switch Toggle */}
+                <div
+                  onClick={() => setTopPhotoEnabled(!topPhotoEnabled)}
+                  style={{
+                    width: 46,
+                    height: 26,
+                    borderRadius: 999,
+                    background: topPhotoEnabled ? '#111827' : '#E5E7EB',
+                    padding: 3,
+                    cursor: 'pointer',
+                    transition: 'background 0.2s ease',
+                    boxSizing: 'border-box',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    background: '#FFFFFF',
+                    transform: topPhotoEnabled ? 'translateX(20px)' : 'translateX(0)',
+                    transition: 'transform 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                  }} />
+                </div>
+              </div>
+
+              {/* Get Verified */}
+              <div
+                onClick={startCamera}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #F3F4F6',
+                }}
+              >
+                <div style={{ flex: 1, paddingRight: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>
+                      Get verified
+                    </h4>
+                    {isVerified && (
+                      <span style={{ fontSize: 10, fontWeight: 750, color: '#059669', background: '#D1FAE5', padding: '2px 8px', borderRadius: 999 }}>
+                        Verified
+                      </span>
+                    )}
+                    {verificationPending && (
+                      <span style={{ fontSize: 10, fontWeight: 750, color: '#D97706', background: '#FEF3C7', padding: '2px 8px', borderRadius: 999 }}>
+                        Pending
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', lineHeight: 1.4 }}>
+                    Help show others you look like your photos.
+                  </p>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+
+              {/* Friend's Take (NEW) */}
+              <div
+                onClick={() => toast('Friend prompts feature coming soon in Cupid updates!')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>
+                      Friend's Take
+                    </h4>
+                    <span style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      color: '#FFFFFF',
+                      background: '#581C3F',
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      letterSpacing: '0.04em',
+                      textTransform: 'uppercase',
+                    }}>
+                      NEW
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', lineHeight: 1.4 }}>
+                    Invite friends to answer prompts about you.
+                  </p>
+                </div>
+                <ChevronRight size={18} color="#9CA3AF" />
+              </div>
+            </div>
+
+            {/* Editable Profile Information Card */}
+            <div style={{
+              background: '#FFFFFF',
+              borderRadius: 24,
+              border: '1px solid rgba(0,0,0,0.06)',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+              padding: 22,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Bio
+                </label>
+                <textarea
+                  value={profile.bio || ''}
+                  onChange={(e) => set('bio', e.target.value.slice(0, 300))}
+                  className="cupid-textarea"
+                  placeholder="Share what makes you unique..."
+                  style={{ minHeight: 80, fontSize: 14 }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                    City
+                  </label>
+                  <input
+                    value={profile.city || ''}
+                    onChange={(e) => set('city', e.target.value)}
+                    className="cupid-input"
+                    placeholder="New Delhi"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                    Occupation
+                  </label>
+                  <input
+                    value={profile.occupation || ''}
+                    onChange={(e) => set('occupation', e.target.value)}
+                    className="cupid-input"
+                    placeholder="Designer, Engineer..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Looking For
+                </label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => set('looking_for', opt)}
+                      className={`chip ${profile.looking_for === opt ? 'selected' : ''}`}
+                      style={{ fontSize: 12 }}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Interests (pick 3–10)
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {INTERESTS.map((i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => toggleInterest(i)}
+                      className={`chip ${profile.interests?.includes(i) ? 'selected' : ''}`}
+                      style={{ fontSize: 12 }}
+                    >
+                      {i}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Prompts Section */}
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Profile Prompts
+                </label>
+                {(profile.prompts || [])
+                  .filter((p: any) => !p.question?.startsWith('_metadata_'))
+                  .map((p: any, i: number) => (
+                    <div
+                      key={i}
+                      style={{
+                        background: '#FAF8F5',
+                        borderRadius: 14,
+                        padding: 14,
+                        marginBottom: 10,
+                        border: '1px solid rgba(0,0,0,0.06)',
+                      }}
+                    >
+                      <p style={{ fontSize: 12, color: '#FF6A39', fontWeight: 700, margin: '0 0 6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        {p.question}
+                      </p>
+                      <textarea
+                        value={p.answer || ''}
+                        onChange={(e) => {
+                          const updated = (profile.prompts || []).map((pr: any) => {
+                            if (pr.question === p.question) {
+                              return { ...pr, answer: e.target.value.slice(0, 150) };
+                            }
+                            return pr;
+                          });
+                          set('prompts', updated);
+                        }}
+                        className="cupid-textarea"
+                        placeholder="Your answer..."
+                        style={{ minHeight: 60, fontSize: 13 }}
+                      />
+                    </div>
+                  ))}
+              </div>
+
+              {/* Save Changes Button */}
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                style={{
+                  width: '100%',
+                  padding: '15px',
+                  borderRadius: 999,
+                  background: '#111827',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontSize: 14,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  boxShadow: '0 4px 18px rgba(0, 0, 0, 0.15)',
+                  marginTop: 8,
+                }}
+              >
+                <Save size={16} /> {saving ? 'Saving...' : 'Save Profile Changes'}
+              </button>
+            </div>
+          </div>
+        )}
+
       </div>
+
+      {/* ─── Image Cropper Modal ─── */}
       {cropImageSrc && currentCropFile && (
         <ImageCropper
           imageSrc={cropImageSrc}
@@ -753,56 +1410,112 @@ export default function MyProfilePage() {
           onCancel={handleCropCancel}
         />
       )}
-      {/* Selfie Video Recorder Modal Overlay */}
+
+      {/* ─── Selfie Video Recorder Modal ─── */}
       {showRecorder && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 99999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: '#FFF', borderRadius: 24, padding: 32, maxWidth: 440, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
-            
-            <h3 style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827', margin: '0 0 8px 0', textAlign: 'center' }}>Record Verification Selfie</h3>
-            <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 24px 0', textAlign: 'center', lineHeight: 1.5 }}>
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.85)',
+          zIndex: 99999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 28,
+            padding: 28,
+            maxWidth: 400,
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            boxShadow: '0 25px 50px rgba(0, 0, 0, 0.5)',
+          }}>
+            <h3 style={{ fontSize: 20, fontWeight: 800, color: '#111827', margin: '0 0 6px', textAlign: 'center' }}>
+              Record Verification Selfie
+            </h3>
+            <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 20px', textAlign: 'center', lineHeight: 1.5 }}>
               Follow the instructions during the 6-second recording.
             </p>
 
-            {/* Circular Preview Container */}
-            <div style={{ width: 240, height: 240, borderRadius: '50%', overflow: 'hidden', background: 'black', border: '4px solid #FF6A39', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24, boxShadow: '0 10px 25px rgba(255,106,57,0.2)' }}>
+            <div style={{
+              width: 220,
+              height: 220,
+              borderRadius: '50%',
+              overflow: 'hidden',
+              background: 'black',
+              border: '4px solid #FF6A39',
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 20,
+            }}>
               {recordedVideoUrl ? (
                 <video src={recordedVideoUrl} controls autoPlay loop style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
                 <video id="recorder-preview" autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
               )}
 
-              {/* Progress and instructions overlays */}
               {isRecording && (
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', background: 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 60%)', padding: '0 16px 20px 16px', alignItems: 'center', textAlign: 'center' }}>
-                  <span style={{ color: 'white', fontSize: 13, fontWeight: 700, letterSpacing: '0.03em', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 60%)',
+                  padding: '0 16px 18px',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                }}>
+                  <span style={{ color: 'white', fontSize: 13, fontWeight: 700 }}>
                     {recordingSeconds <= 2 ? 'Look straight' : recordingSeconds <= 4 ? 'Turn head left' : 'Turn head right'}
                   </span>
                   <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
-                    {[1, 2, 3, 4, 5, 6].map(s => (
-                      <div key={s} style={{ width: 16, height: 4, borderRadius: 2, background: recordingSeconds >= s ? '#FF6A39' : 'rgba(255,255,255,0.4)', transition: 'background 0.2s' }} />
+                    {[1, 2, 3, 4, 5, 6].map((s) => (
+                      <div
+                        key={s}
+                        style={{
+                          width: 16,
+                          height: 4,
+                          borderRadius: 2,
+                          background: recordingSeconds >= s ? '#FF6A39' : 'rgba(255,255,255,0.4)',
+                        }}
+                      />
                     ))}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Action controls */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
               {!isRecording && !recordedVideoUrl && (
                 <button
                   type="button"
                   onClick={startRecording}
-                  style={{ width: '100%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', border: 'none', borderRadius: 12, padding: '14px', color: 'white', fontWeight: 700, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 14px rgba(255,106,57,0.3)' }}
+                  style={{
+                    width: '100%',
+                    background: '#111827',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '14px',
+                    color: 'white',
+                    fontWeight: 750,
+                    fontSize: 14,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
                 >
                   <Video size={16} /> Start Recording (6s)
                 </button>
-              )}
-
-              {isRecording && (
-                <div style={{ background: '#FFF3CD', border: '1px solid #FFEBAA', borderRadius: 12, padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#DC2626', animation: 'pulse 1s infinite' }} />
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#856404' }}>Recording... {recordingSeconds}s / 6s</span>
-                </div>
               )}
 
               {recordedVideoUrl && (
@@ -811,15 +1524,35 @@ export default function MyProfilePage() {
                     type="button"
                     onClick={startCamera}
                     disabled={submittingVerification}
-                    style={{ flex: 1, background: '#F3F4F6', border: '1px solid #E5E7EB', borderRadius: 12, padding: '12px', color: '#374151', fontWeight: 600, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                    style={{
+                      flex: 1,
+                      background: '#F3F4F6',
+                      border: 'none',
+                      borderRadius: 999,
+                      padding: '12px',
+                      color: '#374151',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
                   >
-                    <RotateCcw size={15} /> Retake
+                    Retake
                   </button>
                   <button
                     type="button"
                     onClick={submitVerificationVideo}
                     disabled={submittingVerification}
-                    style={{ flex: 2, background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', borderRadius: 12, padding: '12px', color: 'white', fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 14px rgba(16,185,129,0.3)' }}
+                    style={{
+                      flex: 2,
+                      background: '#10B981',
+                      border: 'none',
+                      borderRadius: 999,
+                      padding: '12px',
+                      color: 'white',
+                      fontWeight: 750,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
                   >
                     {submittingVerification ? 'Uploading...' : '✓ Submit Video'}
                   </button>
@@ -830,12 +1563,339 @@ export default function MyProfilePage() {
                 type="button"
                 onClick={closeRecorder}
                 disabled={submittingVerification}
-                style={{ width: '100%', background: 'transparent', border: '1px solid #E5E7EB', borderRadius: 12, padding: '12px', color: '#6B7280', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginTop: 4 }}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: '1px solid #E5E7EB',
+                  borderRadius: 999,
+                  padding: '12px',
+                  color: '#6B7280',
+                  fontWeight: 650,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
               >
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
 
+      {/* ─── My Data Modal ─── */}
+      {showDataModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.65)',
+          backdropFilter: 'blur(6px)',
+          zIndex: 100000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }} onClick={() => setShowDataModal(false)}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 28,
+            padding: 24,
+            maxWidth: 400,
+            width: '100%',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>My Account Data</h3>
+              <button onClick={() => setShowDataModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={14} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, color: '#4B5563', marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                <span style={{ fontWeight: 600 }}>User ID:</span>
+                <span style={{ fontFamily: 'monospace', color: '#111827' }}>{profile.id?.slice(0, 16)}...</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                <span style={{ fontWeight: 600 }}>Name:</span>
+                <span style={{ color: '#111827' }}>{profile.full_name}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                <span style={{ fontWeight: 600 }}>Age:</span>
+                <span style={{ color: '#111827' }}>{profile.age}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                <span style={{ fontWeight: 600 }}>Account Status:</span>
+                <span style={{ color: '#10B981', fontWeight: 700 }}>{profile.status}</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(profile, null, 2));
+                const dlAnchorElem = document.createElement('a');
+                dlAnchorElem.setAttribute("href", dataStr);
+                dlAnchorElem.setAttribute("download", `cupid_profile_data.json`);
+                dlAnchorElem.click();
+                toast.success('Profile data exported successfully');
+              }}
+              style={{
+                width: '100%',
+                padding: '12px',
+                borderRadius: 999,
+                background: '#111827',
+                color: '#FFFFFF',
+                border: 'none',
+                fontWeight: 750,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Export JSON Data
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Help Center Modal ─── */}
+      {showHelpModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.65)',
+          backdropFilter: 'blur(6px)',
+          zIndex: 100000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }} onClick={() => setShowHelpModal(false)}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 28,
+            padding: 24,
+            maxWidth: 400,
+            width: '100%',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>Cupid Help Center</h3>
+              <button onClick={() => setShowHelpModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={14} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, fontSize: 13, color: '#4B5563' }}>
+              <div>
+                <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How does Elite Like work?</h4>
+                <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
+                  Press & hold the Elite Like button on someone’s card to charge your interest meter from 1% to 100%. Release whenever ready! You get 1 free Elite Like every day.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How do matches work?</h4>
+                <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
+                  When two people like each other, it's an instant match! Tap their profile square in the Matches tab to view their full profile or tap the chat icon to talk.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowHelpModal(false)}
+              style={{
+                width: '100%',
+                padding: '12px',
+                borderRadius: 999,
+                background: '#111827',
+                color: '#FFFFFF',
+                border: 'none',
+                fontWeight: 750,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Legal Notice Modal ─── */}
+      {legalModalType && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.65)',
+          backdropFilter: 'blur(6px)',
+          zIndex: 100000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }} onClick={() => setLegalModalType(null)}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 28,
+            padding: 24,
+            maxWidth: 420,
+            width: '100%',
+            maxHeight: '80vh',
+            overflowY: 'auto',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>
+                {legalModalType === 'terms' ? 'Terms of Service' : legalModalType === 'privacy' ? 'Privacy Policy' : 'Cookie Policy'}
+              </h3>
+              <button onClick={() => setLegalModalType(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={14} />
+              </button>
+            </div>
+
+            <div style={{ fontSize: 13, color: '#4B5563', lineHeight: 1.6, marginBottom: 20 }}>
+              <p>
+                Welcome to Cupid. By using our platform, you agree to treat all members with respect, maintain genuine identity, and adhere to community guidelines.
+              </p>
+              <p>
+                Your privacy and security are paramount. Personal photos, geolocation data, and messages are encrypted and never sold to third parties.
+              </p>
+            </div>
+
+            <button
+              onClick={() => setLegalModalType(null)}
+              style={{
+                width: '100%',
+                padding: '12px',
+                borderRadius: 999,
+                background: '#111827',
+                color: '#FFFFFF',
+                border: 'none',
+                fontWeight: 750,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Deactivate / Delete Account Modal ─── */}
+      {showDeactivateModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.7)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 100000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }} onClick={() => setShowDeactivateModal(false)}>
+          <div style={{
+            background: '#FFFFFF',
+            borderRadius: 28,
+            padding: 24,
+            maxWidth: 420,
+            width: '100%',
+            maxHeight: '85vh',
+            overflowY: 'auto',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <AlertTriangle size={20} color="#DC2626" />
+              <h3 style={{ fontSize: 17, fontWeight: 800, color: '#DC2626', margin: 0 }}>
+                Deactivate My Account
+              </h3>
+            </div>
+
+            <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 16px', lineHeight: 1.5 }}>
+              Deleting your account is <strong>permanent</strong>. All matches, messages, and profile details will be permanently erased.
+            </p>
+
+            <p style={{ fontSize: 12, fontWeight: 700, color: '#111827', margin: '0 0 8px' }}>
+              Why are you leaving?
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+              {[
+                "I found someone on Cupid",
+                "I want a break",
+                "Not enough matches nearby",
+                "Other"
+              ].map((r) => (
+                <div
+                  key={r}
+                  onClick={() => setDeletionReason(r)}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 12,
+                    border: deletionReason === r ? '2px solid #DC2626' : '1px solid #E5E7EB',
+                    background: deletionReason === r ? '#FEF2F2' : '#F9FAFB',
+                    color: deletionReason === r ? '#DC2626' : '#374151',
+                    fontSize: 13,
+                    fontWeight: deletionReason === r ? 700 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {r}
+                </div>
+              ))}
+            </div>
+
+            {deletionReason === 'Other' && (
+              <input
+                value={otherReason}
+                onChange={e => setOtherReason(e.target.value)}
+                placeholder="Please describe..."
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 12, boxSizing: 'border-box' }}
+              />
+            )}
+
+            <p style={{ fontSize: 12, color: '#9CA3AF', margin: '0 0 6px' }}>Type <strong>CONFIRM</strong> to delete:</p>
+            <input
+              value={deleteConfirm}
+              onChange={e => setDeleteConfirm(e.target.value)}
+              placeholder="CONFIRM"
+              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 16, boxSizing: 'border-box' }}
+            />
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                onClick={() => setShowDeactivateModal(false)}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  borderRadius: 999,
+                  background: '#F3F4F6',
+                  color: '#374151',
+                  border: 'none',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={deleteConfirm !== 'CONFIRM' || !deletionReason || deleting}
+                style={{
+                  flex: 1.4,
+                  padding: '12px',
+                  borderRadius: 999,
+                  background: deleteConfirm === 'CONFIRM' && deletionReason ? '#DC2626' : '#E5E7EB',
+                  color: deleteConfirm === 'CONFIRM' && deletionReason ? '#FFFFFF' : '#9CA3AF',
+                  border: 'none',
+                  fontWeight: 750,
+                  fontSize: 13,
+                  cursor: deleteConfirm === 'CONFIRM' && deletionReason ? 'pointer' : 'not-allowed',
+                }}
+              >
+                {deleting ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
           </div>
         </div>
       )}

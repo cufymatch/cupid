@@ -524,10 +524,9 @@ export default function MatchesPage() {
                     const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
                     const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
 
-                    return (
-                      <div
+                    return (                      <div
                         key={match.id}
-                        onClick={() => router.push(`/chat/${match.id}`)}
+                        onClick={() => router.push(`/profile/${match.other?.id}`)}
                         style={{
                           position: 'relative',
                           aspectRatio: '1 / 1.15',
@@ -602,78 +601,87 @@ export default function MatchesPage() {
                           )}
                         </div>
 
-                        {/* Bottom Dark Gradient Scrim Overlay */}
+                        {/* Bottom White Frosted Blur Overlay */}
                         <div style={{
                           position: 'absolute',
-                          inset: 0,
-                          background: 'linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 75%)',
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          background: 'linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.82) 55%, rgba(255, 255, 255, 0) 100%)',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'flex-end',
-                          padding: '12px 12px 10px',
+                          padding: '24px 12px 10px',
                           boxSizing: 'border-box',
-                          pointerEvents: 'none',
                         }}>
-                          {/* Name & Age & Verified */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <h4 style={{
-                              fontFamily: 'Plus Jakarta Sans, sans-serif',
-                              fontSize: 15,
-                              fontWeight: 800,
-                              color: 'white',
-                              margin: 0,
-                              letterSpacing: '-0.02em',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}>
-                              {match.other?.full_name}, {match.other?.age}
-                            </h4>
-                            {isVerified && (
-                              <ShieldCheck size={14} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
-                            )}
-                          </div>
-
-                          {/* Latest message snippet */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 6,
-                            marginTop: 3,
-                          }}>
-                            <p style={{
-                              fontSize: 11,
-                              color: match.unreadCount > 0 ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
-                              fontWeight: match.unreadCount > 0 ? 700 : 500,
-                              margin: 0,
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              flex: 1,
-                            }}>
-                              {latestText ? (
-                                match.latestMessage.sender_id === myId ? `You: ${latestText}` : latestText
-                              ) : (
-                                <span style={{ color: '#FF9E7D', fontWeight: 600 }}>Matched • Say hi</span>
+                          {/* Name & Age & Verified & Quick Chat Button */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                              <h4 style={{
+                                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                                fontSize: 15,
+                                fontWeight: 800,
+                                color: '#111827',
+                                margin: 0,
+                                letterSpacing: '-0.02em',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}>
+                                {match.other?.full_name}, {match.other?.age}
+                              </h4>
+                              {isVerified && (
+                                <ShieldCheck size={14} color="#059669" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                               )}
-                            </p>
-
-                            {/* Quick Chat Bubble Icon */}
-                            <div style={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: 8,
-                              background: 'rgba(255, 255, 255, 0.2)',
-                              backdropFilter: 'blur(6px)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}>
-                              <MessageCircle size={13} color="white" />
                             </div>
+
+                            {/* Quick Chat Bubble Button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                router.push(`/chat/${match.id}`);
+                              }}
+                              title="Open Chat"
+                              style={{
+                                width: 26,
+                                height: 26,
+                                borderRadius: 10,
+                                background: '#181716',
+                                border: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                                transition: 'transform 0.15s ease',
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.1)'}
+                              onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                            >
+                              <MessageCircle size={13} color="#FFFFFF" />
+                            </button>
                           </div>
+
+                          {/* Latest message snippet or status */}
+                          <p style={{
+                            fontSize: 11,
+                            color: match.unreadCount > 0 ? '#FF6A39' : '#6B7280',
+                            fontWeight: match.unreadCount > 0 ? 750 : 500,
+                            margin: '3px 0 0',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}>
+                            {latestText ? (
+                              match.latestMessage.sender_id === myId ? `You: ${latestText}` : latestText
+                            ) : (
+                              <span style={{ color: '#FF6A39', fontWeight: 650 }}>Matched • Tap to view profile</span>
+                            )}
+                          </p>
                         </div>
                       </div>
                     );
