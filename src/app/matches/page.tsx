@@ -35,6 +35,7 @@ export default function MatchesPage() {
     }
     return 'matches';
   });
+  const [likesSubTab, setLikesSubTab] = useState<'likes' | 'matches'>('likes');
   const [matches, setMatches] = useState<any[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -251,6 +252,7 @@ export default function MatchesPage() {
         const tab = params.get('tab');
         if (tab === 'likes') {
           setActiveTab('likes');
+          setLikesSubTab('likes');
         } else if (tab === 'matches' || tab === 'chats') {
           setActiveTab('matches');
         }
@@ -261,8 +263,11 @@ export default function MatchesPage() {
 
     // Instant internal tab switch listener (from bottom navbar)
     const handleTabSwitchEvent = (e: any) => {
-      if (e.detail === 'likes' || e.detail === 'matches') {
-        setActiveTab(e.detail);
+      if (e.detail === 'likes') {
+        setActiveTab('likes');
+        setLikesSubTab('likes');
+      } else if (e.detail === 'matches' || e.detail === 'chats') {
+        setActiveTab('matches');
       }
     };
     window.addEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
@@ -372,48 +377,84 @@ export default function MatchesPage() {
     <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
       <QuestionPhotoBackground currentStep={1} />
       <Navbar active={activeTab === 'likes' ? 'likes' : 'chats'} />
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '76px 20px 40px', position: 'relative', zIndex: 10 }}>
+      <style>{`
+        .matches-page-content {
+          padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 110px !important;
+        }
+        @media (min-width: 768px) {
+          .matches-page-content {
+            padding-top: 84px !important;
+          }
+        }
+      `}</style>
+      <div className="matches-page-content" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
         
-        {/* Header & Tabs */}
-        <div style={{ marginBottom: 28 }}>
-          <h1 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 30, fontWeight: 800, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, letterSpacing: '-0.03em' }}>
-            Connections
-          </h1>
-          
-          {/* Tab Selector */}
-          <div style={{ display: 'flex', gap: 10, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', padding: 6, borderRadius: 16, border: '1px solid rgba(28,25,23,0.06)' }}>
-            <button 
-              onClick={() => {
-                setActiveTab('matches');
-                if (typeof window !== 'undefined') window.history.replaceState(null, '', '/matches?tab=matches');
-              }} 
-              style={{
-                flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                background: activeTab === 'matches' ? 'white' : 'transparent',
-                color: activeTab === 'matches' ? '#FF5722' : '#6B7280',
-                boxShadow: activeTab === 'matches' ? '0 4px 14px rgba(255,87,34,0.15)' : 'none',
-              }}
-            >
-              Matches ({matches.length})
-            </button>
-            <button 
-              onClick={() => {
-                setActiveTab('likes');
-                if (typeof window !== 'undefined') window.history.replaceState(null, '', '/matches?tab=likes');
-              }} 
-              style={{
-                flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                background: activeTab === 'likes' ? 'white' : 'transparent',
-                color: activeTab === 'likes' ? '#FF5722' : '#6B7280',
-                boxShadow: activeTab === 'likes' ? '0 4px 14px rgba(255,87,34,0.15)' : 'none',
-              }}
-            >
-              Likes You ({likesYou.length})
-            </button>
+        {/* ─── CHATS HEADER (Only on Chats screen) ─── */}
+        {activeTab === 'matches' && (
+          <div style={{ marginBottom: 20 }}>
+            <h1 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 28, fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.03em' }}>
+              Chats
+            </h1>
+            <p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 0', fontWeight: 500 }}>
+              Your mutual matches and conversations
+            </p>
           </div>
-        </div>
+        )}
+
+        {/* ─── LIKES HEADER & SUBTABS (Only on Likes screen) ─── */}
+        {activeTab === 'likes' && (
+          <div style={{ marginBottom: 20 }}>
+            <h1 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 28, fontWeight: 900, color: '#111827', margin: '0 0 14px', letterSpacing: '-0.03em' }}>
+              Likes
+            </h1>
+            
+            {/* Hinge style pill toggle between Likes You and Matches */}
+            <div style={{
+              display: 'inline-flex',
+              gap: 6,
+              background: '#FFFFFF',
+              padding: '4px',
+              borderRadius: 999,
+              border: '1.5px solid rgba(0, 0, 0, 0.06)',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
+            }}>
+              <button 
+                onClick={() => setLikesSubTab('likes')} 
+                style={{
+                  padding: '7px 18px',
+                  borderRadius: 999,
+                  border: 'none',
+                  fontSize: 13,
+                  fontWeight: likesSubTab === 'likes' ? 750 : 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease',
+                  background: likesSubTab === 'likes' ? '#111827' : 'transparent',
+                  color: likesSubTab === 'likes' ? '#FFFFFF' : '#6B7280',
+                  boxShadow: likesSubTab === 'likes' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
+                }}
+              >
+                Likes You ({likesYou.length})
+              </button>
+              <button 
+                onClick={() => setLikesSubTab('matches')} 
+                style={{
+                  padding: '7px 18px',
+                  borderRadius: 999,
+                  border: 'none',
+                  fontSize: 13,
+                  fontWeight: likesSubTab === 'matches' ? 750 : 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease',
+                  background: likesSubTab === 'matches' ? '#111827' : 'transparent',
+                  color: likesSubTab === 'matches' ? '#FFFFFF' : '#6B7280',
+                  boxShadow: likesSubTab === 'matches' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
+                }}
+              >
+                Matches ({matches.length})
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -421,8 +462,8 @@ export default function MatchesPage() {
           </div>
         ) : (
           <div>
-            {/* MUTUAL MATCHES TAB — always mounted, visibility toggled instantly via CSS */}
-            <div style={{ display: activeTab === 'matches' ? 'block' : 'none' }}>
+            {/* MUTUAL MATCHES / CHATS TAB */}
+            <div style={{ display: (activeTab === 'matches' || (activeTab === 'likes' && likesSubTab === 'matches')) ? 'block' : 'none' }}>
               {matches.length === 0 ? (
                 <div style={{
                   textAlign: 'center',
@@ -524,9 +565,10 @@ export default function MatchesPage() {
                     const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
                     const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
 
-                    return (                      <div
+                    return (
+                      <div
                         key={match.id}
-                        onClick={() => router.push(`/profile/${match.other?.id}`)}
+                        onClick={() => router.push(`/chat/${match.id}`)}
                         style={{
                           position: 'relative',
                           aspectRatio: '1 / 1.15',
@@ -691,7 +733,7 @@ export default function MatchesPage() {
             </div>
 
             {/* LIKES YOU TAB — always mounted, visibility toggled instantly via CSS */}
-            <div style={{ display: activeTab === 'likes' ? 'block' : 'none' }}>
+            <div style={{ display: (activeTab === 'likes' && likesSubTab === 'likes') ? 'block' : 'none' }}>
               {likesYou.length === 0 ? (
                 <div style={{
                   textAlign: 'center',

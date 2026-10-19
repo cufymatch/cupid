@@ -70,7 +70,10 @@ public class MainActivity extends AppCompatActivity {
         swipeRefresh = findViewById(R.id.swipe_refresh);
         progressBar = findViewById(R.id.progress_bar);
 
-        // Disable browser-like pull-to-refresh to keep swipe gestures 100% native (like Tinder/Cufy)
+        // Configure pull-to-refresh for non-browse pages (allows instant live refresh)
+        swipeRefresh.setOnRefreshListener(() -> {
+            webView.reload();
+        });
         swipeRefresh.setEnabled(false);
 
         // Configure High Performance Hardware Accelerated Web Settings
@@ -128,6 +131,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+                if (url != null) {
+                    swipeRefresh.setEnabled(!url.contains("/browse"));
+                }
             }
 
             @Override
