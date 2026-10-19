@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
-import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame } from 'lucide-react';
+import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
@@ -426,82 +426,74 @@ export default function MatchesPage() {
               {matches.length === 0 ? (
                 <div style={{
                   textAlign: 'center',
-                  padding: '32px 24px 36px',
-                  background: 'rgba(255, 255, 255, 0.92)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  borderRadius: 28,
-                  border: '1px solid rgba(28, 25, 23, 0.08)',
-                  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.05)',
-                  maxWidth: 440,
+                  padding: '16px 20px 24px',
+                  maxWidth: 380,
                   margin: '0 auto',
                 }}>
                   <div style={{
-                    width: '100%',
-                    maxWidth: 240,
-                    aspectRatio: '1/1',
-                    margin: '0 auto 18px',
-                    borderRadius: 22,
-                    overflow: 'hidden',
-                    boxShadow: '0 8px 24px rgba(255, 106, 57, 0.12)',
-                    border: '1px solid rgba(255, 106, 57, 0.15)',
-                    background: '#FFF9F5',
+                    width: 150,
+                    height: 150,
+                    margin: '0 auto 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    WebkitMaskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
+                    maskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                   }}>
                     <img
-                      src="/cupid-empty-chats.jpg"
+                      src="/cupid-empty-chats-transparent.png"
                       alt="No conversations yet"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                     />
                   </div>
-                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, Georgia, serif', fontSize: 22, fontWeight: 800, color: '#111827', marginBottom: 8, letterSpacing: '-0.02em' }}>
+                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#111827', margin: '0 0 6px', letterSpacing: '-0.02em' }}>
                     No conversations yet
                   </h3>
-                  <p style={{ color: '#6B7280', fontSize: 14, lineHeight: 1.5, margin: '0 auto 22px', maxWidth: 300, fontWeight: 500 }}>
-                    When you and someone like each other, your active chats, voice notes, and date plans appear right here!
+                  <p style={{ color: '#78716C', fontSize: 13, lineHeight: 1.45, margin: '0 auto 18px', maxWidth: 280, fontWeight: 500 }}>
+                    When you and someone match, you can chat, send voice notes, and plan dates here!
                   </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 300, margin: '0 auto' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 260, margin: '0 auto' }}>
                     <button
                       onClick={() => router.push('/browse')}
                       style={{
                         width: '100%',
-                        height: 48,
-                        borderRadius: 24,
-                        background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+                        height: 44,
+                        borderRadius: 22,
+                        background: '#0D5C58',
                         color: 'white',
                         border: 'none',
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: 7,
                         cursor: 'pointer',
-                        boxShadow: '0 6px 20px rgba(255, 106, 57, 0.35)',
-                        transition: 'all 0.18s ease',
+                        boxShadow: '0 4px 14px rgba(13, 92, 88, 0.22)',
+                        transition: 'transform 0.18s ease',
                       }}
                       onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
                       onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     >
-                      <Heart size={16} fill="white" />
-                      <span>Discover New Profiles</span>
+                      <Zap size={15} fill="white" color="white" />
+                      <span>Discover Profiles</span>
                     </button>
                     <button
                       onClick={() => router.push('/browse?openPref=true')}
                       style={{
                         width: '100%',
-                        height: 48,
-                        borderRadius: 24,
-                        background: 'white',
+                        height: 42,
+                        borderRadius: 22,
+                        background: 'transparent',
                         color: '#1C1917',
-                        border: '1.5px solid rgba(28, 25, 23, 0.14)',
-                        fontSize: 14,
+                        border: '1.5px solid rgba(28, 25, 23, 0.18)',
+                        fontSize: 13,
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: 7,
                         cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
                         transition: 'all 0.18s ease',
                       }}
                       onMouseEnter={e => {
@@ -511,65 +503,181 @@ export default function MatchesPage() {
                       }}
                       onMouseLeave={e => {
                         e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.14)';
+                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.18)';
                         e.currentTarget.style.color = '#1C1917';
                       }}
                     >
-                      <Sparkles size={16} color="#FF6A39" />
-                      <span>Tune Preferences & Filters</span>
+                      <Sparkles size={15} color="#FF6A39" />
+                      <span>Tune Preferences</span>
                     </button>
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {matches.map((match) => (
-                    <div key={match.id}
-                      onClick={() => router.push(`/chat/${match.id}`)}
-                      style={{ background:'rgba(255,255,255,0.75)', backdropFilter:'blur(12px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:18, padding:'16px 20px', display:'flex', alignItems:'center', gap:14, cursor:'pointer', boxShadow:'0 2px 12px rgba(0,0,0,0.06)', transition:'box-shadow 0.2s' }}
-                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 6px 24px rgba(255,106,57,0.12)'}
-                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.boxShadow='0 2px 12px rgba(0,0,0,0.06)'}>
-                      <div style={{ position: 'relative', flexShrink: 0 }}>
-                        <img src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,106,57,0.35)' }} />
-                        {onlineUsers.includes(match.other?.id) && (
-                          <div style={{ position: 'absolute', bottom: 0, right: 0, width: 14, height: 14, borderRadius: '50%', background: '#22C55E', border: '2px solid white' }} />
-                        )}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: 5, margin: 0 }}>
-                          {match.other?.full_name}
-                          {match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
-                            <ShieldCheck size={15} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
-                          )}
-                        </p>
-                        <p style={{ fontSize: 13, color: match.unreadCount > 0 ? '#111827' : '#6B7280', fontWeight: match.unreadCount > 0 ? '600' : '400', marginTop: 3, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {match.latestMessage ? (
-                            match.latestMessage.sender_id === myId
-                              ? `You: ${formatLatestMessageText(match.latestMessage.content)}`
-                              : formatLatestMessageText(match.latestMessage.content)
-                          ) : (
-                            `${match.other?.city}${match.other?.occupation ? ` · ${match.other.occupation}` : ''}`
-                          )}
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                        {match.latestMessage && (
-                          <span style={{ fontSize: 11, color: '#9CA3AF' }}>
-                            {formatTime(match.latestMessage.created_at)}
-                          </span>
-                        )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                /* Square Boxes Grid for Mutual Matches (Billion Dollar App Aesthetic) */
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, 1fr)',
+                  gap: 12,
+                }}>
+                  {matches.map((match) => {
+                    const isOnline = onlineUsers.includes(match.other?.id);
+                    const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+                    const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
+
+                    return (
+                      <div
+                        key={match.id}
+                        onClick={() => router.push(`/chat/${match.id}`)}
+                        style={{
+                          position: 'relative',
+                          aspectRatio: '1 / 1.15',
+                          borderRadius: 20,
+                          overflow: 'hidden',
+                          cursor: 'pointer',
+                          background: '#E5E7EB',
+                          boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08)',
+                          border: '1px solid rgba(28, 25, 23, 0.06)',
+                          transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.transform = 'translateY(-3px)';
+                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
+                        }}
+                      >
+                        {/* Full Bleed Profile Photo */}
+                        <img
+                          src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
+                          alt={match.other?.full_name || 'Match'}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+
+                        {/* Top Floating Badges (Online Indicator & Unread Message Pill) */}
+                        <div style={{
+                          position: 'absolute',
+                          top: 10,
+                          left: 10,
+                          right: 10,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          zIndex: 10,
+                        }}>
+                          {isOnline ? (
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              background: 'rgba(0, 0, 0, 0.45)',
+                              backdropFilter: 'blur(8px)',
+                              padding: '3px 8px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(255,255,255,0.15)',
+                            }}>
+                              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E', boxShadow: '0 0 6px #22C55E' }} />
+                              <span style={{ fontSize: 10, fontWeight: 700, color: 'white', letterSpacing: '0.02em' }}>Online</span>
+                            </div>
+                          ) : <span />}
+
                           {match.unreadCount > 0 && (
-                            <div style={{ background: 'linear-gradient(135deg, #FF6A39, #E91E63)', color: 'white', fontSize: 10, fontWeight: 'bold', minWidth: 20, height: 20, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px', boxShadow: '0 4px 10px rgba(255,106,57,0.3)', boxSizing: 'border-box' }}>
-                              {match.unreadCount > 4 ? '4+' : match.unreadCount}
+                            <div style={{
+                              background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+                              color: 'white',
+                              fontSize: 10,
+                              fontWeight: 800,
+                              minWidth: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: '0 6px',
+                              boxShadow: '0 3px 10px rgba(255, 106, 57, 0.5)',
+                            }}>
+                              {match.unreadCount > 9 ? '9+' : match.unreadCount}
                             </div>
                           )}
-                          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,106,57,0.2)' }}>
-                            <MessageCircle size={16} color="white" />
+                        </div>
+
+                        {/* Bottom Dark Gradient Scrim Overlay */}
+                        <div style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background: 'linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 75%)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'flex-end',
+                          padding: '12px 12px 10px',
+                          boxSizing: 'border-box',
+                          pointerEvents: 'none',
+                        }}>
+                          {/* Name & Age & Verified */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <h4 style={{
+                              fontFamily: 'Plus Jakarta Sans, sans-serif',
+                              fontSize: 15,
+                              fontWeight: 800,
+                              color: 'white',
+                              margin: 0,
+                              letterSpacing: '-0.02em',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}>
+                              {match.other?.full_name}, {match.other?.age}
+                            </h4>
+                            {isVerified && (
+                              <ShieldCheck size={14} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                            )}
+                          </div>
+
+                          {/* Latest message snippet */}
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                            marginTop: 3,
+                          }}>
+                            <p style={{
+                              fontSize: 11,
+                              color: match.unreadCount > 0 ? '#FFFFFF' : 'rgba(255, 255, 255, 0.75)',
+                              fontWeight: match.unreadCount > 0 ? 700 : 500,
+                              margin: 0,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              flex: 1,
+                            }}>
+                              {latestText ? (
+                                match.latestMessage.sender_id === myId ? `You: ${latestText}` : latestText
+                              ) : (
+                                <span style={{ color: '#FF9E7D', fontWeight: 600 }}>Matched • Say hi</span>
+                              )}
+                            </p>
+
+                            {/* Quick Chat Bubble Icon */}
+                            <div style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: 8,
+                              background: 'rgba(255, 255, 255, 0.2)',
+                              backdropFilter: 'blur(6px)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}>
+                              <MessageCircle size={13} color="white" />
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -579,82 +687,74 @@ export default function MatchesPage() {
               {likesYou.length === 0 ? (
                 <div style={{
                   textAlign: 'center',
-                  padding: '32px 24px 36px',
-                  background: 'rgba(255, 255, 255, 0.92)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  borderRadius: 28,
-                  border: '1px solid rgba(28, 25, 23, 0.08)',
-                  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.05)',
-                  maxWidth: 440,
+                  padding: '16px 20px 24px',
+                  maxWidth: 380,
                   margin: '0 auto',
                 }}>
                   <div style={{
-                    width: '100%',
-                    maxWidth: 240,
-                    aspectRatio: '1/1',
-                    margin: '0 auto 18px',
-                    borderRadius: 22,
-                    overflow: 'hidden',
-                    boxShadow: '0 8px 24px rgba(255, 106, 57, 0.12)',
-                    border: '1px solid rgba(255, 106, 57, 0.15)',
-                    background: '#FFF9F5',
+                    width: 150,
+                    height: 150,
+                    margin: '0 auto 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    WebkitMaskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
+                    maskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                   }}>
                     <img
-                      src="/cupid-empty-likes.jpg"
+                      src="/cupid-empty-likes-transparent.png"
                       alt="You're new, no likes yet"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                     />
                   </div>
-                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, Georgia, serif', fontSize: 22, fontWeight: 800, color: '#111827', marginBottom: 8, letterSpacing: '-0.02em' }}>
+                  <h3 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#111827', margin: '0 0 6px', letterSpacing: '-0.02em' }}>
                     You're new, no likes yet
                   </h3>
-                  <p style={{ color: '#6B7280', fontSize: 14, lineHeight: 1.5, margin: '0 auto 22px', maxWidth: 300, fontWeight: 500 }}>
-                    When someone likes or sends you an Elite Like, their profile will appear here. Start discovering people to get your first like sooner!
+                  <p style={{ color: '#78716C', fontSize: 13, lineHeight: 1.45, margin: '0 auto 18px', maxWidth: 280, fontWeight: 500 }}>
+                    When someone likes or sends you an Elite Like, their profile will appear here.
                   </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 300, margin: '0 auto' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 260, margin: '0 auto' }}>
                     <button
                       onClick={() => router.push('/browse')}
                       style={{
                         width: '100%',
-                        height: 48,
-                        borderRadius: 24,
-                        background: 'linear-gradient(135deg, #0D5C58 0%, #0F766E 100%)',
+                        height: 44,
+                        borderRadius: 22,
+                        background: '#0D5C58',
                         color: 'white',
                         border: 'none',
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: 7,
                         cursor: 'pointer',
-                        boxShadow: '0 4px 16px rgba(13, 92, 88, 0.28)',
-                        transition: 'all 0.18s ease',
+                        boxShadow: '0 4px 14px rgba(13, 92, 88, 0.22)',
+                        transition: 'transform 0.18s ease',
                       }}
                       onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
                       onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     >
-                      <Sparkles size={16} fill="white" />
-                      <span>Discover New People</span>
+                      <Zap size={15} fill="white" color="white" />
+                      <span>Discover People</span>
                     </button>
                     <button
                       onClick={() => router.push('/my-profile')}
                       style={{
                         width: '100%',
-                        height: 48,
-                        borderRadius: 24,
-                        background: 'white',
+                        height: 42,
+                        borderRadius: 22,
+                        background: 'transparent',
                         color: '#1C1917',
-                        border: '1.5px solid rgba(28, 25, 23, 0.14)',
-                        fontSize: 14,
+                        border: '1.5px solid rgba(28, 25, 23, 0.18)',
+                        fontSize: 13,
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: 7,
                         cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
                         transition: 'all 0.18s ease',
                       }}
                       onMouseEnter={e => {
@@ -664,12 +764,12 @@ export default function MatchesPage() {
                       }}
                       onMouseLeave={e => {
                         e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.14)';
+                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.18)';
                         e.currentTarget.style.color = '#1C1917';
                       }}
                     >
-                      <Sparkles size={16} color="#FF6A39" />
-                      <span>Complete Profile for 3x Likes</span>
+                      <Sparkles size={15} color="#FF6A39" />
+                      <span>Complete Profile</span>
                     </button>
                   </div>
                 </div>

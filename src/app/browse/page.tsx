@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles } from 'lucide-react';
+import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
 import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesModal';
@@ -899,114 +899,108 @@ export default function BrowsePage() {
                     </div>
                   )}
                 </div>
-                {/* Actions */}
-                <div style={{ display: 'flex', gap: 12, marginTop: 24, alignItems: 'center' }}>
-                  <button
-                    className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
-                    onClick={handlePassWithAnim}
-                    style={{
-                      width: 52,
-                      height: 52,
-                      borderRadius: 16,
-                      background: '#FFFFFF',
-                      border: '1.5px solid rgba(239, 68, 68, 0.2)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      color: '#EF4444',
-                      transition: 'all 0.2s',
-                      boxShadow: '0 4px 14px rgba(239,68,68,0.1)',
-                    }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.background = '#FEF2F2';
-                      e.currentTarget.style.transform = 'scale(1.06)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = '#FFFFFF';
-                      e.currentTarget.style.transform = 'scale(1)';
-                    }}
-                    title="Pass"
-                  >
-                    <X size={22} strokeWidth={2.8} />
-                  </button>
-
+                {/* Actions (Happn Style 4-Button Squircles) */}
+                <div style={{ display: 'flex', gap: 14, marginTop: 24, alignItems: 'center', justifyContent: 'center' }}>
+                  {/* 1. Elite Hold (Dark squircle with orange Lightning) */}
                   <button
                     onPointerDown={startEliteHold}
                     onPointerUp={endEliteHold}
                     onPointerLeave={endEliteHold}
                     onContextMenu={e => e.preventDefault()}
                     style={{
-                      flex: 1.3,
-                      height: 52,
-                      borderRadius: 16,
-                      background: 'linear-gradient(135deg, #2D142C 0%, #1C1917 100%)',
-                      border: '1.5px solid #FF6A39',
+                      width: 50,
+                      height: 50,
+                      borderRadius: 18,
+                      background: '#1F1D1B',
+                      border: 'none',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      color: 'white',
-                      fontSize: 13,
-                      fontWeight: 900,
-                      gap: 8,
                       userSelect: 'none',
                       WebkitUserSelect: 'none',
                       touchAction: 'none',
-                      boxShadow: '0 6px 20px rgba(255,106,57,0.25)',
-                      transition: 'all 0.2s',
+                      boxShadow: '0 6px 18px rgba(0,0,0,0.22)',
+                      transition: 'transform 0.18s ease',
                     }}
-                    title="Hold for Elite Like (1-100 Interest Meter)"
+                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    title="Hold for Elite Like"
                   >
-                    <Flame size={22} color="#FF6A39" fill="#FBBF24" strokeWidth={2} />
-                    <span>Hold for Elite</span>
+                    <Zap size={22} color="#FF6A39" fill="#FF6A39" />
                   </button>
 
+                  {/* 2. Pass (Large dark squircle with white X) */}
                   <button
-                    className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
-                    onClick={handleLikeWithAnim}
-                    disabled={acting}
+                    className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
+                    onClick={handlePassWithAnim}
                     style={{
-                      flex: 1,
-                      height: 52,
-                      borderRadius: 16,
-                      background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+                      width: 60,
+                      height: 60,
+                      borderRadius: 22,
+                      background: '#1F1D1B',
                       border: 'none',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
                       color: 'white',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      gap: 8,
-                      boxShadow: '0 6px 20px rgba(255,106,57,0.35)',
-                      transition: 'all 0.2s',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                      transition: 'transform 0.18s ease',
                     }}
-                    title="Cupid Like"
+                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    title="Pass"
                   >
-                    <Heart size={22} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
-                    <span>Like</span>
+                    <X size={26} color="#FFFFFF" strokeWidth={3} />
                   </button>
 
+                  {/* 3. Like (Large dark squircle with red Heart) */}
                   <button
-                    onClick={() => router.push(`/profile/${p.id}`)}
+                    className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+                    onClick={handleLikeWithAnim}
+                    disabled={acting}
                     style={{
-                      width: 52,
-                      height: 52,
-                      borderRadius: 16,
-                      background: '#F3F4F6',
-                      border: '1px solid rgba(0,0,0,0.06)',
+                      width: 60,
+                      height: 60,
+                      borderRadius: 22,
+                      background: '#1F1D1B',
+                      border: 'none',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      color: '#4B5563',
-                      transition: 'all 0.2s',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                      transition: 'transform 0.18s ease',
                     }}
+                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    title="Cupid Like"
+                  >
+                    <Heart size={26} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
+                  </button>
+
+                  {/* 4. Super Like / Profile (Sky blue squircle with black Star) */}
+                  <button
+                    onClick={() => router.push(`/profile/${p.id}`)}
+                    style={{
+                      width: 50,
+                      height: 50,
+                      borderRadius: 18,
+                      background: '#8ECAE6',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      boxShadow: '0 6px 18px rgba(142,202,230,0.35)',
+                      transition: 'transform 0.18s ease',
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     title="View Profile"
                   >
-                    <User size={20} />
+                    <Star size={22} color="#000000" fill="#000000" strokeWidth={0} />
                   </button>
                 </div>
               </div>
@@ -1220,140 +1214,118 @@ export default function BrowsePage() {
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 999998,
+            display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 12,
-            background: 'rgba(255, 255, 255, 0.94)',
-            backdropFilter: 'blur(30px)',
-            WebkitBackdropFilter: 'blur(30px)',
-            padding: '10px 16px',
-            borderRadius: 28,
-            border: '1px solid rgba(255, 255, 255, 0.95)',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.16)',
+            background: 'transparent',
+            padding: 0,
+            border: 'none',
+            boxShadow: 'none',
+            pointerEvents: 'auto',
           }}
         >
-          {/* 1. Pass / Nope */}
+          {/* 1. Elite Hold (Dark squircle with orange Lightning) */}
+          <button
+            onPointerDown={startEliteHold}
+            onPointerUp={endEliteHold}
+            onPointerLeave={endEliteHold}
+            onContextMenu={e => e.preventDefault()}
+            title="Hold for Elite Like"
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: 18,
+              background: '#1F1D1B',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              touchAction: 'none',
+              transition: 'transform 0.18s ease',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.28)',
+            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+          >
+            <Zap size={24} color="#FF6A39" fill="#FF6A39" />
+          </button>
+
+          {/* 2. Pass / Nope (Large dark squircle with bold white X) */}
           <button
             className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
             onClick={handlePassWithAnim}
             disabled={acting}
             title="Pass"
             style={{
-              width: 52,
-              height: 52,
-              borderRadius: 18,
-              background: '#FFFFFF',
-              border: '1.5px solid rgba(239, 68, 68, 0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: '#EF4444',
-              transition: 'all 0.18s ease',
-              boxShadow: '0 4px 14px rgba(239, 68, 68, 0.12)',
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = 'scale(1.08)';
-              e.currentTarget.style.background = '#FEF2F2';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.background = '#FFFFFF';
-            }}
-          >
-            <X size={24} strokeWidth={2.8} />
-          </button>
-
-          {/* 2. Elite Like (Hold for up to 2.5s meter from 1 to 100) */}
-          <button
-            onPointerDown={startEliteHold}
-            onPointerUp={endEliteHold}
-            onPointerLeave={endEliteHold}
-            onContextMenu={e => e.preventDefault()}
-            title="Hold for Elite Like (1-100 Interest Meter)"
-            style={{
-              height: 52,
-              padding: '0 16px',
-              borderRadius: 18,
-              background: 'linear-gradient(135deg, #2D142C 0%, #181517 100%)',
-              border: '1.5px solid #FF6A39',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              cursor: 'pointer',
-              color: 'white',
-              userSelect: 'none',
-              WebkitUserSelect: 'none',
-              touchAction: 'none',
-              transition: 'all 0.18s ease',
-              boxShadow: '0 6px 20px rgba(255, 106, 57, 0.28)',
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = 'scale(1)';
-            }}
-          >
-            <Flame size={24} color="#FF6A39" fill="#FBBF24" strokeWidth={2} />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1 }}>
-              <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '-0.01em', color: '#FFFFFF' }}>
-                Elite Like
-              </span>
-              <span style={{ fontSize: 9, fontWeight: 800, color: '#FF7A45', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>
-                Hold 2.5s
-              </span>
-            </div>
-          </button>
-
-          {/* 3. Cupid Like */}
-          <button
-            className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
-            onClick={handleLikeWithAnim}
-            disabled={acting}
-            title="Cupid Like"
-            style={{
-              width: 54,
-              height: 52,
-              borderRadius: 18,
-              background: 'linear-gradient(135deg, #FF6A39 0%, #E11D48 100%)',
+              width: 64,
+              height: 64,
+              borderRadius: 22,
+              background: '#1F1D1B',
               border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'all 0.18s ease',
-              boxShadow: '0 8px 24px rgba(255, 106, 57, 0.45)',
+              color: '#FFFFFF',
+              transition: 'transform 0.18s ease',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.35)',
             }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = 'scale(1.08)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = 'scale(1)';
-            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
-            <Heart size={26} color="#FFFFFF" fill="#FFFFFF" strokeWidth={0} />
+            <X size={28} color="#FFFFFF" strokeWidth={3} />
           </button>
 
-          {/* 4. Full Profile Preview Shortcut */}
+          {/* 3. Like (Large dark squircle with solid red Heart) */}
           <button
-            onClick={() => router.push(`/profile/${p.id}`)}
-            title="View Full Profile"
+            className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+            onClick={handleLikeWithAnim}
+            disabled={acting}
+            title="Like"
             style={{
-              width: 44,
-              height: 52,
-              borderRadius: 18,
-              background: '#F3F4F6',
-              border: '1px solid rgba(0,0,0,0.06)',
+              width: 64,
+              height: 64,
+              borderRadius: 22,
+              background: '#1F1D1B',
+              border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: '#4B5563',
-              transition: 'all 0.18s ease',
+              transition: 'transform 0.18s ease',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.35)',
             }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
-            <User size={20} strokeWidth={2.2} />
+            <Heart size={28} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
+          </button>
+
+          {/* 4. Super Like / View Profile (Sky blue squircle with black Star) */}
+          <button
+            onClick={() => router.push(`/profile/${p.id}`)}
+            title="View Profile"
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: 18,
+              background: '#8ECAE6',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'transform 0.18s ease',
+              boxShadow: '0 6px 20px rgba(142, 202, 230, 0.4)',
+            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+          >
+            <Star size={24} color="#000000" fill="#000000" strokeWidth={0} />
           </button>
         </div>
       )}
