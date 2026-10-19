@@ -589,7 +589,9 @@ function CustomSelect({
 }
 
 const STEPS = [
-  'Account',
+  'Contact',
+  'Password',
+  'Your Name',
   'Your Age',
   'Gender',
   'Location',
@@ -638,37 +640,6 @@ export default function SignupPage() {
     }
   };
 
-  const handleStep0SignUp = async () => {
-    if (!form.full_name || form.full_name.trim().length < 2) {
-      toast.error('Please enter your full name');
-      return;
-    }
-    const val = (signupEmailOrPhone || form.email || form.phone || '').trim();
-    if (!val) {
-      toast.error('Please enter your email or phone number');
-      return;
-    }
-    if (!form.password || form.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
-      return;
-    }
-
-    if (val.includes('@')) {
-      set('email', val.toLowerCase());
-    } else {
-      const digits = val.replace(/\D/g, '');
-      if (digits.length < 10) {
-        toast.error('Please enter a valid 10-digit phone number or email');
-        return;
-      }
-      set('phone', digits);
-      set('email', `${digits}@cupid.phone`);
-    }
-    set('confirmPassword', form.password);
-
-    setDirection(1);
-    setStep(1);
-  };
   const [direction, setDirection] = useState(1);
   const [loading, setLoading] = useState(false);
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
@@ -1117,10 +1088,97 @@ export default function SignupPage() {
   };
 
   const handleNextStep = async () => {
+    // Step 0: Phone & Email validation
     if (step === 0) {
-      await handleStep0SignUp();
-      return;
+      const digits = (form.phone || '').replace(/\D/g, '');
+      if (digits.length < 10) {
+        toast.error('Please enter a valid 10-digit phone number');
+        return;
+      }
+      if (!form.email || !form.email.includes('@')) {
+        toast.error('Please enter a valid email address');
+        return;
+      }
     }
+
+    // Step 1: Password & Referral validation
+    if (step === 1) {
+      if (form.password.length < 6) {
+        toast.error('Password must be at least 6 characters');
+        return;
+      }
+      if (form.password !== form.confirmPassword) {
+        toast.error('Passwords do not match');
+        return;
+      }
+
+      if (form.referral_code && form.referral_code.trim()) {
+        setLoading(true);
+        try {
+          const res = await fetch(`/api/validate-referral?code=${encodeURIComponent(form.referral_code.trim())}`);
+          const data = await res.json();
+          if (!res.ok || !data.valid) {
+            toast.error('Invalid Referral Code');
+            setLoading(false);
+            return;
+          }
+        } catch (e) {
+          // Allow progression if offline / network glitch
+        } finally {
+          setLoading(false);
+        }
+      }
+    }
+
+    // Step 2: Name validation
+    if (step === 2) {
+      if (!form.full_name || form.full_name.trim().length < 2) {
+        toast.error('Please enter your full name');
+        return;
+      }
+    }
+
+    // Step 5: City validation
+    if (step === 5) {
+      if (!form.city.trim()) {
+        toast.error('Please enter your city');
+        return;
+      }
+    }
+
+    // Step 9: Instagram validation
+    if (step === 9) {
+      if (!form.instagram_id.trim()) {
+        toast.error('Please enter your Instagram handle');
+        return;
+      }
+    }
+
+    // Step 14: Interests validation
+    if (step === 14) {
+      if (form.interests.length < 3) {
+        toast.error('Please select at least 3 interests');
+        return;
+      }
+    }
+
+    // Step 15: Prompts validation
+    if (step === 15) {
+      const unAnswered = form.prompts.some(p => !p.question || !p.answer.trim());
+      if (unAnswered) {
+        toast.error('Please complete all 3 prompts');
+        return;
+      }
+    }
+
+    // Step 17: Photos validation
+    if (step === 17) {
+      if (form.photos.length < 2) {
+        toast.error('Please upload at least 2 photos');
+        return;
+      }
+    }
+
     setDirection(1);
     setStep(s => s + 1);
   };
@@ -1132,27 +1190,29 @@ export default function SignupPage() {
 
   const canNext = () => {
     if (step === 0) {
-      const val = (signupEmailOrPhone || form.email || form.phone || '').trim();
-      return form.full_name.trim().length >= 2 && !!val && form.password.length >= 6;
+      const digits = (form.phone || '').replace(/\D/g, '');
+      return digits.length >= 10 && !!form.email.trim() && form.email.includes('@');
     }
-    if (step === 1) {
+    if (step === 1) return form.password.length >= 6 && form.password === form.confirmPassword;
+    if (step === 2) return form.full_name.trim().length >= 2;
+    if (step === 3) {
       const ageNum = parseInt(form.age);
       return form.age && !isNaN(ageNum) && ageNum >= 18 && ageNum <= 60;
     }
-    if (step === 2) return !!form.gender && !!form.interested_in;
-    if (step === 3) return !!form.city.trim();
-    if (step === 4) return true;
-    if (step === 5) return true;
+    if (step === 4) return !!form.gender && !!form.interested_in;
+    if (step === 5) return !!form.city.trim();
     if (step === 6) return true;
-    if (step === 7) return !!form.instagram_id.trim();
-    if (step === 8) return !!form.looking_for;
-    if (step === 9) return true; // Love Style
-    if (step === 10) return true; // Date Vibe
-    if (step === 11) return true; // Lifestyle
-    if (step === 12) return form.interests.length >= 3;
-    if (step === 13) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
-    if (step === 14) return true; // Voice Prompt (optional)
-    if (step === 15) return form.photos.length >= 2;
+    if (step === 7) return true;
+    if (step === 8) return true;
+    if (step === 9) return !!form.instagram_id.trim();
+    if (step === 10) return !!form.looking_for;
+    if (step === 11) return true; // Love Style
+    if (step === 12) return true; // Date Vibe
+    if (step === 13) return true; // Lifestyle
+    if (step === 14) return form.interests.length >= 3;
+    if (step === 15) return form.prompts.every(p => p.question && p.answer.trim().length > 0);
+    if (step === 16) return true; // Voice Prompt (optional)
+    if (step === 17) return form.photos.length >= 2;
     return true;
   };
 
@@ -1176,266 +1236,314 @@ export default function SignupPage() {
 
       {/* Main Container */}
       <motion.div
-        initial={{ opacity: 0, x: 50 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8"
       >
         
-        {/* Top Header & Navigation */}
-        {step === 0 ? (
-          <div className="w-full">
-            <div className="relative flex items-center justify-center w-full pt-1 pb-4">
-              <button
-                type="button"
-                onClick={() => router.push('/')}
-                className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
-                aria-label="Back"
-              >
-                <ArrowLeft size={24} className="stroke-[2.8]" />
-              </button>
-              <div onClick={handleLogoClick} className="cursor-pointer">
-                <img
-                  src="/photos/logo.png"
-                  alt="Cupid"
-                  className="w-16 h-16 object-contain active:scale-95 transition-transform drop-shadow-sm"
-                />
-              </div>
+        {/* Top Header & Navigation (Uniform across all steps) */}
+        <div className="w-full mb-5 sm:mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <button
+              type="button"
+              onClick={step > 0 ? handleBackStep : () => router.push('/')}
+              className="w-10 h-10 rounded-full bg-white/90 border border-black/10 flex items-center justify-center text-[#1C1917] hover:bg-white hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer"
+              aria-label="Go back"
+            >
+              <ArrowLeft size={18} />
+            </button>
+
+            <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
+              <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
+              <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
             </div>
 
-            <div className="text-center mt-3 mb-6">
-              <h1 className="text-[38px] sm:text-[42px] font-black text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
-                Create your<br />account
-              </h1>
-              <p className="text-sm sm:text-base font-semibold text-[#6B7280] mt-1.5 tracking-[-0.01em]">
-                Let's get you started.
-              </p>
+            <div className="text-xs font-bold text-[#1C1917]/50 tracking-wider">
+              {step + 1}/{STEPS.length}
             </div>
           </div>
-        ) : (
-          <div className="w-full mb-6 sm:mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <button
-                type="button"
-                onClick={handleBackStep}
-                className="w-10 h-10 rounded-full bg-white/90 border border-black/10 flex items-center justify-center text-[#1C1917] hover:bg-white hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer"
-                aria-label="Go back"
-              >
-                <ArrowLeft size={18} />
-              </button>
 
-              <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
-                <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
-                <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
-              </div>
-
-              <div className="text-xs font-bold text-[#1C1917]/50 tracking-wider">
-                {step}/{STEPS.length - 1}
-              </div>
-            </div>
-
-            <div className="flex gap-1.5 items-center w-full">
-              {STEPS.slice(1).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-1 sm:h-1.5 rounded-full flex-1 transition-all duration-300"
-                  style={{
-                    backgroundColor: i + 1 <= step ? '#1C1917' : 'rgba(28,25,23,0.12)',
-                  }}
-                />
-              ))}
-            </div>
+          <div className="flex gap-1 items-center w-full">
+            {STEPS.map((_, i) => (
+              <div
+                key={i}
+                className="h-1 sm:h-1.5 rounded-full flex-1 transition-all duration-300"
+                style={{
+                  backgroundColor: i <= step ? '#FF6A39' : 'rgba(28,25,23,0.12)',
+                }}
+              />
+            ))}
           </div>
-        )}
+        </div>
 
         {/* Question & Input Area (DIRECTLY ON BACKGROUND — NO WHITE CARD BOX) */}
         <div className="flex-1 flex flex-col justify-start overflow-hidden relative">
-          <AnimatePresence mode="wait" custom={direction}>
+          <AnimatePresence mode="wait">
             <motion.div
               key={step}
-              custom={direction}
-              variants={{
-                enter: (dir: number) => ({
-                  x: dir > 0 ? 80 : -80,
-                  opacity: 0,
-                  filter: 'blur(4px)',
-                  scale: 0.98,
-                }),
-                center: {
-                  x: 0,
-                  opacity: 1,
-                  filter: 'blur(0px)',
-                  scale: 1,
-                  transition: {
-                    x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
-                    opacity: { duration: 0.25 },
-                    filter: { duration: 0.2 },
-                  },
-                },
-                exit: (dir: number) => ({
-                  x: dir > 0 ? -80 : 80,
-                  opacity: 0,
-                  filter: 'blur(4px)',
-                  scale: 0.98,
-                  transition: {
-                    x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
-                    opacity: { duration: 0.18 },
-                    filter: { duration: 0.15 },
-                  },
-                }),
-              }}
-              initial="enter"
-              animate="center"
-              exit="exit"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
 
-              {/* Step 0 — Create your account (Screen 2) */}
+              {/* Step 0 — Can we get your number? */}
               {step === 0 && (
-                <div className="flex flex-col gap-4">
-                  <div className="space-y-3.5 w-full">
-                    {/* Full Name */}
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <User size={19} className="stroke-[2.2]" />
-                      </div>
-                      <input
-                        type="text"
-                        value={form.full_name}
-                        onChange={e => set('full_name', e.target.value)}
-                        placeholder="Full name"
-                        required
-                        className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
-                      />
-                    </div>
-
-                    {/* Email or phone number */}
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <Mail size={19} className="stroke-[2.2]" />
-                      </div>
-                      <input
-                        type="text"
-                        value={signupEmailOrPhone}
-                        onChange={e => {
-                          setSignupEmailOrPhone(e.target.value);
-                          if (e.target.value.includes('@')) {
-                            set('email', e.target.value);
-                          } else {
-                            set('phone', e.target.value);
-                          }
-                        }}
-                        placeholder="Email or phone number"
-                        required
-                        className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
-                      />
-                    </div>
-
-                    {/* Password */}
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                        <Lock size={19} className="stroke-[2.2]" />
-                      </div>
-                      <input
-                        type={showSignupPass ? 'text' : 'password'}
-                        value={form.password}
-                        onChange={e => set('password', e.target.value)}
-                        placeholder="Password"
-                        required
-                        className="w-full h-[54px] pl-12 pr-12 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSignupPass(!showSignupPass)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
-                        aria-label="Toggle password"
-                      >
-                        {showSignupPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Sign Up Button (Heavy Bold Pill) */}
-                  <button
-                    type="button"
-                    onClick={handleStep0SignUp}
-                    className="w-full h-[54px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_10px_28px_rgba(255,90,38,0.4)] mt-3 cursor-pointer"
-                    style={{
-                      background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
-                    }}
+                <div className="flex flex-col gap-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <span>Sign Up</span>
-                    <ArrowRight size={21} className="stroke-[2.8]" />
-                  </button>
-
-                  {/* Divider */}
-                  <div className="relative my-4 flex items-center justify-center">
-                    <div className="border-t border-black/10 w-full" />
-                    <span className="bg-transparent px-3 text-xs font-bold text-[#9CA3AF] tracking-widest uppercase">
-                      OR
-                    </span>
-                    <div className="border-t border-black/10 w-full" />
-                  </div>
-
-                  {/* Google Button */}
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleLoading}
-                    className="w-full h-[54px] rounded-full bg-white/95 backdrop-blur-md border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
-                  >
-                    <GoogleIcon size={20} />
-                    <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
-                  </button>
-
-                  {/* Footer */}
-                  <div className="text-center pt-5">
-                    <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
-                      Already have an account?{' '}
-                      <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
-                        Log In
-                      </Link>
+                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                      Can we get your<br />number?
+                    </h1>
+                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                      Cupid uses your phone number to verify authentic members (Compulsory).
                     </p>
-                  </div>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 mt-1"
+                  >
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                        Phone Number <span className="text-[#FF6A39]">*</span>
+                      </label>
+                      <div className="flex gap-2.5 items-center">
+                        <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
+                          +91
+                        </div>
+                        <input
+                          type="tel"
+                          value={form.phone}
+                          onChange={e => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                          placeholder="98765 43210"
+                          autoFocus
+                          className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                        Email Address <span className="text-[#FF6A39]">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={form.email}
+                        onChange={e => set('email', e.target.value)}
+                        placeholder="you@email.com"
+                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                      />
+                    </div>
+
+                    {/* Divider */}
+                    <div className="relative my-2 flex items-center justify-center">
+                      <div className="border-t border-black/10 w-full" />
+                      <span className="bg-transparent px-3 text-[11px] font-bold text-[#9CA3AF] tracking-widest uppercase">
+                        OR
+                      </span>
+                      <div className="border-t border-black/10 w-full" />
+                    </div>
+
+                    {/* Google Button */}
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={googleLoading}
+                      className="w-full h-[54px] rounded-full bg-white/95 backdrop-blur-md border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      <GoogleIcon size={20} />
+                      <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
+                    </button>
+
+                    {/* Log In Link */}
+                    <div className="text-center pt-2">
+                      <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
+                        Already have an account?{' '}
+                        <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
+                          Log In
+                        </Link>
+                      </p>
+                    </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 1 — How old are you? */}
+              {/* Step 1 — Create a password */}
               {step === 1 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                      Create a<br />password
+                    </h1>
+                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                      Set a secure password so you can easily sign back in anytime.
+                    </p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 mt-1"
+                  >
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                        Password <span className="text-[#FF6A39]">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showSignupPass ? 'text' : 'password'}
+                          value={form.password}
+                          onChange={e => set('password', e.target.value)}
+                          placeholder="At least 6 characters"
+                          autoFocus
+                          className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowSignupPass(!showSignupPass)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
+                          aria-label="Toggle password"
+                        >
+                          {showSignupPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                        Confirm Password <span className="text-[#FF6A39]">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showSignupPass ? 'text' : 'password'}
+                          value={form.confirmPassword}
+                          onChange={e => set('confirmPassword', e.target.value)}
+                          placeholder="Re-type your password"
+                          className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                        Referral Code <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={form.referral_code}
+                        onChange={e => set('referral_code', e.target.value.toUpperCase())}
+                        placeholder="ENTER CODE"
+                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold tracking-widest text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
+                      />
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+
+              {/* Step 2 — What is your name? */}
+              {step === 2 && (
+                <div className="flex flex-col gap-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                      What is your<br />name?
+                    </h1>
+                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                      This will be shown on your profile.
+                    </p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1"
+                  >
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Full Name <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.full_name}
+                      onChange={e => set('full_name', e.target.value)}
+                      placeholder="Enter your name"
+                      autoFocus
+                      className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                    />
+                  </motion.div>
+                </div>
+              )}
+
+              {/* Step 3 — How old are you? */}
+              {step === 3 && (
+                <div className="flex flex-col gap-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       How old are<br />you?
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       You must be 18 or older to join Cupid.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="mt-2 flex flex-col items-center">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1 flex flex-col items-center"
+                  >
                     <div className="w-full max-w-[280px]">
                       <DrumWheelPicker
                         value={form.age || '25'}
                         onChange={v => set('age', v)}
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
               {/* Step 4 — Gender & Dating Preference */}
-              {step === 2 && (
+              {step === 4 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Gender &<br />preference
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Tell us about yourself and who you'd like to meet.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-5 mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-5 mt-1"
+                  >
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                         I am a <span className="text-[#FF6A39]">*</span>
@@ -1487,23 +1595,32 @@ export default function SignupPage() {
                         ))}
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 3 — Where do you live? */}
-              {step === 3 && (
+              {/* Step 5 — Where do you live? */}
+              {step === 5 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Where do you<br />live?
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Matches will be suggested nearby your location.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1"
+                  >
                     <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                       Your City <span className="text-[#FF6A39]">*</span>
                     </label>
@@ -1515,23 +1632,32 @@ export default function SignupPage() {
                       autoFocus
                       className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
                     />
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 4 — Write your bio */}
-              {step === 4 && (
+              {/* Step 6 — Write your bio */}
+              {step === 6 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Write your<br />bio
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Introduce yourself to your potential matches.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1"
+                  >
                     <div className="flex justify-between items-center mb-2">
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider">
                         Bio <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
@@ -1546,23 +1672,32 @@ export default function SignupPage() {
                       autoFocus
                       className="w-full p-5 rounded-2xl bg-white/95 border border-black/10 text-base sm:text-lg font-medium text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none resize-none shadow-xs"
                     />
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 5 — Vitals */}
-              {step === 5 && (
+              {/* Step 7 — Vitals */}
+              {step === 7 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Select your<br />vitals
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Height and Mother Tongue help matches connect better.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-4 mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 mt-1"
+                  >
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                         Height <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
@@ -1586,23 +1721,32 @@ export default function SignupPage() {
                         placeholder="Select mother tongue"
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 6 — Work & Study */}
-              {step === 6 && (
+              {/* Step 8 — Work & Study */}
+              {step === 8 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Work &<br />study
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Share what you do and where you studied.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-4 mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 mt-1"
+                  >
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                         Occupation <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
@@ -1628,23 +1772,32 @@ export default function SignupPage() {
                         className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 7 — Instagram */}
-              {step === 7 && (
+              {/* Step 9 — Instagram */}
+              {step === 9 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       What's your<br />Instagram?
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Helps us verify your authentic identity.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1"
+                  >
                     <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                       Instagram Handle <span className="text-[#FF6A39]">*</span>
                     </label>
@@ -1661,23 +1814,32 @@ export default function SignupPage() {
                         className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 8 — Looking For */}
-              {step === 8 && (
+              {/* Step 10 — Looking For */}
+              {step === 10 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       What are you<br />looking for?
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Be clear about your relationship goals.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-2.5 mt-2">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-2.5 mt-1"
+                  >
                     {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
                       const isSelected = form.looking_for === opt;
                       return (
@@ -1696,23 +1858,32 @@ export default function SignupPage() {
                         </button>
                       );
                     })}
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 9 — Love Style (Cupid Dating Questions) */}
-              {step === 9 && (
+              {/* Step 11 — Love Style (Cupid Dating Questions) */}
+              {step === 11 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Your love<br />style
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Understanding how you express and receive love helps find real compatibility.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-5 mt-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-5 mt-1"
+                  >
                     {/* Question 1: Love Language */}
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
@@ -1764,23 +1935,32 @@ export default function SignupPage() {
                         })}
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 10 — Date Vibe (Cupid Dating Questions) */}
-              {step === 10 && (
+              {/* Step 12 — Date Vibe (Cupid Dating Questions) */}
+              {step === 12 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Your ideal<br />vibe
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Tell potential matches what a great date and weekend look like to you.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-5 mt-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-5 mt-1"
+                  >
                     {/* Question 1: Ideal First Date */}
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
@@ -1832,23 +2012,32 @@ export default function SignupPage() {
                         })}
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 11 — Lifestyle */}
-              {step === 11 && (
+              {/* Step 13 — Lifestyle */}
+              {step === 13 && (
                 <div className="flex flex-col gap-5">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Your<br />lifestyle
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                       A few habits that define your daily life (Optional).
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-3 max-h-[440px] overflow-y-auto pr-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-3 max-h-[440px] overflow-y-auto pr-1"
+                  >
                     {[
                       { label: 'Diet', key: 'diet', opts: ['Vegetarian', 'Non-veg', 'Vegan', 'Eggetarian'] },
                       { label: 'Drinking', key: 'drinking', opts: ['Never', 'Socially', 'Regularly'] },
@@ -1880,23 +2069,32 @@ export default function SignupPage() {
                         </div>
                       </div>
                     ))}
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 12 — Interests */}
-              {step === 12 && (
+              {/* Step 14 — Interests */}
+              {step === 14 && (
                 <div className="flex flex-col gap-5">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Your<br />interests
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                       Pick at least 3 things you love doing ({form.interests.length}/10 selected).
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1"
+                  >
                     {INTERESTS.map(i => {
                       const isSelected = form.interests.includes(i);
                       return (
@@ -1915,23 +2113,32 @@ export default function SignupPage() {
                         </button>
                       );
                     })}
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 13 — Prompts */}
-              {step === 13 && (
+              {/* Step 15 — Prompts */}
+              {step === 15 && (
                 <div className="flex flex-col gap-5">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Show your<br />personality
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                       Answer 3 prompt questions for your profile.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1"
+                  >
                     {form.prompts.map((p, i) => (
                       <div key={i} className="bg-white/90 border border-black/10 rounded-2xl p-4 flex flex-col gap-2.5">
                         <div className="flex items-center gap-2">
@@ -1967,104 +2174,132 @@ export default function SignupPage() {
                         />
                       </div>
                     ))}
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 14 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
-              {step === 14 && (
+              {/* Step 16 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
+              {step === 16 && (
                 <div className="flex flex-col gap-6">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Record a<br />voice prompt
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Let matches hear your real voice, tone, and humor (Optional).
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="mt-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-1"
+                  >
                     <VoicePromptRecorder
                       value={voiceData || undefined}
                       onChange={setVoiceData}
                     />
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 15 — Photos */}
-              {step === 15 && (
+              {/* Step 17 — Photos */}
+              {step === 17 && (
                 <div className="flex flex-col gap-5">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Add your<br />photos
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                       Upload at least 2 clear photos. Real faces only.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {Array.from({ length: 6 }).map((_, i) => {
-                      const item = form.photos[i];
-                      const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
-                      const isMain = i === 0;
-                      return (
-                        <div
-                          key={i}
-                          onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}
-                          className={`aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 transition-all ${
-                            url
-                              ? isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'
-                              : 'border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2'
-                          }`}
-                        >
-                          {url ? (
-                            <>
-                              <img src={url} alt="" className="w-full h-full object-cover" />
-                              <button
-                                type="button"
-                                onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center"
-                              >
-                                <X size={12} />
-                              </button>
-                              {isMain && (
-                                <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
-                                  COVER
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div className="flex flex-col items-center gap-1">
-                              <Camera size={18} className="text-[#1C1917]/40" />
-                              <span className="text-[10px] font-bold text-[#1C1917]/50">
-                                {isMain ? 'Cover' : 'Add'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {Array.from({ length: 6 }).map((_, i) => {
+                        const item = form.photos[i];
+                        const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
+                        const isMain = i === 0;
+                        return (
+                          <div
+                            key={i}
+                            onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}
+                            className={`aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 transition-all ${
+                              url
+                                ? isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'
+                                : 'border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2'
+                            }`}
+                          >
+                            {url ? (
+                              <>
+                                <img src={url} alt="" className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center"
+                                >
+                                  <X size={12} />
+                                </button>
+                                {isMain && (
+                                  <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
+                                    COVER
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <div className="flex flex-col items-center gap-1">
+                                <Camera size={18} className="text-[#1C1917]/40" />
+                                <span className="text-[10px] font-bold text-[#1C1917]/50">
+                                  {isMain ? 'Cover' : 'Add'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
+                  </motion.div>
                 </div>
               )}
 
-              {/* Step 16 — Preview */}
-              {step === 16 && (
+              {/* Step 18 — Preview */}
+              {step === 18 && (
                 <div className="flex flex-col gap-5">
-                  <div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  >
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       You're ready,<br />{form.full_name ? form.full_name.split(' ')[0] : 'there'}!
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                       Review your profile before finding your person.
                     </p>
-                  </div>
+                  </motion.div>
 
                   {/* Profile Card Mockup */}
-                  <div className="border border-black/10 rounded-3xl overflow-hidden bg-white shadow-xl w-full max-h-[420px] overflow-y-auto">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    className="border border-black/10 rounded-3xl overflow-hidden bg-white shadow-xl w-full max-h-[420px] overflow-y-auto"
+                  >
                     <div className="w-full aspect-[4/5] relative">
                       {form.photos[0] ? (
                         <img
@@ -2135,7 +2370,7 @@ export default function SignupPage() {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
               )}
 
@@ -2143,26 +2378,33 @@ export default function SignupPage() {
           </AnimatePresence>
         </div>
 
-        {/* Pinned Bottom Button Bar (only for profile setup steps) */}
-        {step > 0 && (
-          <div className="w-full pt-4 mt-auto">
+        {/* Pinned Bottom Button Bar */}
+        <div className="w-full pt-4 mt-auto">
           {step < STEPS.length - 1 ? (
             <button
               type="button"
               onClick={handleNextStep}
               disabled={!canNext() || loading}
-              className="w-full h-[56px] rounded-full bg-[#1C1917] hover:bg-black text-white font-black text-base tracking-wide flex items-center justify-center shadow-lg transition-all active:scale-[0.99] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full h-[56px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(255,90,38,0.35)] transition-all active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+              }}
             >
-              {loading ? 'Please wait...' : 'Continue'}
+              <span>{loading ? 'Please wait...' : 'Continue'}</span>
+              <ArrowRight size={20} className="stroke-[2.5]" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSubmit}
               disabled={loading}
-              className="w-full h-[56px] rounded-full bg-[#1C1917] hover:bg-black text-white font-black text-base tracking-wide flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.99] disabled:opacity-40 cursor-pointer"
+              className="w-full h-[56px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(255,90,38,0.4)] transition-all active:scale-[0.98] disabled:opacity-40 cursor-pointer"
+              style={{
+                background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+              }}
             >
-              {loading ? 'Creating Account...' : 'Complete Profile'}
+              <span>{loading ? 'Creating Account...' : 'Complete Profile'}</span>
+              <Sparkles size={20} />
             </button>
           )}
 
@@ -2174,7 +2416,6 @@ export default function SignupPage() {
             <Link href="/privacy" className="underline hover:text-[#1C1917]">Privacy Policy</Link>
           </p>
         </div>
-      )}
 
       </motion.div>
 

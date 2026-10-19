@@ -223,9 +223,9 @@ export default function LoginPage() {
 
       {/* Screen container */}
       <motion.div
-        initial={{ opacity: 0, x: 50 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-md min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 relative z-10"
       >
         {/* Top Header with Back button and Centered Transparent Logo */}

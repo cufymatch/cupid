@@ -24,9 +24,6 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   allowedDevOrigins: [
     '*.serveousercontent.com',
     '*.lhr.life',
@@ -53,6 +50,19 @@ const nextConfig = {
     serverActions: {
       allowedOrigins: ["localhost:3000", "cupid-swipe.vercel.app", "*.lhr.life", "*.loca.lt"],
     },
+  },
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+        ],
+      },
+    ];
   },
 };
 
