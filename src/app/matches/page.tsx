@@ -292,7 +292,7 @@ export default function MatchesPage() {
         
         {/* Header & Tabs */}
         <div style={{ marginBottom: 28 }}>
-          <h1 style={{ fontFamily: 'var(--font-editorial), Georgia, serif', fontSize: 32, fontWeight: 800, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <h1 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 30, fontWeight: 800, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, letterSpacing: '-0.03em' }}>
             Connections <Sparkles size={24} color="#FF5722" fill="#FF5722" />
           </h1>
           

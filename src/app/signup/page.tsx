@@ -332,7 +332,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
                     fontSize: idx === snapIdx ? 28 : 18,
                     fontWeight: idx === snapIdx ? 800 : 600,
                     color: idx === snapIdx ? '#FF6A39' : '#1C1917',
-                    fontFamily: `'Playfair Display', serif`,
+                    fontFamily: `'Plus Jakarta Sans', sans-serif`,
                     transition: 'font-size 0.2s, color 0.2s',
                     letterSpacing: idx === snapIdx ? '-0.02em' : '0',
                   }}
@@ -1261,7 +1261,7 @@ export default function SignupPage() {
 
             <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
               <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
-              <span className="font-serif text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
+              <span className="font-sans text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
             </div>
 
             <div className="text-xs font-bold text-[#1C1917]/50 tracking-wider">

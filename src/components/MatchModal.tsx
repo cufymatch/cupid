@@ -201,11 +201,11 @@ export default function MatchModal({
             transition={{ duration: 0.35, delay: 0.14 }}
             className="flex flex-col items-center"
           >
-            <h2 className="font-dating-question text-3xl sm:text-[36px] font-black tracking-tight text-[#1C1917] uppercase leading-none">
-              YOU MATCHED!
+            <h2 className="font-dating-question text-3xl sm:text-[38px] font-extrabold tracking-tight text-[#1C1917] leading-tight font-sans">
+              You Matched!
             </h2>
 
-            <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium max-w-[270px] sm:max-w-[290px] mt-2.5 leading-relaxed">
+            <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium max-w-[270px] sm:max-w-[290px] mt-2 leading-relaxed font-sans">
               You and {firstName} have 36 hours to make the first move.
             </p>
           </motion.div>
@@ -221,12 +221,12 @@ export default function MatchModal({
           >
             <button
               onClick={handleSendMessage}
-              className="w-full h-[54px] sm:h-[58px] rounded-full text-white font-extrabold uppercase tracking-wider text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer"
+              className="w-full h-[54px] sm:h-[58px] rounded-full text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer font-sans"
               style={{
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
               }}
             >
-              <span>SEND A MESSAGE</span>
+              <span>Send a Message</span>
               <ArrowRight size={18} className="stroke-[2.8]" />
             </button>
 

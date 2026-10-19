@@ -9,9 +9,9 @@
   --cupid-purple: #581C3F;
   --cupid-plum: #581C3F;
   --cupid-text: #1C1917;
-  --font-editorial: 'Fraunces', 'Playfair Display', serif;
-  --font-dating: 'Fraunces', 'Playfair Display', serif;
-  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-editorial: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-dating: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --cupid-gradient-primary: linear-gradient(135deg, #FF7E53 0%, #FF5A26 100%);
   --cupid-gradient-warm: linear-gradient(135deg, #581C3F 0%, #FF6A39 100%);
 }
@@ -24,26 +24,64 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Modern Dating Platform Typography (Hinge / Raya Style) */
+/* Modern Dating Platform Typography (Consistent Plus Jakarta Sans Geometric Font) */
 .font-dating-question {
-  font-family: 'Fraunces', 'Playfair Display', serif;
-  font-weight: 750;
-  letter-spacing: -0.025em;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
 .font-dating-subtitle {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 600;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.45;
 }
 
 .font-dating-label {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* Segmented Ruler Ticks for Preferences Slider Track */
+.ruler-tick-track {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(28, 25, 23, 0.22) 0px,
+    rgba(28, 25, 23, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 5px
+  );
+}
+
+/* Custom transparent range input thumbs for overlapping dual slider */
+input[type="range"].range-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+input[type="range"].range-slider-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 28px;
+  height: 28px;
+  cursor: grab;
+  border-radius: 50%;
+  background: transparent;
+}
+input[type="range"].range-slider-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  width: 28px;
+  height: 28px;
+  cursor: grab;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
 }
 
 /* Bulletproof Question Step Transition for Mobile (Always visible, never blank) */

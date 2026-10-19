@@ -110,7 +110,7 @@ export default function ProfileViewPage() {
               </div>
             )}
             <div style={{ position: 'absolute', bottom: 20, left: 20 }}>
-              <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 30, fontWeight: 700, color: 'white', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <h2 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 28, fontWeight: 800, color: 'white', display: 'flex', alignItems: 'center', gap: 6, letterSpacing: '-0.02em' }}>
                 {profile.full_name}{shouldShow(profile, 'age') ? `, ${profile.age}` : ''}
                 {profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
                   <ShieldCheck size={20} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />

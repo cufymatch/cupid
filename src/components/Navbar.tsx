@@ -190,7 +190,7 @@ export default function Navbar({ active }: NavProps) {
         {/* Logo */}
         <Link href="/browse" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 9 }}>
           <img src="/logo.png" alt="Cupid Logo" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#1C1917' }}>Cupid</span>
+          <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#1C1917', letterSpacing: '-0.02em' }}>Cupid</span>
         </Link>
 
         {/* Desktop Nav links */}
@@ -310,7 +310,7 @@ export default function Navbar({ active }: NavProps) {
       {/* ─── Premium App Top Brand Header (Only visible in PWA mode) ─── */}
       <div className="app-top-brand">
         <img src="/logo.png" alt="Cupid Logo" style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain' }} />
-        <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#1C1917' }}>Cupid</span>
+        <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#1C1917', letterSpacing: '-0.02em' }}>Cupid</span>
       </div>
 
       {/* ─── Premium App Bottom Tab Bar (Only visible in PWA mode) ─── */}

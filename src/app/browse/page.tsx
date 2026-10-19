@@ -6,10 +6,11 @@ import toast from 'react-hot-toast';
 import { Heart, X, Star, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
+import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 
-type Filters = { gender: string; city: string; looking_for: string; minAge: string; maxAge: string; };
-const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '' };
+type Filters = PreferencesFilters;
+const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '', distance: '25' };
 
 const BG = `
   @keyframes meshMove {
@@ -532,60 +533,28 @@ export default function BrowsePage() {
         {/* Top bar */}
         <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20, padding:'0 16px', boxSizing:'border-box' }}>
           <div>
-            <h2 style={{ fontFamily:'Georgia,serif', fontSize:24, fontWeight:700, color:'#111827', margin:0 }}>Discover</h2>
-            <p style={{ fontSize:12, color:'#9CA3AF', margin:'3px 0 0' }}>{p ? 'Discover new connections' : 'No profiles'}</p>
+            <h2 style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:26, fontWeight:800, color:'#111827', margin:0, letterSpacing:'-0.03em' }}>Discover</h2>
+            <p style={{ fontSize:12, color:'#9CA3AF', margin:'3px 0 0', fontWeight: 500 }}>{p ? 'Discover new connections' : 'No profiles'}</p>
           </div>
-          <button onClick={()=>setShowFilter(!showFilter)} style={{ background: afCount>0?'rgba(255,106,57,0.1)':'rgba(255,255,255,0.7)', border:`1px solid ${afCount>0?'rgba(255,106,57,0.4)':'rgba(28,25,23,0.12)'}`, borderRadius:12, padding:'9px 18px', color:afCount>0?'#FF6A39':'#374151', cursor:'pointer', display:'flex', alignItems:'center', gap:7, fontSize:13, fontWeight:600, backdropFilter:'blur(8px)' }}>
-            <SlidersHorizontal size={15} /> Filters {afCount>0&&<span style={{ background:'#FF6A39',color:'white',borderRadius:999,minWidth:18,height:18,display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:700,padding:'0 4px' }}>{afCount}</span>}
+          <button onClick={()=>setShowFilter(true)} style={{ background: afCount>0?'rgba(255,106,57,0.1)':'rgba(255,255,255,0.7)', border:`1px solid ${afCount>0?'rgba(255,106,57,0.4)':'rgba(28,25,23,0.12)'}`, borderRadius:999, padding:'10px 20px', color:afCount>0?'#FF6A39':'#1C1917', cursor:'pointer', display:'flex', alignItems:'center', gap:8, fontSize:13, fontWeight:700, backdropFilter:'blur(8px)', boxShadow:'0 2px 8px rgba(0,0,0,0.04)' }}>
+            <SlidersHorizontal size={15} /> Preferences {afCount>0&&<span style={{ background:'#FF6A39',color:'white',borderRadius:999,minWidth:18,height:18,display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:700,padding:'0 4px' }}>{afCount}</span>}
           </button>
         </div>
 
-        {/* Filter panel */}
-        {showFilter && (
-          <div className="fade-in" style={{ width:'100%', maxWidth:980, background:'rgba(255,255,255,0.85)', backdropFilter:'blur(20px)', border:'1px solid rgba(28,25,23,0.08)', borderRadius:20, padding:24, marginBottom:20, boxShadow:'0 12px 40px rgba(0,0,0,0.1)' }}>
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:18 }}>
-              <h3 style={{ fontSize:15, fontWeight:700, color:'#111827', margin:0 }}>Filter Profiles</h3>
-              <button onClick={()=>{ setFilters(DF); load(myId,liked,DF); setShowFilter(false); }} style={{ background:'none',border:'none',fontSize:13,color:'#9CA3AF',cursor:'pointer',fontWeight:500 }}>Clear all</button>
-            </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))', gap:20 }}>
-              {/* Gender */}
-              <div>
-                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Show me</label>
-                <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                  {[['','Everyone'],['woman','Women'],['man','Men'],['non-binary','Non-binary']].map(([v,l])=>(
-                    <button key={v} className="chip-filter" onClick={()=>setFilters(f=>({...f,gender:v}))} style={{ padding:'6px 14px',borderRadius:999,border:`1px solid ${filters.gender===v?'#FF6A39':'#E5E7EB'}`,fontSize:12,fontWeight:600,background:filters.gender===v?'rgba(255,106,57,0.1)':'white',color:filters.gender===v?'#FF6A39':'#374151' }}>{l}</button>
-                  ))}
-                </div>
-              </div>
-              {/* Age */}
-              <div>
-                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Age Range</label>
-                <div style={{ display:'flex',gap:8,alignItems:'center' }}>
-                  <input type="number" min="18" max="60" placeholder="Min" value={filters.minAge} onChange={e=>setFilters(f=>({...f,minAge:e.target.value}))} style={{ flex:1,border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB' }} />
-                  <span style={{ color:'#9CA3AF' }}>–</span>
-                  <input type="number" min="18" max="60" placeholder="Max" value={filters.maxAge} onChange={e=>setFilters(f=>({...f,maxAge:e.target.value}))} style={{ flex:1,border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB' }} />
-                </div>
-              </div>
-              {/* City */}
-              <div>
-                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>City</label>
-                <input placeholder="Mumbai, Delhi…" value={filters.city} onChange={e=>setFilters(f=>({...f,city:e.target.value}))} style={{ width:'100%',border:'1px solid #E5E7EB',borderRadius:10,padding:'8px 12px',fontSize:13,outline:'none',background:'#F9FAFB',boxSizing:'border-box' }} />
-              </div>
-              {/* Looking for */}
-              <div>
-                <label style={{ fontSize:11,fontWeight:700,color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em',display:'block',marginBottom:8 }}>Looking For</label>
-                <div style={{ display:'flex',gap:5,flexWrap:'wrap' }}>
-                  {['','Something Serious','Life Partner','Marriage','Open to Dating'].map(o=>(
-                    <button key={o} className="chip-filter" onClick={()=>setFilters(f=>({...f,looking_for:o}))} style={{ padding:'5px 12px',borderRadius:999,border:`1px solid ${filters.looking_for===o?'#FF6A39':'#E5E7EB'}`,fontSize:12,fontWeight:600,background:filters.looking_for===o?'rgba(255,106,57,0.1)':'white',color:filters.looking_for===o?'#FF6A39':'#374151' }}>{o||'Any'}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <button onClick={()=>{ load(myId,liked,filters); setShowFilter(false); }} style={{ marginTop:20,width:'100%',background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:12,padding:'12px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
-              Apply Filters
-            </button>
-          </div>
-        )}
+        {/* Modern Reference Preferences Bottom Sheet / Modal */}
+        <PreferencesModal
+          isOpen={showFilter}
+          onClose={() => setShowFilter(false)}
+          filters={filters}
+          onApply={(newF) => {
+            setFilters(newF);
+            load(myId, liked, newF);
+          }}
+          onReset={() => {
+            setFilters(DF);
+            load(myId, liked, DF);
+          }}
+        />
 
         {/* Empty state */}
         {!p ? (
@@ -595,7 +564,7 @@ export default function BrowsePage() {
                 <Heart size={34} color="#FF6A39" fill="#FF6A39" />
               </div>
             </div>
-            <h3 style={{ fontFamily:'Georgia,serif',fontSize:22,fontWeight:700,color:'#111827',marginBottom:10 }}>You've seen everyone!</h3>
+            <h3 style={{ fontFamily:'Plus Jakarta Sans,sans-serif',fontSize:24,fontWeight:800,color:'#111827',marginBottom:10,letterSpacing:'-0.03em' }}>You've seen everyone!</h3>
             <p style={{ color:'#9CA3AF',fontSize:14,marginBottom:24,lineHeight:1.6 }}>Check back soon as new verified members join daily.</p>
             <button onClick={()=>{ sessionStorage.removeItem('cupid_browse_profiles'); sessionStorage.removeItem('cupid_browse_idx'); load(myId,liked,filters); }} style={{ background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:50,padding:'12px 28px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8,boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
               <RefreshCw size={16} /> Refresh
