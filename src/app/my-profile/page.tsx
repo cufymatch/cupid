@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import toast from 'react-hot-toast';
 import { Camera, Save, Settings, Trash2, AlertTriangle, Plus, ShieldCheck, Clock, Video, RotateCcw, CameraOff } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
+import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
 const INTERESTS = ['Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking', 'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming', 'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'];
 
@@ -357,14 +358,13 @@ export default function MyProfilePage() {
     set('interests', arr);
   };
 
-  const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
-  if (!profile) return <div className="mesh-bg" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><style>{BG}</style><div style={{ width:320,height:400,borderRadius:20,background:'rgba(255,255,255,0.5)',backdropFilter:'blur(12px)' }} /></div>;
+  if (!profile) return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FCFAF6', position: 'relative' }}><QuestionPhotoBackground currentStep={2} /><div style={{ width:320,height:400,borderRadius:20,background:'rgba(255,255,255,0.5)',backdropFilter:'blur(12px)', position: 'relative', zIndex: 10 }} /></div>;
 
   return (
-    <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif' }}>
-      <style>{BG}</style>
+    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+      <QuestionPhotoBackground currentStep={2} />
       <Navbar active="profile" />
-      <div style={{ maxWidth: 640, margin: '0 auto', padding: '16px 20px 60px' }}>
+      <div style={{ maxWidth: 640, margin: '0 auto', padding: '76px 20px 60px', position: 'relative', zIndex: 10 }}>
         {/* Header card */}
         <div style={{ background:'rgba(255,255,255,0.8)', backdropFilter:'blur(16px)', border:'1px solid rgba(28,25,23,0.07)', borderRadius:20, padding: 24, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 18, boxShadow:'0 4px 20px rgba(0,0,0,0.06)' }}>
           <div style={{ position: 'relative' }}>

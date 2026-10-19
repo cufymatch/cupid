@@ -131,45 +131,30 @@ export default function Navbar({ active }: NavProps) {
     .nav-desktop-links { display: flex; gap: 4px; }
     .nav-desktop-logout { display: flex; align-items: center; gap: 6px; }
     .nav-mobile-btn { display: none; }
+    .app-bottom-nav { display: none; }
+    .app-top-brand { display: none; }
     
-    /* Standard Browser View (Mobile) */
+    /* Universal Mobile View (<=768px): Show Bottom Nav Bar on all mobile devices/browsers */
     @media (max-width: 768px) {
-      .nav-desktop-links, .nav-desktop-logout { display: none; }
+      .nav-desktop-links, .nav-desktop-logout { display: none !important; }
       .nav-mobile-btn {
         display: flex; align-items: center; justify-content: center;
         width: 38px; height: 38px; border-radius: 12px;
-        background: white; border: 1px solid #E5E7EB; color: #6B7280;
+        background: white; border: 1px solid rgba(28,25,23,0.1); color: #6B7280;
         cursor: pointer; transition: all 0.15s;
       }
-    }
-    
-    /* Premium Standalone PWA View (Mobile App) */
-    .app-bottom-nav { display: none; }
-    .app-top-brand { display: none; }
-    @media (display-mode: standalone) and (max-width: 768px) {
-      .top-navbar-container { display: none !important; }
-      .app-top-brand {
-        display: flex;
-        position: fixed; top: 0; left: 0; right: 0; z-index: 999997;
-        background: rgba(255,255,255,0.92); backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
-        border-bottom: 1px solid rgba(0,0,0,0.05);
-        padding: 10px 20px 8px;
-        align-items: center; gap: 10px;
-        box-shadow: 0 2px 16px rgba(0,0,0,0.04);
-      }
       .app-bottom-nav {
-        display: flex;
+        display: flex !important;
         position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
-        background: rgba(255,255,255,0.85); backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
-        border-top: 1px solid rgba(0,0,0,0.05);
-        padding: 10px 24px 28px; /* Extra padding at bottom for iOS home bar */
-        justify-content: space-between; align-items: center;
-        box-shadow: 0 -4px 24px rgba(0,0,0,0.04);
+        background: rgba(255,255,255,0.95);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        border-top: 1px solid rgba(28,25,23,0.08);
+        padding: 8px 24px calc(14px + env(safe-area-inset-bottom, 0px));
+        justify-content: space-around;
+        align-items: center;
+        box-shadow: 0 -4px 24px rgba(0,0,0,0.06);
       }
-      /* Adjust global body padding to prevent content from hiding behind top brand bar and bottom nav */
-      body { padding-top: 52px !important; padding-bottom: 88px !important; }
     }
   `;
 
@@ -313,29 +298,29 @@ export default function Navbar({ active }: NavProps) {
         <span style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 20, fontWeight: 800, color: '#1C1917', letterSpacing: '-0.02em' }}>Cupid</span>
       </div>
 
-      {/* ─── Premium App Bottom Tab Bar (Only visible in PWA mode) ─── */}
+      {/* ─── Premium Mobile Bottom Tab Bar (Universal across all mobile views) ─── */}
       <div className="app-bottom-nav">
         {NAV_ITEMS.map(({ key, label, icon: Icon, href }) => {
           const isActive = active === key;
           return (
             <Link key={key} href={href} style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-              textDecoration: 'none', color: isActive ? '#FF6A39' : '#9CA3AF',
-              transition: 'color 0.2s, transform 0.2s',
+              textDecoration: 'none', color: isActive ? '#FF6A39' : '#8C786E',
+              transition: 'all 0.18s ease',
               transform: isActive ? 'scale(1.05)' : 'scale(1)',
-              padding: '6px 12px', borderRadius: 16,
-              background: isActive ? 'rgba(255,106,57,0.08)' : 'transparent',
+              padding: '6px 18px', borderRadius: 16,
+              background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
             }}>
               <div style={{ position: 'relative' }}>
-                <Icon size={24} fill={isActive ? '#FF6A39' : 'none'} strokeWidth={isActive ? 2 : 2.5} />
+                <Icon size={22} color={isActive ? '#FF6A39' : '#8C786E'} strokeWidth={isActive ? 2.5 : 2} />
                 {key === 'matches' && hasNotification && (
                   <span style={{
-                    position: 'absolute', top: -2, right: -2, width: 9, height: 9,
+                    position: 'absolute', top: -2, right: -2, width: 8, height: 8,
                     borderRadius: '50%', background: '#EF4444', border: '2px solid white'
                   }} />
                 )}
               </div>
-              <span style={{ fontSize: 10, fontWeight: 700, opacity: isActive ? 1 : 0.8 }}>{label}</span>
+              <span style={{ fontSize: 11, fontWeight: isActive ? 800 : 600, color: isActive ? '#FF6A39' : '#8C786E', letterSpacing: '-0.01em' }}>{label}</span>
             </Link>
           );
         })}

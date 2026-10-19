@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
-import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
+import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
+import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
 const formatLatestMessageText = (content: string) => {
   if (!content) return '';
@@ -285,15 +286,15 @@ export default function MatchesPage() {
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
 
   return (
-    <div className="mesh-bg" style={{ minHeight: '100vh', fontFamily: 'Inter,sans-serif' }}>
-      <style>{BG}</style>
+    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+      <QuestionPhotoBackground currentStep={1} />
       <Navbar active="matches" />
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '16px 20px 40px' }}>
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: '76px 20px 40px', position: 'relative', zIndex: 10 }}>
         
         {/* Header & Tabs */}
         <div style={{ marginBottom: 28 }}>
           <h1 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 30, fontWeight: 800, color: '#111827', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, letterSpacing: '-0.03em' }}>
-            Connections <Sparkles size={24} color="#FF5722" fill="#FF5722" />
+            Connections
           </h1>
           
           {/* Tab Selector */}
