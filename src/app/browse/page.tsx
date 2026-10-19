@@ -693,15 +693,14 @@ export default function BrowsePage() {
 
       <div style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 
-        {/* Top bar */}
-        <div style={{ width:'100%', maxWidth:980, display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20, padding:'0 16px', boxSizing:'border-box' }}>
-          <div>
-            <h2 style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:26, fontWeight:800, color:'#111827', margin:0, letterSpacing:'-0.03em' }}>Discover</h2>
-            <p style={{ fontSize:12, color:'#9CA3AF', margin:'3px 0 0', fontWeight: 500 }}>{p ? 'Discover new connections' : 'No profiles'}</p>
-          </div>
-          <button onClick={()=>setShowFilter(true)} style={{ background: afCount>0?'rgba(255,106,57,0.1)':'rgba(255,255,255,0.7)', border:`1px solid ${afCount>0?'rgba(255,106,57,0.4)':'rgba(28,25,23,0.12)'}`, borderRadius:999, padding:'10px 20px', color:afCount>0?'#FF6A39':'#1C1917', cursor:'pointer', display:'flex', alignItems:'center', gap:8, fontSize:13, fontWeight:700, backdropFilter:'blur(8px)', boxShadow:'0 2px 8px rgba(0,0,0,0.04)' }}>
-            <SlidersHorizontal size={15} /> Preferences {afCount>0&&<span style={{ background:'#FF6A39',color:'white',borderRadius:999,minWidth:18,height:18,display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:700,padding:'0 4px' }}>{afCount}</span>}
-          </button>
+        {/* Centered Discover Header */}
+        <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>
+          <h2 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 26, fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.03em' }}>
+            Discover
+          </h2>
+          <p style={{ fontSize: 13, color: '#9CA3AF', margin: '3px 0 0', fontWeight: 500 }}>
+            {p ? 'Discover new connections' : 'No profiles'}
+          </p>
         </div>
 
         {/* Modern Reference Preferences Bottom Sheet / Modal */}

@@ -2,16 +2,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Heart, Search, MessageCircle, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
+import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 
-type NavProps = { active?: 'browse' | 'matches' | 'profile' };
+type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches' | 'profile' };
 
 export default function Navbar({ active }: NavProps) {
   const router = useRouter();
   const [hasNotification, setHasNotification] = useState(false);
+  const [unreadLikesCount, setUnreadLikesCount] = useState(0);
+  const [unreadMsgsCount, setUnreadMsgsCount] = useState(0);
   const [myProfile, setMyProfile] = useState<any>(null);
   const [showProfilePreview, setShowProfilePreview] = useState(false);
 
@@ -84,6 +86,8 @@ export default function Navbar({ active }: NavProps) {
             (l: any) => !matchedIds.has(l.from_user_id)
           ).length;
 
+          setUnreadMsgsCount(unreadMsgs);
+          setUnreadLikesCount(pendingLikesCount);
           setHasNotification(unreadMsgs > 0 || pendingLikesCount > 0);
         } catch (e) {
           console.error("Error checking notifications:", e);
@@ -147,10 +151,29 @@ export default function Navbar({ active }: NavProps) {
   };
 
   const NAV_ITEMS = [
-    { key: 'browse',  label: 'Discover', icon: Search,        href: '/browse' },
-    { key: 'matches', label: 'Matches',  icon: MessageCircle, href: '/matches' },
-    { key: 'profile', label: 'Profile',  icon: User,          href: '/my-profile' },
+    { key: 'browse',   label: 'Discover', isLogo: true,  icon: null,          href: '/browse',              hasBadge: false },
+    { key: 'likes',    label: 'Likes',    isLogo: false, icon: Heart,         href: '/matches?tab=likes',   hasBadge: unreadLikesCount > 0 },
+    { key: 'chats',    label: 'Chats',    isLogo: false, icon: MessageCircle, href: '/matches?tab=matches', hasBadge: unreadMsgsCount > 0 },
+    { key: 'settings', label: 'Settings', isLogo: false, icon: Settings,      href: '/my-profile',          hasBadge: false },
   ];
+
+  const getIsActive = (key: string) => {
+    if (active) {
+      if (key === 'browse' && active === 'browse') return true;
+      if (key === 'likes' && active === 'likes') return true;
+      if (key === 'chats' && (active === 'chats' || active === 'matches')) return true;
+      if (key === 'settings' && (active === 'settings' || active === 'profile')) return true;
+    }
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      const search = new URLSearchParams(window.location.search);
+      if (key === 'browse') return path === '/browse';
+      if (key === 'likes') return path === '/matches' && search.get('tab') === 'likes';
+      if (key === 'chats') return path.startsWith('/chat') || (path === '/matches' && search.get('tab') !== 'likes');
+      if (key === 'settings') return path === '/my-profile';
+    }
+    return false;
+  };
 
   const styleTag = `
     .nav-desktop-links { display: flex; gap: 4px; }
@@ -199,34 +222,51 @@ export default function Navbar({ active }: NavProps) {
 
         {/* Desktop Nav links */}
         <div className="nav-desktop-links">
-          {NAV_ITEMS.map(({ key, label, icon: Icon, href }) => (
-            <Link key={key} href={href} style={{
-              textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6,
-              padding: '8px 18px', borderRadius: 10,
-              background: active === key ? 'rgba(255,106,57,0.1)' : 'transparent',
-              color: active === key ? '#FF6A39' : '#6B7280',
-              fontSize: 14, fontWeight: 600,
-              border: active === key ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
-              transition: 'all 0.18s',
-            }}>
-              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={16} />
-                {key === 'matches' && hasNotification && (
-                  <span style={{
-                    position: 'absolute',
-                    top: -2,
-                    right: -2,
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: '#EF4444',
-                    border: '1.5px solid white'
-                  }} />
-                )}
-              </div>
-              <span>{label}</span>
-            </Link>
-          ))}
+          {NAV_ITEMS.map(({ key, label, isLogo, icon: Icon, href, hasBadge }) => {
+            const isActive = getIsActive(key);
+            return (
+              <Link key={key} href={href} style={{
+                textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 7,
+                padding: '8px 16px', borderRadius: 12,
+                background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
+                color: isActive ? '#FF6A39' : '#6B7280',
+                fontSize: 14, fontWeight: 700,
+                border: isActive ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
+                transition: 'all 0.18s',
+              }}>
+                <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {isLogo ? (
+                    <img
+                      src="/logo.png"
+                      alt="Discover"
+                      style={{
+                        width: 19,
+                        height: 19,
+                        borderRadius: 5,
+                        objectFit: 'contain',
+                        filter: isActive ? 'none' : 'grayscale(40%) opacity(0.85)',
+                      }}
+                    />
+                  ) : Icon ? (
+                    <Icon size={17} strokeWidth={isActive ? 2.5 : 2} />
+                  ) : null}
+                  {hasBadge && (
+                    <span style={{
+                      position: 'absolute',
+                      top: -3,
+                      right: -3,
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: '#EF4444',
+                      border: '1.5px solid white'
+                    }} />
+                  )}
+                </div>
+                <span>{label}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {/* Top Right Actions: Preferences + Notifications + Profile Avatar */}
@@ -377,27 +417,58 @@ export default function Navbar({ active }: NavProps) {
 
       {/* ─── Premium Mobile Bottom Tab Bar (Universal across all mobile views) ─── */}
       <div className="app-bottom-nav">
-        {NAV_ITEMS.map(({ key, label, icon: Icon, href }) => {
-          const isActive = active === key;
+        {NAV_ITEMS.map(({ key, label, isLogo, icon: Icon, href, hasBadge }) => {
+          const isActive = getIsActive(key);
           return (
             <Link key={key} href={href} style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
               textDecoration: 'none', color: isActive ? '#FF6A39' : '#8C786E',
               transition: 'all 0.18s ease',
               transform: isActive ? 'scale(1.05)' : 'scale(1)',
-              padding: '6px 18px', borderRadius: 16,
+              padding: '6px 12px', borderRadius: 16,
               background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
+              flex: 1,
+              maxWidth: 80,
             }}>
-              <div style={{ position: 'relative' }}>
-                <Icon size={22} color={isActive ? '#FF6A39' : '#8C786E'} strokeWidth={isActive ? 2.5 : 2} />
-                {key === 'matches' && hasNotification && (
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {isLogo ? (
+                  <div style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 8,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: isActive ? 'rgba(255,106,57,0.15)' : 'transparent',
+                    boxShadow: isActive ? '0 2px 8px rgba(255,106,57,0.25)' : 'none',
+                    transition: 'all 0.18s ease',
+                  }}>
+                    <img
+                      src="/logo.png"
+                      alt="Discover Cupid"
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 7,
+                        objectFit: 'contain',
+                        filter: isActive ? 'none' : 'grayscale(50%) opacity(0.75)',
+                        transition: 'all 0.18s ease',
+                      }}
+                    />
+                  </div>
+                ) : Icon ? (
+                  <Icon size={22} color={isActive ? '#FF6A39' : '#8C786E'} strokeWidth={isActive ? 2.5 : 2} />
+                ) : null}
+                {hasBadge && (
                   <span style={{
-                    position: 'absolute', top: -2, right: -2, width: 8, height: 8,
+                    position: 'absolute', top: -3, right: -4, width: 8, height: 8,
                     borderRadius: '50%', background: '#EF4444', border: '2px solid white'
                   }} />
                 )}
               </div>
-              <span style={{ fontSize: 11, fontWeight: isActive ? 800 : 600, color: isActive ? '#FF6A39' : '#8C786E', letterSpacing: '-0.01em' }}>{label}</span>
+              <span style={{ fontSize: 11, fontWeight: isActive ? 800 : 600, color: isActive ? '#FF6A39' : '#8C786E', letterSpacing: '-0.01em' }}>
+                {label}
+              </span>
             </Link>
           );
         })}

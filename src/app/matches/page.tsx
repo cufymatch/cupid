@@ -208,6 +208,21 @@ export default function MatchesPage() {
       }
     }
 
+    // Sync activeTab with URL search param
+    const syncTabFromUrl = () => {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (tab === 'likes') {
+          setActiveTab('likes');
+        } else if (tab === 'matches' || tab === 'chats') {
+          setActiveTab('matches');
+        }
+      }
+    };
+    syncTabFromUrl();
+    window.addEventListener('popstate', syncTabFromUrl);
+
     // 2. Fetch fresh data in the background
     loadData();
 
@@ -310,7 +325,7 @@ export default function MatchesPage() {
   return (
     <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
       <QuestionPhotoBackground currentStep={1} />
-      <Navbar active="matches" />
+      <Navbar active={activeTab === 'likes' ? 'likes' : 'chats'} />
       <div style={{ maxWidth: 720, margin: '0 auto', padding: '76px 20px 40px', position: 'relative', zIndex: 10 }}>
         
         {/* Header & Tabs */}
@@ -322,7 +337,10 @@ export default function MatchesPage() {
           {/* Tab Selector */}
           <div style={{ display: 'flex', gap: 10, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', padding: 6, borderRadius: 16, border: '1px solid rgba(28,25,23,0.06)' }}>
             <button 
-              onClick={() => setActiveTab('matches')} 
+              onClick={() => {
+                setActiveTab('matches');
+                if (typeof window !== 'undefined') window.history.replaceState(null, '', '/matches?tab=matches');
+              }} 
               style={{
                 flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
                 transition: 'all 0.2s ease',
@@ -334,7 +352,10 @@ export default function MatchesPage() {
               Matches ({matches.length})
             </button>
             <button 
-              onClick={() => setActiveTab('likes')} 
+              onClick={() => {
+                setActiveTab('likes');
+                if (typeof window !== 'undefined') window.history.replaceState(null, '', '/matches?tab=likes');
+              }} 
               style={{
                 flex: 1, padding: '10px 16px', borderRadius: 12, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer',
                 transition: 'all 0.2s ease',
