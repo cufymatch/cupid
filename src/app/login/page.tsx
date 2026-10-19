@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
+import { motion } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
 
 function GoogleIcon({ size = 20 }: { size?: number }) {
@@ -221,7 +222,12 @@ export default function LoginPage() {
       </div>
 
       {/* Screen container */}
-      <div className="w-full max-w-md min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 relative z-10">
+      <motion.div
+        initial={{ opacity: 0, x: 50 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+        className="w-full max-w-md min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 relative z-10"
+      >
         {/* Top Header with Back button and Centered Transparent Logo */}
         <div>
           <div className="relative flex items-center justify-center w-full pt-1 pb-4">
@@ -353,7 +359,7 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -1175,7 +1175,12 @@ export default function SignupPage() {
       {step > 0 && <QuestionPhotoBackground currentStep={step} />}
 
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
+      <motion.div
+        initial={{ opacity: 0, x: 50 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+        className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8"
+      >
         
         {/* Top Header & Navigation */}
         {step === 0 ? (
@@ -1244,8 +1249,46 @@ export default function SignupPage() {
         )}
 
         {/* Question & Input Area (DIRECTLY ON BACKGROUND — NO WHITE CARD BOX) */}
-        <div className="flex-1 flex flex-col justify-start">
-          <div key={step} className="w-full step-fade-in">
+        <div className="flex-1 flex flex-col justify-start overflow-hidden relative">
+          <AnimatePresence mode="wait" custom={direction}>
+            <motion.div
+              key={step}
+              custom={direction}
+              variants={{
+                enter: (dir: number) => ({
+                  x: dir > 0 ? 80 : -80,
+                  opacity: 0,
+                  filter: 'blur(4px)',
+                  scale: 0.98,
+                }),
+                center: {
+                  x: 0,
+                  opacity: 1,
+                  filter: 'blur(0px)',
+                  scale: 1,
+                  transition: {
+                    x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
+                    opacity: { duration: 0.25 },
+                    filter: { duration: 0.2 },
+                  },
+                },
+                exit: (dir: number) => ({
+                  x: dir > 0 ? -80 : 80,
+                  opacity: 0,
+                  filter: 'blur(4px)',
+                  scale: 0.98,
+                  transition: {
+                    x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
+                    opacity: { duration: 0.18 },
+                    filter: { duration: 0.15 },
+                  },
+                }),
+              }}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              className="w-full"
+            >
 
               {/* Step 0 — Create your account (Screen 2) */}
               {step === 0 && (
@@ -1448,8 +1491,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 5 — Where do you live? */}
-              {step === 1 && (
+              {/* Step 3 — Where do you live? */}
+              {step === 3 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1476,8 +1519,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 6 — Write your bio */}
-              {step === 2 && (
+              {/* Step 4 — Write your bio */}
+              {step === 4 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1507,8 +1550,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 7 — Vitals */}
-              {step === 1 && (
+              {/* Step 5 — Vitals */}
+              {step === 5 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1547,8 +1590,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 8 — Work & Study */}
-              {step === 2 && (
+              {/* Step 6 — Work & Study */}
+              {step === 6 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1589,8 +1632,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 9 — Instagram */}
-              {step === 1 && (
+              {/* Step 7 — Instagram */}
+              {step === 7 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1622,8 +1665,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 10 — Looking For */}
-              {step === 2 && (
+              {/* Step 8 — Looking For */}
+              {step === 8 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1657,8 +1700,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 11 — Love Style (Cupid Dating Questions) */}
-              {step === 1 && (
+              {/* Step 9 — Love Style (Cupid Dating Questions) */}
+              {step === 9 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1725,8 +1768,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 12 — Date Vibe (Cupid Dating Questions) */}
-              {step === 2 && (
+              {/* Step 10 — Date Vibe (Cupid Dating Questions) */}
+              {step === 10 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1793,8 +1836,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 13 — Lifestyle */}
-              {step === 1 && (
+              {/* Step 11 — Lifestyle */}
+              {step === 11 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1841,8 +1884,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 14 — Interests */}
-              {step === 2 && (
+              {/* Step 12 — Interests */}
+              {step === 12 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1876,8 +1919,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 15 — Prompts */}
-              {step === 1 && (
+              {/* Step 13 — Prompts */}
+              {step === 13 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1928,8 +1971,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 16 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
-              {step === 2 && (
+              {/* Step 14 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
+              {step === 14 && (
                 <div className="flex flex-col gap-6">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1949,8 +1992,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 17 — Photos */}
-              {step === 1 && (
+              {/* Step 15 — Photos */}
+              {step === 15 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2008,8 +2051,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {/* Step 18 — Preview */}
-              {step === 2 && (
+              {/* Step 16 — Preview */}
+              {step === 16 && (
                 <div className="flex flex-col gap-5">
                   <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2096,7 +2139,8 @@ export default function SignupPage() {
                 </div>
               )}
 
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Pinned Bottom Button Bar (only for profile setup steps) */}
@@ -2132,7 +2176,7 @@ export default function SignupPage() {
         </div>
       )}
 
-      </div>
+      </motion.div>
 
       {cropImageSrc && currentCropFile && (
         <ImageCropper
