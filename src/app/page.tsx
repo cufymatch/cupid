@@ -191,6 +191,7 @@ export default function LandingPage() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppMode, setIsAppMode] = useState(false);
   const [isNative, setIsNative] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [centerCollegeIdx, setCenterCollegeIdx] = useState(0);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
@@ -333,6 +334,46 @@ export default function LandingPage() {
     };
   }, []);
 
+  // Auto-redirect if user is already logged in (like Cufy/Tinder - never ask logged-in user to login again)
+  useEffect(() => {
+    let mounted = true;
+    const checkAuth = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user || !mounted) {
+          if (mounted) setCheckingAuth(false);
+          return;
+        }
+
+        if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+          router.replace('/admin/dashboard');
+          return;
+        }
+
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('status')
+          .eq('id', session.user.id)
+          .maybeSingle();
+
+        if (!mounted) return;
+
+        if (profile?.status === 'approved') {
+          router.replace('/browse');
+        } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
+          router.replace('/pending');
+        } else {
+          setCheckingAuth(false);
+        }
+      } catch (err) {
+        if (mounted) setCheckingAuth(false);
+      }
+    };
+
+    checkAuth();
+    return () => { mounted = false; };
+  }, [router]);
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       setMousePos({
@@ -467,6 +508,36 @@ export default function LandingPage() {
       items.forEach(el => observer.unobserve(el));
     };
   }, [isAppMode]);
+
+  // Native Splash pulse screen while checking existing auth session
+  if (checkingAuth && isAppMode) {
+    return (
+      <div 
+        className="fixed inset-0 w-full h-full overflow-hidden select-none flex flex-col items-center justify-center"
+        style={{
+          background: 'radial-gradient(circle at 50% 28%, #FFA066 0%, #FF6A39 42%, #E36833 75%, #B8471D 100%)'
+        }}
+      >
+        <ThemeColor color="#E36833" />
+        <div className="relative flex flex-col items-center">
+          <motion.div
+            animate={{ scale: [1, 1.12, 1], opacity: [0.85, 1, 0.85] }}
+            transition={{ repeat: Infinity, duration: 1.1, ease: 'easeInOut' }}
+            className="w-20 h-20 rounded-3xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-2xl"
+          >
+            <Heart size={40} className="text-white fill-white drop-shadow-md" />
+          </motion.div>
+          <motion.span 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="font-serif text-3xl font-black text-white mt-4 tracking-tight drop-shadow-sm"
+          >
+            Cupid
+          </motion.span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

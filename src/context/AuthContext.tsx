@@ -51,6 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    try {
+      if (typeof window !== 'undefined' && (window as any)?.CupidNativeBridge?.onLogout) {
+        (window as any).CupidNativeBridge.onLogout();
+      }
+    } catch (e) {}
     await supabase.auth.signOut();
     setUser(null); setSession(null); setProfile(null);
   };

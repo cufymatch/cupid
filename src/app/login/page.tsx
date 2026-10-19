@@ -41,6 +41,21 @@ export default function LoginPage() {
     }
   }, [logoClicks, router]);
 
+  // If already logged in, redirect straight to browse feed
+  useEffect(() => {
+    let mounted = true;
+    const checkAuth = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && mounted) {
+          router.replace('/browse');
+        }
+      } catch (e) {}
+    };
+    checkAuth();
+    return () => { mounted = false; };
+  }, [router]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);

@@ -105,6 +105,11 @@ export default function Navbar({ active }: NavProps) {
   }, []);
 
   const signOut = async () => {
+    try {
+      if (typeof window !== 'undefined' && (window as any)?.CupidNativeBridge?.onLogout) {
+        (window as any).CupidNativeBridge.onLogout();
+      }
+    } catch (e) {}
     await supabase.auth.signOut();
     router.push('/');
   };

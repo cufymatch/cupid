@@ -21,6 +21,7 @@ import android.webkit.WebViewClient;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import android.content.SharedPreferences;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -39,12 +40,15 @@ public class MainActivity extends AppCompatActivity {
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressBar;
     private ValueCallback<Uri[]> fileUploadCallback;
+    private SharedPreferences prefs;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
 
         // Customize Status Bar for seamless Cupid brand aesthetic
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -60,14 +64,15 @@ public class MainActivity extends AppCompatActivity {
         swipeRefresh = findViewById(R.id.swipe_refresh);
         progressBar = findViewById(R.id.progress_bar);
 
-        swipeRefresh.setColorSchemeResources(R.color.cupid_orange, R.color.cupid_purple);
-        swipeRefresh.setOnRefreshListener(() -> webView.reload());
+        // Disable browser-like pull-to-refresh to keep swipe gestures 100% native (like Tinder/Cufy)
+        swipeRefresh.setEnabled(false);
 
         // Configure High Performance Hardware Accelerated Web Settings
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true); // Permanent login session like Hinge/Bumble
         settings.setDatabaseEnabled(true);
+        settings.setSaveFormData(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
@@ -81,13 +86,14 @@ public class MainActivity extends AppCompatActivity {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
 
-        // Enable and configure persistent cookies
+        // Enable and configure permanent persistent cookies
         android.webkit.CookieManager cookieManager = android.webkit.CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             cookieManager.setAcceptThirdPartyCookies(webView, true);
         }
         cookieManager.setCookie("https://cupid-swipe.vercel.app", "is_cupid_native_app=true; path=/; max-age=31536000");
+        cookieManager.flush();
 
         // Set User-Agent indicating Official Cupid Native App
         String customUA = settings.getUserAgentString() + " CupidNativeApp/1.0.0 (Android)";
@@ -99,13 +105,22 @@ public class MainActivity extends AppCompatActivity {
             public boolean isNative() {
                 return true;
             }
+
+            @android.webkit.JavascriptInterface
+            public void onLogout() {
+                runOnUiThread(() -> {
+                    if (prefs != null) {
+                        prefs.edit().remove("last_visited_url").apply();
+                    }
+                    android.webkit.CookieManager.getInstance().flush();
+                });
+            }
         }, "CupidNativeBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                progressBar.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -114,6 +129,17 @@ public class MainActivity extends AppCompatActivity {
                 progressBar.setVisibility(View.GONE);
                 swipeRefresh.setRefreshing(false);
                 android.webkit.CookieManager.getInstance().flush();
+
+                // Save in-app location so reopening the app returns right back to this screen
+                if (url != null && url.startsWith("https://cupid-swipe.vercel.app")
+                        && !url.contains("/login") && !url.contains("/signup")
+                        && !url.contains("/terms") && !url.contains("/privacy")
+                        && !url.equals("https://cupid-swipe.vercel.app/")
+                        && !url.equals("https://cupid-swipe.vercel.app/?source=native_app")) {
+                    if (prefs != null) {
+                        prefs.edit().putString("last_visited_url", url).apply();
+                    }
+                }
             }
 
             @Override
@@ -205,8 +231,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Load Cupid Application
-        webView.loadUrl(APP_URL);
+        // Restore last in-app screen (e.g. /browse, /matches) or launch APP_URL
+        String lastUrl = (prefs != null) ? prefs.getString("last_visited_url", null) : null;
+        String initialUrl = (lastUrl != null && !lastUrl.isEmpty() && lastUrl.startsWith("https://cupid-swipe.vercel.app")) ? lastUrl : APP_URL;
+        webView.loadUrl(initialUrl);
     }
 
     private void requestAppPermissions() {
@@ -249,6 +277,18 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        android.webkit.CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        android.webkit.CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
         android.webkit.CookieManager.getInstance().flush();
     }
 }
