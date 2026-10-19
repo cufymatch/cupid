@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
+import MatchModal from '@/components/MatchModal';
 import { Heart, MessageCircle, UserCheck, X, Sparkles, MapPin, Briefcase, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -31,6 +32,10 @@ export default function MatchesPage() {
   const [likesYou, setLikesYou] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [myId, setMyId] = useState('');
+  const [myProfile, setMyProfile] = useState<any>(null);
+  const [showMatchModal, setShowMatchModal] = useState(false);
+  const [matchedProfile, setMatchedProfile] = useState<any>(null);
+  const [matchId, setMatchId] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
 
   const loadData = async () => {
@@ -64,6 +69,7 @@ export default function MatchesPage() {
 
       const me = meRes.data;
       if (!me) { router.push('/signup'); return; }
+      setMyProfile(me);
       if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
         router.push('/payment');
         return;
@@ -214,9 +220,30 @@ export default function MatchesPage() {
   const handleLikeBack = async (profile: any) => {
     try {
       await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
-      const { error: matchError } = await supabase.from('matches').insert({ user1_id: myId, user2_id: profile.id });
+      const { data: matchData, error: matchError } = await supabase
+        .from('matches')
+        .insert({ user1_id: myId, user2_id: profile.id })
+        .select('id')
+        .maybeSingle();
       if (matchError) throw matchError;
-      toast.success(`Match created with ${profile.full_name}!`);
+
+      const newMatchId = matchData?.id || null;
+      setMatchedProfile(profile);
+      setMatchId(newMatchId);
+      setShowMatchModal(true);
+
+      // Trigger Match notification to the other user
+      fetch('/api/push-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipientId: profile.id,
+          type: 'match',
+          senderName: myProfile?.full_name || 'Someone',
+          url: newMatchId ? `/chat/${newMatchId}` : '/matches',
+        })
+      }).catch(err => console.error('Error triggering match push:', err));
+
       await loadData();
     } catch (err: any) {
       toast.error(err.message || 'Failed to match');
@@ -442,6 +469,15 @@ export default function MatchesPage() {
           </div>
         )}
       </div>
+
+      {/* Celebratory Mutual Match Modal */}
+      <MatchModal
+        isOpen={showMatchModal}
+        onClose={() => setShowMatchModal(false)}
+        matchedProfile={matchedProfile}
+        currentUserProfile={myProfile}
+        matchId={matchId}
+      />
     </div>
   );
 }

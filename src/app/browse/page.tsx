@@ -286,6 +286,45 @@ export default function BrowsePage() {
     }
   }, [idx, profiles]);
 
+  // Realtime subscription for incoming matches while browsing
+  useEffect(() => {
+    if (!myId) return;
+
+    const matchChannel = supabase
+      .channel(`browse-matches-${myId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'matches',
+        },
+        async (payload: any) => {
+          const row = payload.new;
+          if (!row) return;
+          if (row.user1_id === myId || row.user2_id === myId) {
+            if (matchId === row.id) return;
+            const otherUserId = row.user1_id === myId ? row.user2_id : row.user1_id;
+            const { data: partner } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', otherUserId)
+              .maybeSingle();
+            if (partner) {
+              setMatchedProfile(partner);
+              setMatchId(row.id);
+              setShowMatchModal(true);
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(matchChannel);
+    };
+  }, [myId, matchId]);
+
   const load = async (uid: string, likedSet: Set<string>, f: Filters, useCache = false, me: any = null) => {
     let activeMe = me;
     if (!activeMe && uid) {
@@ -397,6 +436,7 @@ export default function BrowsePage() {
               recipientId: p.id,
               type: 'match',
               senderName: myName,
+              url: matchRow?.id ? `/chat/${matchRow.id}` : '/matches',
             })
           }).catch(err => console.error('Error triggering match push:', err));
         }

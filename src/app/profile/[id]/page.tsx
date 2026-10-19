@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
+import MatchModal from '@/components/MatchModal';
 import { Heart, MapPin, Briefcase, GraduationCap, ArrowLeft, MessageCircle, ShieldCheck } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 
@@ -17,6 +18,8 @@ export default function ProfileViewPage() {
   const [isMatch, setIsMatch] = useState(false);
   const [matchId, setMatchId] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
+  const [myProfile, setMyProfile] = useState<any>(null);
+  const [showMatchModal, setShowMatchModal] = useState(false);
 
   const shouldShow = (p: any, key: string) => {
     const prompt = p.prompts?.find((x: any) => x.question === '_metadata_hidden_fields');
@@ -38,8 +41,12 @@ export default function ProfileViewPage() {
       setMyId(user.id);
       setIsAdmin(false);
 
-      const { data } = await supabase.from('profiles').select('*').eq('id', profileId).single();
-      setProfile(data);
+      const [{ data: meData }, { data: pData }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+        supabase.from('profiles').select('*').eq('id', profileId).single()
+      ]);
+      setMyProfile(meData);
+      setProfile(pData);
 
       if (currentUserId) {
         const { data: like } = await supabase.from('likes').select('id').eq('from_user_id', currentUserId).eq('to_user_id', profileId).single();
@@ -130,6 +137,47 @@ export default function ProfileViewPage() {
               <button onClick={async () => {
                 await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
                 setAlreadyLiked(true);
+
+                // Check for mutual like
+                const { data: mutual } = await supabase
+                  .from('likes')
+                  .select('id')
+                  .eq('from_user_id', profile.id)
+                  .eq('to_user_id', myId);
+
+                if (mutual?.length) {
+                  const { data: matchData } = await supabase
+                    .from('matches')
+                    .insert({ user1_id: myId, user2_id: profile.id })
+                    .select('id')
+                    .maybeSingle();
+
+                  const newMatchId = matchData?.id || '';
+                  setMatchId(newMatchId);
+                  setIsMatch(true);
+                  setShowMatchModal(true);
+
+                  fetch('/api/push-notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      recipientId: profile.id,
+                      type: 'match',
+                      senderName: myProfile?.full_name || 'Someone',
+                      url: newMatchId ? `/chat/${newMatchId}` : '/matches',
+                    })
+                  }).catch(() => {});
+                } else {
+                  fetch('/api/push-notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      recipientId: profile.id,
+                      type: 'like',
+                      senderName: myProfile?.full_name || 'Someone',
+                    })
+                  }).catch(() => {});
+                }
               }} disabled={alreadyLiked} className="btn-primary" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Heart size={18} fill={alreadyLiked ? 'white' : 'none'} /> {alreadyLiked ? 'Liked!' : 'Like Profile'}
               </button>
@@ -201,6 +249,15 @@ export default function ProfileViewPage() {
           </div>
         )}
       </div>
+
+      {/* Celebratory Mutual Match Modal */}
+      <MatchModal
+        isOpen={showMatchModal}
+        onClose={() => setShowMatchModal(false)}
+        matchedProfile={profile}
+        currentUserProfile={myProfile}
+        matchId={matchId}
+      />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 'use client';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageSquare, X, Sparkles } from 'lucide-react';
+import { X, ArrowRight, MessageSquare } from 'lucide-react';
 
 interface MatchModalProps {
   isOpen: boolean;
@@ -21,6 +21,45 @@ interface MatchModalProps {
   matchId?: string | null;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Celebratory Web Audio Chime (Warm, harmonious major chord)
+// ─────────────────────────────────────────────────────────────────────────────
+function playMatchCelebrationSound() {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+
+    // Warm, joyful arpeggio chord: C5 (523.25), E5 (659.25), G5 (783.99), C6 (1046.50)
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+
+      const startTime = ctx.currentTime + i * 0.08;
+      const duration = 0.45;
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, startTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    });
+  } catch (e) {
+    // Autoplay restrictions fallback
+  }
+}
+
 export default function MatchModal({
   isOpen,
   onClose,
@@ -30,11 +69,41 @@ export default function MatchModal({
 }: MatchModalProps) {
   const router = useRouter();
 
-  if (!isOpen || !matchedProfile) return null;
-
-  const matchName = matchedProfile.full_name || matchedProfile.name || 'Your Match';
-  const matchPhoto = matchedProfile.photos?.[0] || '/photos/front1.jpg';
+  const matchName = matchedProfile?.full_name || matchedProfile?.name || 'Someone';
+  const firstName = matchName.trim().split(' ')[0] || 'your match';
+  const matchPhoto = matchedProfile?.photos?.[0] || '/photos/front1.jpg';
   const userPhoto = currentUserProfile?.photos?.[0] || '/photos/front2.jpg';
+
+  // Sound, Haptics & Local Notification when modal opens
+  useEffect(() => {
+    if (!isOpen || !matchedProfile) return;
+
+    // 1. Play celebratory sound
+    playMatchCelebrationSound();
+
+    // 2. Trigger haptic vibration on mobile
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try {
+        navigator.vibrate([60, 40, 80]);
+      } catch (e) {}
+    }
+
+    // 3. Trigger local browser notification if permission is granted
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('You Matched!', {
+          body: `You and ${firstName} have 36 hours to make the first move.`,
+          icon: '/photos/logo.png',
+          badge: '/photos/logo.png',
+          tag: `match_${matchId || matchedProfile.id}`,
+        });
+      } catch (e) {
+        console.warn('Local notification error:', e);
+      }
+    }
+  }, [isOpen, matchedProfile, firstName, matchId]);
+
+  if (!isOpen || !matchedProfile) return null;
 
   const handleSendMessage = () => {
     onClose();
@@ -47,89 +116,127 @@ export default function MatchModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-        {/* Background Ambient Glow */}
-        <div className="absolute inset-0 bg-radial from-[#581C3F]/25 via-[#FF6A39]/15 to-transparent pointer-events-none" />
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/70 backdrop-blur-md overflow-y-auto">
+        {/* Soft Ambient Warm Glow */}
+        <div className="absolute inset-0 bg-radial from-[#FF6A39]/20 via-transparent to-transparent pointer-events-none" />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 20 }}
+          initial={{ opacity: 0, scale: 0.92, y: 24 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-sm bg-gradient-to-b from-neutral-900 to-black text-white rounded-[36px] p-8 border border-white/10 shadow-[0_30px_90px_rgba(0,0,0,0.6)] flex flex-col items-center text-center overflow-hidden"
+          exit={{ opacity: 0, scale: 0.92, y: 24 }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full max-w-[360px] sm:max-w-[400px] bg-[#FCFBF7] rounded-[38px] sm:rounded-[44px] px-6 py-8 sm:px-8 sm:py-9 border border-black/10 shadow-[0_32px_90px_rgba(28,25,23,0.38)] flex flex-col items-center text-center overflow-hidden"
         >
+          {/* Subtle Warm Background Gradient Accent inside card */}
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[280px] h-[220px] bg-gradient-to-b from-[#FF6A39]/10 via-[#FFB88C]/6 to-transparent blur-2xl pointer-events-none" />
+
           {/* Close button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-colors"
+            className="absolute top-4 right-4 sm:top-5 sm:right-5 w-9 h-9 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917] transition-all cursor-pointer z-40"
             aria-label="Close match celebration"
           >
-            <X size={18} />
+            <X size={18} className="stroke-[2.5]" />
           </button>
 
-          {/* Sparkles Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[#FF6A39] text-xs font-bold mb-3 border border-white/5">
-            <Sparkles size={14} className="text-[#FF6A39]" />
-            <span>Mutual Connection</span>
-          </div>
-
-          <h2 className="text-3xl font-black tracking-tight text-white mb-1">
-            It&apos;s a Match!
-          </h2>
-
-          <p className="text-xs text-gray-400 font-medium max-w-[240px] mb-8 leading-relaxed">
-            You and <span className="text-white font-bold">{matchName}</span> liked each other!
-          </p>
-
-          {/* Dual Overlapping Photo Avatars */}
-          <div className="relative flex items-center justify-center my-2 mb-8">
-            {/* User DP */}
-            <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-[0_12px_36px_rgba(0,0,0,0.6)] z-10 -mr-4 bg-gray-800">
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          {/* Dual Overlapping Tilted Photo Cards (Matching User's Reference Screenshot) */}
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          <div className="relative flex items-center justify-center mt-2 mb-6 sm:mb-7 w-full h-[240px] sm:h-[265px]">
+            {/* Left Card: Current User (Tilted Left) */}
+            <motion.div
+              initial={{ opacity: 0, x: -40, rotate: -14 }}
+              animate={{ opacity: 1, x: -16, rotate: -7 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute w-[145px] sm:w-[165px] h-[210px] sm:h-[235px] rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_16px_36px_rgba(28,25,23,0.18)] z-10"
+            >
               <img
                 src={userPhoto}
                 alt="You"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-center"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/photos/cupidlogo.jpg';
+                  (e.target as HTMLImageElement).src = '/photos/front2.jpg';
                 }}
               />
-            </div>
+            </motion.div>
 
-            {/* Glowing Heart Center Badge */}
-            <div className="relative z-30 w-11 h-11 rounded-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] text-white flex items-center justify-center shadow-[0_0_24px_rgba(255,106,57,0.8)] border-2 border-white">
-              <Heart size={20} fill="currentColor" />
-            </div>
-
-            {/* Match Profile DP */}
-            <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-[0_12px_36px_rgba(0,0,0,0.6)] z-20 -ml-4 bg-gray-800">
+            {/* Right Card: Matched User (Tilted Right, Overlapping Left Card) */}
+            <motion.div
+              initial={{ opacity: 0, x: 40, rotate: 14 }}
+              animate={{ opacity: 1, x: 16, rotate: 7 }}
+              transition={{ duration: 0.48, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute w-[145px] sm:w-[165px] h-[210px] sm:h-[235px] rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_22px_45px_rgba(28,25,23,0.22)] z-20"
+            >
               <img
                 src={matchPhoto}
                 alt={matchName}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-center"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = '/photos/front1.jpg';
                 }}
               />
-            </div>
+            </motion.div>
+
+            {/* Center Overlap Circular Badge (Strictly NO hearts or stars) */}
+            <motion.div
+              initial={{ scale: 0, rotate: -45 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ duration: 0.42, delay: 0.18, type: 'spring', stiffness: 350, damping: 18 }}
+              className="absolute z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#1C1917] border-2 border-white shadow-[0_6px_20px_rgba(0,0,0,0.3)] flex items-center justify-center p-1.5"
+            >
+              <img
+                src="/photos/logo.png"
+                alt="Cupid"
+                className="w-6 h-6 object-contain rounded-md"
+              />
+            </motion.div>
           </div>
 
-          {/* Actions */}
-          <div className="w-full space-y-3">
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          {/* Heading & Subtitle */}
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.14 }}
+            className="flex flex-col items-center"
+          >
+            <h2 className="font-dating-question text-3xl sm:text-[36px] font-black tracking-tight text-[#1C1917] uppercase leading-none">
+              YOU MATCHED!
+            </h2>
+
+            <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium max-w-[270px] sm:max-w-[290px] mt-2.5 leading-relaxed">
+              You and {firstName} have 36 hours to make the first move.
+            </p>
+          </motion.div>
+
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          {/* Actions: Primary Send Message Pill & Secondary Keep Swiping */}
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.22 }}
+            className="w-full mt-6 sm:mt-7 flex flex-col gap-2.5"
+          >
             <button
               onClick={handleSendMessage}
-              className="btn-cupid-gradient w-full py-3.5 text-sm flex items-center justify-center gap-2"
+              className="w-full h-[54px] sm:h-[58px] rounded-full text-white font-extrabold uppercase tracking-wider text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer"
+              style={{
+                background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+              }}
             >
-              <MessageSquare size={18} />
-              <span>Send a Message to {matchName}</span>
+              <span>SEND A MESSAGE</span>
+              <ArrowRight size={18} className="stroke-[2.8]" />
             </button>
 
             <button
               onClick={onClose}
-              className="w-full py-3 rounded-full bg-transparent hover:bg-white/5 text-gray-400 hover:text-white text-xs font-bold border border-white/10 transition-colors"
+              className="w-full py-2.5 text-xs font-bold text-[#1C1917]/50 hover:text-[#1C1917] tracking-wider uppercase transition-colors cursor-pointer"
             >
-              Keep Browsing
+              Keep Swiping
             </button>
-          </div>
+          </motion.div>
         </motion.div>
       </div>
     </AnimatePresence>

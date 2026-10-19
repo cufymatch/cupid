@@ -78,9 +78,9 @@ export async function POST(req: NextRequest) {
         targetUrl = '/browse';
         break;
       case 'match':
-        title = "It's a Match!";
-        body = `You and ${senderRealName} are now connected. Start chatting!`;
-        targetUrl = '/matches';
+        title = "YOU MATCHED!";
+        body = `You and ${senderRealName} have 36 hours to make the first move.`;
+        targetUrl = matchExist ? `/chat/${matchExist.id}` : (url || '/matches');
         break;
       case 'message':
         title = `${senderRealName} sent a message`;
