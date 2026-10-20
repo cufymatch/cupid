@@ -1145,289 +1145,318 @@ export default function MatchesPage() {
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, 1fr)',
+                  gap: 12,
+                }}>
                   {likesYou.map((profile) => {
-                    const firstPrompt = profile.prompts?.find((p: any) => p.answer && !p.question.startsWith('_metadata_'));
                     const isMatching = matchingProfileId === profile.id;
+                    const isVerified = profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
 
                     return (
                       <div
                         key={profile.id}
+                        onClick={() => {
+                          if (!isMatching) setPreviewUser(profile);
+                        }}
                         style={{
-                          background: '#FFFFFF',
-                          border: '1.5px solid rgba(255, 106, 57, 0.16)',
-                          borderRadius: 24,
-                          overflow: 'hidden',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          boxShadow: '0 8px 30px -4px rgba(255, 106, 57, 0.12), 0 3px 12px rgba(0, 0, 0, 0.04)',
                           position: 'relative',
-                          transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                          aspectRatio: '1 / 1.28',
+                          borderRadius: 20,
+                          overflow: 'hidden',
+                          cursor: 'pointer',
+                          background: '#1F1E1D',
+                          boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08)',
+                          border: '1px solid rgba(255, 106, 57, 0.16)',
+                          transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.transform = 'translateY(-3px)';
+                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.22)';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
                         }}
                       >
-                        {/* Photo Container */}
-                        <div style={{ position: 'relative', height: 280, overflow: 'hidden' }}>
-                          {profile.elite_score > 0 && (
+                        {/* Full Bleed Profile Photo */}
+                        <img
+                          src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'}
+                          alt={profile.full_name || 'Like'}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+
+                        {/* Top Floating Badge */}
+                        <div style={{
+                          position: 'absolute',
+                          top: 10,
+                          left: 10,
+                          zIndex: 5,
+                          pointerEvents: 'none',
+                        }}>
+                          {profile.elite_score > 0 ? (
                             <div style={{
-                              position: 'absolute',
-                              top: 14,
-                              left: 14,
-                              zIndex: 20,
                               background: 'linear-gradient(135deg, #FF6A39 0%, #D946EF 100%)',
                               color: 'white',
-                              padding: '6px 14px',
+                              padding: '3px 8px',
                               borderRadius: 999,
-                              fontSize: 11,
-                              fontWeight: 900,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              boxShadow: '0 4px 16px rgba(255,106,57,0.45)',
-                              letterSpacing: '0.01em',
-                            }}>
-                              <Flame size={14} className="fill-white" />
-                              <span>Elite: {profile.elite_score}% Interest</span>
-                            </div>
-                          )}
-
-                          <img
-                            src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'}
-                            alt=""
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-
-                          {/* 1. Orangish Glow Frosted Blur Overlay (Feathered, no sharp lines) */}
-                          <div
-                            style={{
-                              position: 'absolute',
-                              bottom: 0,
-                              left: 0,
-                              right: 0,
-                              height: '66%',
-                              background: 'linear-gradient(to top, rgba(227, 72, 36, 0.94) 0%, rgba(255, 106, 57, 0.78) 42%, rgba(255, 138, 76, 0.28) 75%, rgba(255, 106, 57, 0) 100%)',
-                              backdropFilter: 'blur(16px)',
-                              WebkitBackdropFilter: 'blur(16px)',
-                              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.3) 20%, black 55%, black 100%)',
-                              maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.3) 20%, black 55%, black 100%)',
-                              transform: isMatching ? 'translateY(115%)' : 'translateY(0%)',
-                              opacity: isMatching ? 0 : 1,
-                              transition: 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.65s ease',
-                              pointerEvents: 'none',
-                              zIndex: 2,
-                            }}
-                          />
-
-                          {/* 2. Rising White Frosted Blur Overlay (Animates up when user clicks Match Back in 1.5s) */}
-                          <div
-                            style={{
-                              position: 'absolute',
-                              inset: 0,
-                              background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.88) 55%, rgba(255, 255, 255, 0.75) 100%)',
-                              backdropFilter: 'blur(22px)',
-                              WebkitBackdropFilter: 'blur(22px)',
-                              transform: (isMatching && matchAnimPhase === 'white_up') ? 'translateY(0%)' : 'translateY(105%)',
-                              transition: 'transform 1.1s cubic-bezier(0.16, 1, 0.3, 1)',
-                              zIndex: 10,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 12,
-                              pointerEvents: 'none',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: 64,
-                                height: 64,
-                                borderRadius: '50%',
-                                background: 'linear-gradient(135deg, #FF5A36 0%, #FF8A4C 100%)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                boxShadow: '0 10px 28px rgba(255, 90, 54, 0.45)',
-                                transform: (isMatching && matchAnimPhase === 'white_up') ? 'scale(1)' : 'scale(0.5)',
-                                transition: 'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)',
-                              }}
-                            >
-                              <Heart size={32} fill="white" color="white" />
-                            </div>
-                            <div style={{ textAlign: 'center' }}>
-                              <h4 style={{
-                                margin: 0,
-                                fontFamily: 'Plus Jakarta Sans, sans-serif',
-                                fontSize: 17,
-                                fontWeight: 800,
-                                color: '#181716',
-                                letterSpacing: '-0.02em',
-                              }}>
-                                It's a Match!
-                              </h4>
-                              <p style={{
-                                margin: '3px 0 0',
-                                fontSize: 12.5,
-                                color: '#FF5A36',
-                                fontWeight: 650,
-                              }}>
-                                Connecting with {profile.full_name?.split(' ')[0]}...
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Name & Age Overlay on Photo */}
-                          <div
-                            style={{
-                              position: 'absolute',
-                              bottom: 16,
-                              left: 18,
-                              right: 18,
-                              color: 'white',
-                              zIndex: 3,
-                              transform: isMatching ? 'translateY(80px)' : 'translateY(0)',
-                              opacity: isMatching ? 0 : 1,
-                              transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
-                              pointerEvents: 'none',
-                            }}
-                          >
-                            <h3 style={{
-                              fontSize: 21,
-                              fontWeight: 800,
-                              fontFamily: 'Plus Jakarta Sans, sans-serif',
-                              margin: 0,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 7,
-                              color: '#FFFFFF',
-                              letterSpacing: '-0.02em',
-                              textShadow: '0 2px 10px rgba(0,0,0,0.3)',
-                            }}>
-                              {profile.full_name}, {profile.age}
-                              {profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
-                                <ShieldCheck size={18} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
-                              )}
-                            </h3>
-                            <p style={{
-                              fontSize: 12.5,
-                              color: 'rgba(255,255,255,0.92)',
-                              margin: '5px 0 0',
+                              fontSize: 10,
+                              fontWeight: 850,
                               display: 'flex',
                               alignItems: 'center',
                               gap: 4,
-                              fontWeight: 600,
-                              textShadow: '0 1px 6px rgba(0,0,0,0.2)',
+                              boxShadow: '0 3px 10px rgba(255,106,57,0.4)',
+                              letterSpacing: '0.01em',
                             }}>
-                              <MapPin size={13} /> {profile.city}
+                              <Flame size={11} className="fill-white" />
+                              <span>{profile.elite_score}%</span>
+                            </div>
+                          ) : (
+                            <div style={{
+                              background: 'rgba(255, 90, 54, 0.88)',
+                              backdropFilter: 'blur(8px)',
+                              WebkitBackdropFilter: 'blur(8px)',
+                              color: 'white',
+                              padding: '3px 8px',
+                              borderRadius: 999,
+                              fontSize: 10,
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              boxShadow: '0 3px 10px rgba(255, 90, 54, 0.35)',
+                              letterSpacing: '0.01em',
+                            }}>
+                              <Heart size={10} fill="white" color="white" />
+                              <span>Liked You</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 1. Seamless Feathered Warm Glow Frosted Blur Overlay */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: '68%',
+                            background: 'linear-gradient(to top, rgba(215, 60, 28, 0.96) 0%, rgba(245, 90, 45, 0.82) 42%, rgba(255, 125, 70, 0.28) 75%, rgba(255, 106, 57, 0) 100%)',
+                            backdropFilter: 'blur(16px)',
+                            WebkitBackdropFilter: 'blur(16px)',
+                            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                            transform: isMatching ? 'translateY(115%)' : 'translateY(0%)',
+                            opacity: isMatching ? 0 : 1,
+                            transition: 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.65s ease',
+                            pointerEvents: 'none',
+                            zIndex: 1,
+                          }}
+                        />
+
+                        {/* 2. Rising White Frosted Blur Overlay (Animates up when user clicks Match Back in 1.5s) */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.90) 55%, rgba(255, 255, 255, 0.80) 100%)',
+                            backdropFilter: 'blur(20px)',
+                            WebkitBackdropFilter: 'blur(20px)',
+                            transform: (isMatching && matchAnimPhase === 'white_up') ? 'translateY(0%)' : 'translateY(105%)',
+                            transition: 'transform 1.0s cubic-bezier(0.16, 1, 0.3, 1)',
+                            zIndex: 10,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            padding: 12,
+                            textAlign: 'center',
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: 48,
+                              height: 48,
+                              borderRadius: '50%',
+                              background: 'linear-gradient(135deg, #FF5A36 0%, #FF8A4C 100%)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              boxShadow: '0 8px 24px rgba(255, 90, 54, 0.45)',
+                              transform: (isMatching && matchAnimPhase === 'white_up') ? 'scale(1)' : 'scale(0.5)',
+                              transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
+                            }}
+                          >
+                            <Heart size={24} fill="white" color="white" />
+                          </div>
+                          <div>
+                            <h4 style={{
+                              margin: 0,
+                              fontFamily: 'Plus Jakarta Sans, sans-serif',
+                              fontSize: 15,
+                              fontWeight: 800,
+                              color: '#181716',
+                              letterSpacing: '-0.02em',
+                            }}>
+                              It's a Match!
+                            </h4>
+                            <p style={{
+                              margin: '2px 0 0',
+                              fontSize: 11,
+                              color: '#FF5A36',
+                              fontWeight: 700,
+                            }}>
+                              Connecting...
                             </p>
                           </div>
                         </div>
 
-                        {/* Card Body */}
-                        <div style={{ padding: 18, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                          <div style={{ marginBottom: 14 }}>
-                            {profile.occupation && (
-                              <p style={{ fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontWeight: 550 }}>
-                                <Briefcase size={14} color="#FF6A39" /> {profile.occupation}
-                              </p>
-                            )}
-                            {firstPrompt && (
-                              <div style={{
-                                background: 'linear-gradient(135deg, #FFF9F5 0%, #FFF3EC 100%)',
-                                borderLeft: '3.5px solid #FF5A36',
-                                borderRadius: 14,
-                                padding: '12px 14px',
-                                margin: '8px 0',
-                                border: '1px solid rgba(255, 106, 57, 0.1)',
-                                borderLeftWidth: '3.5px',
-                              }}>
-                                <p style={{ fontSize: 10.5, fontWeight: 800, color: '#E04824', textTransform: 'uppercase', marginBottom: 3, letterSpacing: '0.04em' }}>
-                                  {firstPrompt.question}
-                                </p>
-                                <p style={{ fontSize: 13.5, color: '#1F2937', fontStyle: 'italic', margin: 0, fontWeight: 500, lineHeight: 1.4 }}>
-                                  "{firstPrompt.answer}"
-                                </p>
-                              </div>
+                        {/* Foreground Text & Action Content */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'flex-end',
+                            padding: '12px 10px 10px',
+                            boxSizing: 'border-box',
+                            zIndex: 2,
+                            transform: isMatching ? 'translateY(80px)' : 'translateY(0)',
+                            opacity: isMatching ? 0 : 1,
+                            transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+                          }}
+                        >
+                          {/* Name, Age & Verified */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                            <h4 style={{
+                              fontFamily: 'Plus Jakarta Sans, sans-serif',
+                              fontSize: 14.5,
+                              fontWeight: 800,
+                              color: '#FFFFFF',
+                              margin: 0,
+                              letterSpacing: '-0.02em',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              textShadow: '0 1px 4px rgba(0,0,0,0.35)',
+                            }}>
+                              {profile.full_name}, {profile.age}
+                            </h4>
+                            {isVerified && (
+                              <ShieldCheck size={14} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                             )}
                           </div>
 
-                          {/* Action Buttons */}
-                          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                          {/* City / Location */}
+                          <p style={{
+                            fontSize: 11,
+                            color: 'rgba(255, 255, 255, 0.92)',
+                            fontWeight: 600,
+                            margin: '2px 0 8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            textShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                          }}>
+                            <MapPin size={10} style={{ flexShrink: 0 }} />
+                            <span>{profile.city || 'Nearby'}</span>
+                          </p>
+
+                          {/* Modern Compact Minimal Action Buttons */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            {/* Pass Button (Minimal Frosted Glass Circular Icon) */}
                             <button
-                              onClick={() => handleSkipLike(profile.id)}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSkipLike(profile.id);
+                              }}
+                              disabled={isMatching}
+                              title="Pass"
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: '50%',
+                                background: 'rgba(255, 255, 255, 0.20)',
+                                backdropFilter: 'blur(10px)',
+                                WebkitBackdropFilter: 'blur(10px)',
+                                border: '1px solid rgba(255, 255, 255, 0.35)',
+                                color: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                cursor: isMatching ? 'default' : 'pointer',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+                                transition: 'transform 0.15s ease, background 0.15s ease',
+                              }}
+                              onMouseEnter={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.transform = 'scale(1.1)';
+                                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.85)';
+                                }
+                              }}
+                              onMouseLeave={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.transform = 'scale(1)';
+                                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.20)';
+                                }
+                              }}
+                            >
+                              <X size={15} strokeWidth={2.5} />
+                            </button>
+
+                            {/* Match Back Button (Clean Premium Pill) */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleLikeBack(profile);
+                              }}
                               disabled={isMatching}
                               style={{
                                 flex: 1,
-                                padding: '11px 0',
-                                borderRadius: 14,
-                                border: '1.5px solid #E5E7EB',
-                                background: '#FFFFFF',
-                                color: '#6B7280',
-                                cursor: isMatching ? 'default' : 'pointer',
-                                fontSize: 13.5,
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 5,
-                                transition: 'all 0.2s ease',
-                                opacity: isMatching ? 0.4 : 1,
-                              }}
-                              onMouseEnter={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.borderColor = '#EF4444';
-                                  e.currentTarget.style.color = '#EF4444';
-                                  e.currentTarget.style.background = '#FEF2F2';
-                                }
-                              }}
-                              onMouseLeave={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.borderColor = '#E5E7EB';
-                                  e.currentTarget.style.color = '#6B7280';
-                                  e.currentTarget.style.background = '#FFFFFF';
-                                }
-                              }}
-                            >
-                              <X size={16} /> Pass
-                            </button>
-
-                            <button
-                              onClick={() => handleLikeBack(profile)}
-                              disabled={isMatching}
-                              style={{
-                                flex: 2,
-                                padding: '11px 0',
-                                borderRadius: 14,
+                                height: 32,
+                                borderRadius: 16,
+                                background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F2 100%)',
                                 border: 'none',
-                                background: isMatching
-                                  ? 'linear-gradient(135deg, #10B981, #059669)'
-                                  : 'linear-gradient(135deg, #FF5A36 0%, #E03522 100%)',
-                                color: 'white',
-                                cursor: isMatching ? 'default' : 'pointer',
-                                fontSize: 13.5,
-                                fontWeight: 750,
+                                color: '#E03522',
+                                fontSize: 11.5,
+                                fontWeight: 800,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                gap: 7,
-                                boxShadow: isMatching
-                                  ? '0 4px 14px rgba(16, 185, 129, 0.35)'
-                                  : '0 4px 18px rgba(255, 90, 54, 0.38)',
-                                transition: 'all 0.2s ease',
+                                gap: 4,
+                                cursor: isMatching ? 'default' : 'pointer',
+                                boxShadow: '0 3px 12px rgba(0, 0, 0, 0.2)',
+                                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                                letterSpacing: '-0.01em',
+                                padding: '0 8px',
                               }}
                               onMouseEnter={e => {
                                 if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1.02)';
-                                  e.currentTarget.style.boxShadow = '0 6px 22px rgba(255, 90, 54, 0.48)';
+                                  e.currentTarget.style.transform = 'scale(1.03)';
+                                  e.currentTarget.style.boxShadow = '0 5px 16px rgba(0, 0, 0, 0.28)';
                                 }
                               }}
                               onMouseLeave={e => {
                                 if (!isMatching) {
-                                  e.currentTarget.style.transform = 'none';
-                                  e.currentTarget.style.boxShadow = '0 4px 18px rgba(255, 90, 54, 0.38)';
+                                  e.currentTarget.style.transform = 'scale(1)';
+                                  e.currentTarget.style.boxShadow = '0 3px 12px rgba(0, 0, 0, 0.2)';
                                 }
                               }}
                             >
-                              <Heart size={16} fill="white" color="white" />
-                              <span>{isMatching ? 'Matched!' : 'Match Back'}</span>
+                              <Heart size={12} fill="#E03522" color="#E03522" />
+                              <span>Match Back</span>
                             </button>
                           </div>
                         </div>
