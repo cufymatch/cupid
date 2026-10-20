@@ -37,6 +37,7 @@ export default function PaymentPage() {
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [autoApproved, setAutoApproved] = useState(false);
   const [showProcessingModal, setShowProcessingModal] = useState(false);
+  const [utrInput, setUtrInput] = useState('');
 
   // Screenshot Upload State
   const [showScreenshotForm, setShowScreenshotForm] = useState(false);
@@ -174,6 +175,16 @@ export default function PaymentPage() {
 
   // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification
   const handlePaymentDoneCheck = async () => {
+    const cleanDigits = utrInput.replace(/\D/g, '');
+    if (!cleanDigits) {
+      toast.error('Please enter the 12-digit UPI Ref ID / UTR from your payment receipt.');
+      return;
+    }
+    if (cleanDigits.length !== 12) {
+      toast.error('UPI Ref ID / UTR must be exactly 12 digits.');
+      return;
+    }
+
     setCheckingPayment(true);
     setShowProcessingModal(true);
     setVerificationError(null);
@@ -188,6 +199,7 @@ export default function PaymentPage() {
           planId: activePlan.id,
           amount: activePlan.price,
           orderId,
+          utr: cleanDigits,
         }),
       });
 
@@ -495,6 +507,37 @@ export default function PaymentPage() {
 
               {/* Step 3: Payment Verification & Resolution */}
               <div className="space-y-4">
+                {/* 12-Digit UTR Input Box */}
+                <div className="bg-white/90 border-2 border-[#FF6A39]/30 rounded-2xl p-4 shadow-sm text-left">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/80">
+                      Step 3: Enter 12-Digit UPI Ref / UTR No.
+                    </label>
+                    <span className="text-[10px] font-bold text-[#FF6A39] bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                      Auto-Verifies in 1s
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      maxLength={12}
+                      value={utrInput}
+                      onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="e.g. 429381928391"
+                      className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
+                    />
+                    {utrInput.length === 12 && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 flex items-center gap-1 text-xs font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
+                        <CheckCircle size={14} />
+                        <span>12 digits</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-[#1C1917]/60 mt-1.5 leading-relaxed">
+                    Open your <strong>PhonePe / Google Pay / Paytm</strong> receipt screen and copy the 12-digit number labeled <strong>"UPI Ref ID"</strong> or <strong>"UTR"</strong>.
+                  </p>
+                </div>
+
                 {/* Primary Button 1: YouPI-PG Payment Done */}
                 <button
                   type="button"
@@ -505,12 +548,12 @@ export default function PaymentPage() {
                   {checkingPayment ? (
                     <>
                       <RefreshCw size={18} className="animate-spin" />
-                      <span>Checking with Bank...</span>
+                      <span>Checking with Bank Records...</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 size={18} />
-                      <span>Payment Done — Check Payment Status</span>
+                      <span>Verify UTR & Activate Account</span>
                     </>
                   )}
                 </button>
