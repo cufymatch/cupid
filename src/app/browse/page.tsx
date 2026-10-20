@@ -542,6 +542,7 @@ export default function BrowsePage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               recipientId: p.id,
+              senderId: myId,
               type: 'match',
               senderName: myName,
               url: matchRow?.id ? `/chat/${matchRow.id}` : '/matches',
@@ -556,6 +557,7 @@ export default function BrowsePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             recipientId: p.id,
+            senderId: myId,
             type: 'like',
             senderName: myName,
           })
@@ -689,8 +691,8 @@ export default function BrowsePage() {
         setMatchId(data.matchId || null);
         setShowMatchModal(true);
       } else {
-        toast.success(`⚡ Elite Like sent with ${finalScore}% Interest! (1 daily used)`, {
-          icon: '⚡',
+        toast.success(`Elite Like sent with ${finalScore}% Interest! ✨ (1 daily used)`, {
+          icon: '✨',
           duration: 2500,
         });
       }
@@ -1264,7 +1266,7 @@ export default function BrowsePage() {
                   animation: 'scaleIn 0.15s ease-out',
                 }}
               >
-                <span style={{ fontSize: 13, color: '#FF6A39' }}>⚡</span>
+                <CupidEliteFlameIcon size={14} />
                 <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-0.02em', color: '#FFFFFF', lineHeight: 1 }}>
                   {eliteScore}%
                 </span>
@@ -1439,6 +1441,179 @@ export default function BrowsePage() {
           load(myId, liked, DF);
         }}
       />
+
+      {/* ─── ELITE LIKE: BOTTOM-TO-TOP FILLING CUPID LOGO ANIMATION ─── */}
+      {isHoldingElite && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99998,
+            pointerEvents: 'none',
+            background: 'radial-gradient(circle at 50% 50%, rgba(20, 10, 18, 0.88) 0%, rgba(10, 5, 10, 0.94) 100%)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            animation: 'fadeIn 0.18s ease-out',
+            fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+          }}
+        >
+          {/* Animated Ambient Glow */}
+          <div
+            style={{
+              position: 'absolute',
+              width: 340,
+              height: 340,
+              borderRadius: '50%',
+              background: `radial-gradient(circle, rgba(255, 90, 54, ${0.18 + (eliteScore / 100) * 0.35}) 0%, rgba(225, 29, 72, ${0.12 + (eliteScore / 100) * 0.25}) 45%, transparent 70%)`,
+              filter: 'blur(45px)',
+              transform: `scale(${0.9 + (eliteScore / 100) * 0.35})`,
+              transition: 'transform 0.05s linear, opacity 0.05s linear',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Cupid Logo Container */}
+          <div
+            style={{
+              position: 'relative',
+              width: 170,
+              height: 170,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {/* Base layer: Transparent outline / silhouette */}
+            <img
+              src="/cupid-elite-logo.png"
+              alt="Cupid Elite Outline"
+              style={{
+                width: 170,
+                height: 170,
+                objectFit: 'contain',
+                opacity: 0.2,
+                filter: 'grayscale(100%) brightness(0.6)',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              }}
+            />
+
+            {/* Filled layer: Liquid gradient fills gradually from bottom to top */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                clipPath: `inset(${100 - eliteScore}% 0 0 0)`,
+                transition: 'clip-path 0.03s linear',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              <img
+                src="/cupid-elite-logo.png"
+                alt="Cupid Elite Filled"
+                style={{
+                  width: 170,
+                  height: 170,
+                  objectFit: 'contain',
+                  filter: 'drop-shadow(0 0 24px rgba(255, 90, 54, 0.9)) drop-shadow(0 0 45px rgba(255, 164, 28, 0.6))',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                }}
+              />
+            </div>
+
+            {/* Liquid Level Shimmer Line */}
+            {eliteScore > 2 && eliteScore < 98 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '12%',
+                  right: '12%',
+                  bottom: `${eliteScore}%`,
+                  height: 3,
+                  borderRadius: 999,
+                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,164,28,0.8) 25%, #FFFFFF 50%, rgba(255,90,54,0.8) 75%, transparent 100%)',
+                  boxShadow: '0 0 14px #FF5A36, 0 0 28px #FFA41C',
+                  pointerEvents: 'none',
+                  transition: 'bottom 0.03s linear',
+                }}
+              />
+            )}
+          </div>
+
+          {/* Percentage Counter */}
+          <div
+            style={{
+              fontSize: 54,
+              fontWeight: 900,
+              color: '#FFFFFF',
+              letterSpacing: '-0.03em',
+              textShadow: '0 4px 28px rgba(255, 90, 54, 0.7)',
+              marginTop: 20,
+              lineHeight: 1,
+            }}
+          >
+            {eliteScore}%
+          </div>
+
+          {/* Status Label (Clean & Premium without lightning emoji) */}
+          <div
+            style={{
+              marginTop: 12,
+              padding: '6px 18px',
+              borderRadius: 999,
+              background: eliteScore === 100 ? 'rgba(255, 164, 28, 0.22)' : 'rgba(255, 255, 255, 0.1)',
+              border: eliteScore === 100 ? '1.5px solid #FFA41C' : '1px solid rgba(255, 255, 255, 0.15)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              boxShadow: eliteScore === 100 ? '0 0 20px rgba(255, 164, 28, 0.4)' : 'none',
+            }}
+          >
+            <span
+              style={{
+                fontSize: 12.5,
+                fontWeight: 800,
+                color: eliteScore === 100 ? '#FFA41C' : '#FFFFFF',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {eliteScore === 100 ? 'MAX CHARGE • RELEASE TO SEND' : 'HOLD TO CHARGE INTEREST'}
+            </span>
+          </div>
+
+          {/* Liquid progress bar underneath */}
+          <div
+            style={{
+              width: 200,
+              height: 5,
+              borderRadius: 999,
+              background: 'rgba(255, 255, 255, 0.12)',
+              marginTop: 14,
+              overflow: 'hidden',
+              boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.5)',
+            }}
+          >
+            <div
+              style={{
+                width: `${eliteScore}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: 'linear-gradient(90deg, #FFA41C 0%, #FF5A36 50%, #E11D48 100%)',
+                boxShadow: '0 0 12px rgba(255, 90, 54, 0.8)',
+                transition: 'width 0.03s linear',
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

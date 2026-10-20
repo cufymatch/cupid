@@ -542,7 +542,7 @@ export default function MyProfilePage() {
                   Your visibility will skyrocket for 24h
                 </p>
                 <button
-                  onClick={() => toast('Boost activated! You are now featured prominently.', { icon: '⚡' })}
+                  onClick={() => toast('Boost activated! You are now featured prominently.', { icon: '✨' })}
                   style={{
                     padding: '8px 18px',
                     borderRadius: 999,

@@ -114,6 +114,24 @@ export async function POST(req: NextRequest) {
       senderName: senderRealName
     });
 
+    // Also broadcast over Supabase Realtime channel for instant in-app and native alerts
+    try {
+      await supabaseAdmin.channel(`user_notifications:${recipientId}`).send({
+        type: 'broadcast',
+        event: 'notify',
+        payload: {
+          type,
+          title,
+          body,
+          url: targetUrl,
+          senderId: effectiveUserId,
+          senderName: senderRealName
+        }
+      });
+    } catch (bErr) {
+      console.error('Error broadcasting notification:', bErr);
+    }
+
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('Error in push-notify route:', err);

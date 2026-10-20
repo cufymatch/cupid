@@ -67,9 +67,18 @@ export default function PushInitializer() {
         });
       }
 
+      let sessionToken = '';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        sessionToken = session?.access_token || '';
+      } catch {}
+
       await fetch('/api/push-subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(sessionToken ? { 'Authorization': `Bearer ${sessionToken}` } : {})
+        },
         body: JSON.stringify({ subscription, userId: uId })
       });
     } catch (err) {
@@ -126,11 +135,29 @@ export default function PushInitializer() {
     };
   }, []);
 
-  // Real-time listener for incoming likes and matches
+  // Real-time listener for incoming likes, matches, and broadcast alerts
   useEffect(() => {
     if (!userId) return;
 
     const channel = supabase.channel(`user_notifications:${userId}`)
+      .on('broadcast', { event: 'notify' }, ({ payload }) => {
+        try {
+          if ((window as any).CupidNativeBridge?.showNativeNotification) {
+            (window as any).CupidNativeBridge.showNativeNotification(
+              payload.title || "Cupid",
+              payload.body || "New activity on your profile",
+              payload.url || "/matches"
+            );
+          }
+        } catch {}
+
+        showCupidAlert({
+          title: payload.title || "Cupid Notification",
+          message: payload.body || "New activity on your profile",
+          icon: payload.type === 'match' ? '💕' : '✨',
+          duration: 4500,
+        });
+      })
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',

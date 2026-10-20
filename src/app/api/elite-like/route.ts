@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { sendPushToUser } from '@/lib/push';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -107,6 +108,59 @@ export async function POST(req: NextRequest) {
         isMatch = true;
         matchId = newMatch?.id || null;
       }
+    }
+
+    // 4. Send notifications (Web Push + Realtime Broadcast) to recipient
+    try {
+      const { data: senderProfile } = await admin
+        .from('profiles')
+        .select('full_name')
+        .eq('id', fromUserId)
+        .maybeSingle();
+      const senderName = senderProfile?.full_name || 'Someone';
+
+      let notifTitle = '';
+      let notifBody = '';
+      let notifUrl = '';
+      let notifType = 'like';
+
+      if (isMatch) {
+        notifTitle = 'Cupid • You Matched! 💕';
+        notifBody = `You and ${senderName} liked each other! Start talking on Cupid.`;
+        notifUrl = matchId ? `/chat/${matchId}` : '/matches';
+        notifType = 'match';
+      } else {
+        notifTitle = 'Cupid • New Elite Like! ✨';
+        notifBody = `${senderName} sent you an Elite Like with ${safeScore}% Interest!`;
+        notifUrl = '/matches?tab=likes';
+        notifType = 'like';
+      }
+
+      // Web Push
+      await sendPushToUser(toUserId, {
+        title: notifTitle,
+        body: notifBody,
+        url: notifUrl,
+        type: notifType,
+        senderId: fromUserId,
+        senderName
+      });
+
+      // Realtime Broadcast
+      await admin.channel(`user_notifications:${toUserId}`).send({
+        type: 'broadcast',
+        event: 'notify',
+        payload: {
+          type: notifType,
+          title: notifTitle,
+          body: notifBody,
+          url: notifUrl,
+          senderId: fromUserId,
+          senderName
+        }
+      });
+    } catch (pushErr) {
+      console.error('Error triggering push from elite-like:', pushErr);
     }
 
     return NextResponse.json({

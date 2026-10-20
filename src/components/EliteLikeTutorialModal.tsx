@@ -255,7 +255,7 @@ export default function EliteLikeTutorialModal({
             fontWeight: 600,
             margin: '0 0 16px',
           }}>
-            ⚡ Limited to 1 Elite Like every 24 hours. Resets at midnight.
+            ✨ Limited to 1 Elite Like every 24 hours. Resets at midnight.
           </p>
 
           {/* Action button */}

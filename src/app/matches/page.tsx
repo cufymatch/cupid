@@ -329,6 +329,7 @@ export default function MatchesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipientId: profile.id,
+          senderId: myId,
           type: 'match',
           senderName: myProfile?.full_name || 'Someone',
           url: newMatchId ? `/chat/${newMatchId}` : '/matches',
