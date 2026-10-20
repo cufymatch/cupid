@@ -126,7 +126,7 @@ export default function PushInitializer() {
 
     const channel = supabase.channel(`user_notifications:${userId}`)
       .on('broadcast', { event: 'notify' }, ({ payload }) => {
-        const senderTag = 'sender_' + (payload.senderId || payload.type || 'general');
+        const notifTag = 'msg_' + (payload.senderId ? (payload.senderId + '_' + Date.now()) : Date.now());
 
         // 1. Native Android App notification bar
         try {
@@ -135,7 +135,7 @@ export default function PushInitializer() {
               payload.title || "Cupid",
               payload.body || "New activity on your profile",
               payload.url || "/matches",
-              senderTag
+              notifTag
             );
           }
         } catch {}
@@ -144,29 +144,17 @@ export default function PushInitializer() {
         try {
           if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
             navigator.serviceWorker.ready.then((reg) => {
-              reg.getNotifications({ tag: senderTag }).then((activeNotifs) => {
-                let count = 1;
-                let bodyText = payload.body || 'New activity on your profile';
-
-                if (activeNotifs && activeNotifs.length > 0 && payload.type === 'message') {
-                  const oldData = activeNotifs[0].data || {};
-                  count = (oldData.count || 1) + 1;
-                  bodyText = `${count} new messages`;
+              reg.showNotification(payload.title || "Cupid", {
+                body: payload.body || 'New activity on your profile',
+                icon: '/icon.png',
+                badge: '/icon.png',
+                tag: notifTag,
+                renotify: true,
+                data: {
+                  url: payload.url || '/matches',
+                  senderId: payload.senderId,
                 }
-
-                reg.showNotification(payload.title || "Cupid", {
-                  body: bodyText,
-                  icon: '/icon.png',
-                  badge: '/icon.png',
-                  tag: senderTag, // Groups messages per sender so 1 person doesn't create multiple notifications!
-                  renotify: true,
-                  data: {
-                    url: payload.url || '/matches',
-                    senderId: payload.senderId,
-                    count: count
-                  }
-                });
-              }).catch(() => {});
+              });
             }).catch(() => {});
           }
         } catch {}

@@ -72,7 +72,10 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
-        startNotificationPoller();
+        try {
+            Intent serviceIntent = new Intent(this, CupidPushService.class);
+            startService(serviceIntent);
+        } catch (Exception ignored) {}
 
         // Remove Android 12+ system splash screen instantly so full-screen loading video plays with 0 delay
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -143,7 +146,10 @@ public class MainActivity extends AppCompatActivity {
             public void setUserId(String uId) {
                 if (prefs != null && uId != null && !uId.isEmpty()) {
                     prefs.edit().putString("cupid_user_id", uId).apply();
-                    startNotificationPoller();
+                    try {
+                        Intent serviceIntent = new Intent(MainActivity.this, CupidPushService.class);
+                        startService(serviceIntent);
+                    } catch (Exception ignored) {}
                 }
             }
 
@@ -429,7 +435,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
-                String safeTag = (tag != null && !tag.isEmpty()) ? tag : "cupid_general";
+                String safeTag = (tag != null && !tag.isEmpty()) ? tag : ("cupid_msg_" + System.currentTimeMillis());
                 int notifId = Math.abs(safeTag.hashCode());
 
                 PendingIntent pendingIntent = PendingIntent.getActivity(
@@ -572,9 +578,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (notificationScheduler != null) {
-            notificationScheduler.shutdownNow();
-        }
+        // Keep CupidPushService running in the background when app is closed
         android.webkit.CookieManager.getInstance().flush();
     }
 }

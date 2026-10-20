@@ -11,44 +11,31 @@ self.addEventListener('push', function(event) {
   try {
     const data = event.data.json();
     
-    // Grouping message notifications similar to WhatsApp
+    // Show each incoming message clearly in phone notification bar
     if (data.type === 'message') {
       const senderId = data.senderId;
       const senderName = data.senderName || 'Someone';
       const newMsgText = data.body;
-      const tag = 'msg_' + senderId;
+      const tag = 'msg_' + (data.id || (senderId + '_' + Date.now()));
+
+      const options = {
+        body: newMsgText,
+        icon: '/icon.png',
+        badge: '/icon.png',
+        vibrate: [100, 50, 100],
+        tag: tag,
+        data: {
+          url: data.url || '/matches',
+          senderId: senderId
+        }
+      };
+
+      const notifTitle = (data.title && data.title.startsWith('Cupid')) 
+        ? data.title 
+        : ('Cupid • ' + senderName);
 
       event.waitUntil(
-        self.registration.getNotifications({ tag: tag }).then(function(notifications) {
-          let count = 1;
-          let bodyText = newMsgText;
-
-          if (notifications && notifications.length > 0) {
-            const activeNotification = notifications[0];
-            const oldData = activeNotification.data || {};
-            count = (oldData.count || 1) + 1;
-            bodyText = count + ' new messages from ' + senderName;
-          }
-
-          const options = {
-            body: bodyText,
-            icon: '/icon.png',
-            badge: '/icon.png',
-            vibrate: [100, 50, 100],
-            tag: tag,
-            data: {
-              url: data.url,
-              count: count,
-              senderId: senderId
-            }
-          };
-
-          const notifTitle = (data.title && data.title.startsWith('Cupid')) 
-            ? data.title 
-            : ('Cupid • ' + senderName);
-
-          return self.registration.showNotification(notifTitle, options);
-        })
+        self.registration.showNotification(notifTitle, options)
       );
     } else {
       // Direct notifications for other events (likes, matches, etc.)

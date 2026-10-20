@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <queries>
         <!-- Support UPI Payment Apps (Google Pay, PhonePe, Paytm, etc.) -->
@@ -52,6 +55,10 @@
                 <data android:scheme="https" android:host="cupid-swipe.vercel.app" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".CupidPushService"
+            android:exported="false" />
     </application>
 
 </manifest>
