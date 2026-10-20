@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft, MapPin, Check, ShieldCheck, Mic, Sparkles } from 'lucide-react';
 
@@ -33,6 +34,7 @@ export default function PreferencesModal({
   onApply,
   onReset,
 }: PreferencesModalProps) {
+  const [mounted, setMounted] = useState(false);
   const [minAge, setMinAge] = useState(parseInt(filters.minAge) || 20);
   const [maxAge, setMaxAge] = useState(parseInt(filters.maxAge) || 35);
   const [distance, setDistance] = useState(parseInt(filters.distance || '30') || 30);
@@ -45,6 +47,10 @@ export default function PreferencesModal({
   const [smoking, setSmoking] = useState(filters.smoking || '');
   const [diet, setDiet] = useState(filters.diet || '');
   const [zodiac, setZodiac] = useState(filters.zodiac || '');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Sync internal state when opened or filters prop change
   useEffect(() => {
@@ -63,6 +69,27 @@ export default function PreferencesModal({
       setZodiac(filters.zodiac || '');
     }
   }, [isOpen, filters]);
+
+  // Lock background body scroll while modal is active
+  useEffect(() => {
+    if (isOpen) {
+      const origOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = origOverflow;
+      };
+    }
+  }, [isOpen]);
+
+  // Handle ESC key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -120,38 +147,48 @@ export default function PreferencesModal({
 
   const POPULAR_CITIES = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Jaipur', 'Pune', 'Chandigarh', 'Hyderabad'];
 
-  return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[1000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden">
-        
-        {/* ─── Top Sticky Header Bar ─── */}
-        <header className="w-full h-16 px-4 sm:px-8 border-b border-black/8 bg-white/95 backdrop-blur-md flex items-center justify-between flex-shrink-0 z-20">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917] transition-all cursor-pointer active:scale-95"
-            aria-label="Back to browse"
-          >
-            <ArrowLeft size={20} className="stroke-[2.5]" />
-          </button>
-          
-          <div className="text-center">
-            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[#1C1917]">
-              Preferences
-            </h2>
-            <p className="text-[11px] font-semibold text-[#1C1917]/50 -mt-0.5">
-              Refine your Cupid discoveries
-            </p>
-          </div>
+  if (!mounted) return null;
 
-          <button
-            type="button"
-            onClick={handleClear}
-            className="text-xs font-bold text-[#FF6A39] hover:underline transition-colors px-2 py-1 cursor-pointer"
-          >
-            Clear all
-          </button>
-        </header>
+  const modalMarkup = (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 15 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="fixed inset-0 z-[10000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden"
+        >
+          {/* ─── Top Sticky Header Bar with Sleek Back Arrow ─── */}
+          <header className="w-full h-16 px-4 sm:px-6 border-b border-black/8 bg-white/95 backdrop-blur-md flex items-center justify-between flex-shrink-0 z-20">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-[#1C1917] transition-all cursor-pointer active:scale-90"
+                aria-label="Back to browse"
+              >
+                <ArrowLeft size={18} className="stroke-[2.5]" />
+              </button>
+              
+              <div>
+                <h2 className="text-base sm:text-lg font-black tracking-tight text-[#1C1917] leading-none">
+                  Preferences
+                </h2>
+                <p className="text-[11px] font-semibold text-[#1C1917]/50 mt-0.5">
+                  Refine your Cupid discoveries
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClear}
+              className="text-xs font-bold text-[#FF6A39] hover:underline transition-colors px-2.5 py-1.5 rounded-lg hover:bg-[#FF6A39]/10 cursor-pointer"
+            >
+              Reset all
+            </button>
+          </header>
 
         {/* ─── Scrollable Filter Content ─── */}
         <main className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-48 space-y-8 scroll-smooth">
@@ -513,29 +550,32 @@ export default function PreferencesModal({
         </main>
 
         {/* ─── Pinned Bottom Sticky Apply Button Bar ─── */}
-        <footer className="fixed bottom-0 left-0 right-0 bg-white/98 backdrop-blur-xl border-t border-black/8 p-4 pb-[calc(1.2rem+env(safe-area-inset-bottom,0px))] z-40 shadow-[0_-8px_30px_rgba(0,0,0,0.12)]">
+        <footer className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-black/8 p-4 pb-[calc(1.2rem+env(safe-area-inset-bottom,0px))] z-50 shadow-[0_-8px_30px_rgba(0,0,0,0.12)]">
           <div className="max-w-2xl mx-auto flex items-center gap-3">
             <button
               type="button"
               onClick={handleClear}
-              className="h-14 px-6 rounded-2xl bg-black/5 hover:bg-black/10 text-xs font-extrabold text-[#1C1917] transition-all cursor-pointer flex-shrink-0"
+              className="h-13 px-5 rounded-2xl bg-black/5 hover:bg-black/10 text-xs font-extrabold text-[#1C1917] transition-all cursor-pointer flex-shrink-0 active:scale-95"
             >
               Reset
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="flex-1 h-14 rounded-2xl text-white font-black text-base tracking-wide flex items-center justify-center shadow-[0_8px_24px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] cursor-pointer"
+              className="flex-1 h-13 rounded-2xl text-white font-extrabold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer"
               style={{
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)',
               }}
             >
-              Apply Preferences
+              <span>Apply Changes</span>
             </button>
           </div>
         </footer>
 
-      </div>
+        </motion.div>
+      )}
     </AnimatePresence>
   );
+
+  return createPortal(modalMarkup, document.body);
 }

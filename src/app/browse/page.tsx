@@ -769,20 +769,7 @@ export default function BrowsePage() {
           </p>
         </div>
 
-        {/* Modern Reference Preferences Bottom Sheet / Modal */}
-        <PreferencesModal
-          isOpen={showFilter}
-          onClose={() => setShowFilter(false)}
-          filters={filters}
-          onApply={(newF) => {
-            setFilters(newF);
-            load(myId, liked, newF);
-          }}
-          onReset={() => {
-            setFilters(DF);
-            load(myId, liked, DF);
-          }}
-        />
+
 
         {/* Empty state */}
         {!p ? (
@@ -1239,8 +1226,8 @@ export default function BrowsePage() {
         )}
       </div>
 
-      {/* ─── Floating Action Dock with Photo 3 White Capsule Container ─── */}
-      {!loading && profiles.length > 0 && idx < profiles.length && p && (
+      {/* ─── Floating Action Dock with Photo 3 White Capsule Container (Hidden when Preferences/Filters open) ─── */}
+      {!loading && !showFilter && profiles.length > 0 && idx < profiles.length && p && (
         <div
           className="cupid-mobile-dock"
           style={{
@@ -1471,6 +1458,21 @@ export default function BrowsePage() {
         matchedProfile={matchedProfile}
         currentUserProfile={myProfile}
         matchId={matchId}
+      />
+
+      {/* Preferences & Filters Full-Screen Modal */}
+      <PreferencesModal
+        isOpen={showFilter}
+        onClose={() => setShowFilter(false)}
+        filters={filters}
+        onApply={(newF) => {
+          setFilters(newF);
+          load(myId, liked, newF);
+        }}
+        onReset={() => {
+          setFilters(DF);
+          load(myId, liked, DF);
+        }}
       />
     </div>
   );
