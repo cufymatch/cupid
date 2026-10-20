@@ -465,14 +465,15 @@ export default function ChatPage() {
       `}</style>
 
       <div id="chat-container">
-        {/* ── Authentic Chat Wallpaper Layer ── */}
+        {/* ── Authentic Cupid Luxury Wallpaper Layer ── */}
         <div style={{
           position: 'absolute',
           inset: 0,
-          backgroundImage: "url('/chat-bg.png')",
-          backgroundRepeat: 'repeat',
-          backgroundSize: '390px auto',
-          opacity: 0.45,
+          backgroundImage: "url('/cupid-chat-bg.jpg')",
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          opacity: 0.9,
           pointerEvents: 'none',
           zIndex: 0,
         }} />
@@ -635,66 +636,91 @@ export default function ChatPage() {
             </div>
           )}
 
-          {/* Empty state: It's a Connection! */}
+          {/* Empty state: It's a Connection! (Seamless background integration, NO separate card, NO star/heart) */}
           {messages.length === 0 && !loading && (
             <div style={{ 
               textAlign: 'center', 
-              padding: '28px 24px', 
-              background: 'rgba(255, 255, 255, 0.94)', 
-              backdropFilter: 'blur(20px)', 
-              WebkitBackdropFilter: 'blur(20px)',
-              borderRadius: 24, 
-              border: 'none', 
-              boxShadow: '0 8px 30px -4px rgba(0,0,0,0.05), 0 2px 8px rgba(0,0,0,0.02)', 
+              padding: '32px 20px', 
+              background: 'transparent', 
               maxWidth: 320, 
-              margin: '28px auto 20px',
-              position: 'relative'
+              margin: 'auto auto',
+              position: 'relative',
+              zIndex: 2,
+              animation: 'fadeIn 0.35s ease both',
+              pointerEvents: 'none',
             }}>
-              <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'center' }}>
-                <div style={{ 
-                  width: 52, 
-                  height: 52, 
-                  borderRadius: '50%', 
-                  background: '#FFF0EB', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 14px rgba(255, 90, 54, 0.15)'
-                }}>
-                  <Heart size={24} color="#FF5A36" fill="#FF5A36" />
-                </div>
+              {/* Cupid Logo with soft ambient glow */}
+              <div style={{
+                position: 'relative',
+                width: 76,
+                height: 76,
+                margin: '0 auto 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+                <div style={{
+                  position: 'absolute',
+                  inset: -14,
+                  borderRadius: '50%',
+                  background: 'radial-gradient(circle, rgba(255, 106, 57, 0.22) 0%, rgba(255, 150, 110, 0.06) 55%, transparent 75%)',
+                  filter: 'blur(10px)',
+                  pointerEvents: 'none',
+                }} />
+                <img
+                  src="/logo.png"
+                  alt="Cupid"
+                  style={{
+                    width: 72,
+                    height: 72,
+                    objectFit: 'contain',
+                    position: 'relative',
+                    zIndex: 2,
+                    filter: 'drop-shadow(0 6px 18px rgba(255, 90, 54, 0.22))',
+                  }}
+                />
               </div>
+
+              {/* Clean Title without star or heart */}
               <h3 style={{ 
                 fontFamily: '"Plus Jakarta Sans", sans-serif', 
-                fontSize: 18, 
+                fontSize: 22, 
                 fontWeight: 800, 
                 color: '#181716', 
                 margin: '0 0 6px 0', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                gap: 6,
-                letterSpacing: '-0.02em'
+                letterSpacing: '-0.025em'
               }}>
-                It's a Connection! <Sparkles size={16} color="#FF5A36" fill="#FF5A36" />
+                It's a Connection!
               </h3>
-              <p style={{ fontSize: 13.5, color: '#4B5563', margin: '0 0 14px 0', lineHeight: 1.45, fontWeight: 550 }}>
+
+              <p style={{ 
+                fontSize: 14, 
+                color: '#6B7280', 
+                margin: '0 auto 14px', 
+                lineHeight: 1.45, 
+                fontWeight: 500,
+                maxWidth: 260,
+              }}>
                 You and {otherUser?.full_name || '...'} are ready to talk.
               </p>
+
               {otherUser?.city && (
                 <span style={{ 
                   display: 'inline-flex', 
                   alignItems: 'center', 
                   gap: 5, 
-                  background: '#FFF3EE', 
-                  border: 'none', 
+                  background: 'rgba(255, 255, 255, 0.75)', 
+                  backdropFilter: 'blur(10px)', 
+                  WebkitBackdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255, 106, 57, 0.16)', 
                   borderRadius: 20, 
                   padding: '5px 14px', 
                   fontSize: 12, 
-                  color: '#FF5A36', 
-                  fontWeight: 600 
+                  color: '#E03522', 
+                  fontWeight: 650,
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
                 }}>
-                  <MapPin size={13}/> {otherUser.city}
+                  <MapPin size={12} color="#FF6A39" /> {otherUser.city}
                 </span>
               )}
             </div>
