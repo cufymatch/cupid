@@ -1166,14 +1166,14 @@ export default function MatchesPage() {
                           borderRadius: 20,
                           overflow: 'hidden',
                           cursor: 'pointer',
-                          background: '#1F1E1D',
+                          background: '#E5E7EB',
                           boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08)',
-                          border: '1px solid rgba(255, 106, 57, 0.16)',
+                          border: '1px solid rgba(28, 25, 23, 0.08)',
                           transition: 'transform 0.18s ease, box-shadow 0.18s ease',
                         }}
                         onMouseEnter={e => {
                           e.currentTarget.style.transform = 'translateY(-3px)';
-                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.22)';
+                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
                         }}
                         onMouseLeave={e => {
                           e.currentTarget.style.transform = 'translateY(0)';
@@ -1206,7 +1206,7 @@ export default function MatchesPage() {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 4,
-                              boxShadow: '0 3px 10px rgba(255,106,57,0.4)',
+                              boxShadow: '0 3px 10px rgba(255,106,57,0.35)',
                               letterSpacing: '0.01em',
                             }}>
                               <Flame size={11} className="fill-white" />
@@ -1214,44 +1214,59 @@ export default function MatchesPage() {
                             </div>
                           ) : (
                             <div style={{
-                              background: 'rgba(255, 90, 54, 0.88)',
+                              background: 'rgba(0, 0, 0, 0.45)',
                               backdropFilter: 'blur(8px)',
                               WebkitBackdropFilter: 'blur(8px)',
                               color: 'white',
                               padding: '3px 8px',
                               borderRadius: 999,
                               fontSize: 10,
-                              fontWeight: 800,
+                              fontWeight: 750,
                               display: 'flex',
                               alignItems: 'center',
                               gap: 4,
-                              boxShadow: '0 3px 10px rgba(255, 90, 54, 0.35)',
+                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
                               letterSpacing: '0.01em',
                             }}>
-                              <Heart size={10} fill="white" color="white" />
+                              <Heart size={10} fill="#FF6A39" color="#FF6A39" />
                               <span>Liked You</span>
                             </div>
                           )}
                         </div>
 
-                        {/* 1. Seamless Feathered Warm Glow Frosted Blur Overlay */}
+                        {/* Subtle Warm Ambient Glow */}
                         <div
                           style={{
                             position: 'absolute',
                             bottom: 0,
                             left: 0,
                             right: 0,
-                            height: '68%',
-                            background: 'linear-gradient(to top, rgba(215, 60, 28, 0.96) 0%, rgba(245, 90, 45, 0.82) 42%, rgba(255, 125, 70, 0.28) 75%, rgba(255, 106, 57, 0) 100%)',
+                            height: '52%',
+                            background: 'radial-gradient(ellipse at bottom center, rgba(255, 106, 57, 0.18) 0%, rgba(255, 138, 76, 0.08) 50%, transparent 80%)',
+                            pointerEvents: 'none',
+                            zIndex: 1,
+                          }}
+                        />
+
+                        {/* 1. Seamless Light Frosted Blur with Soft Warm Peach Blush */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: '58%',
+                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 250, 247, 0.92) 38%, rgba(255, 238, 226, 0.48) 68%, rgba(255, 246, 240, 0.12) 88%, transparent 100%)',
                             backdropFilter: 'blur(16px)',
                             WebkitBackdropFilter: 'blur(16px)',
-                            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
-                            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.2) 20%, black 55%, black 100%)',
+                            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.2) 20%, black 55%, black 100%)',
                             transform: isMatching ? 'translateY(115%)' : 'translateY(0%)',
                             opacity: isMatching ? 0 : 1,
                             transition: 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.65s ease',
                             pointerEvents: 'none',
-                            zIndex: 1,
+                            zIndex: 2,
                           }}
                         />
 
@@ -1326,7 +1341,7 @@ export default function MatchesPage() {
                             justifyContent: 'flex-end',
                             padding: '12px 10px 10px',
                             boxSizing: 'border-box',
-                            zIndex: 2,
+                            zIndex: 3,
                             transform: isMatching ? 'translateY(80px)' : 'translateY(0)',
                             opacity: isMatching ? 0 : 1,
                             transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -1338,25 +1353,24 @@ export default function MatchesPage() {
                               fontFamily: 'Plus Jakarta Sans, sans-serif',
                               fontSize: 14.5,
                               fontWeight: 800,
-                              color: '#FFFFFF',
+                              color: '#111827',
                               margin: 0,
                               letterSpacing: '-0.02em',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
-                              textShadow: '0 1px 4px rgba(0,0,0,0.35)',
                             }}>
                               {profile.full_name}, {profile.age}
                             </h4>
                             {isVerified && (
-                              <ShieldCheck size={14} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                              <ShieldCheck size={14} color="#059669" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                             )}
                           </div>
 
                           {/* City / Location */}
                           <p style={{
                             fontSize: 11,
-                            color: 'rgba(255, 255, 255, 0.92)',
+                            color: '#6B7280',
                             fontWeight: 600,
                             margin: '2px 0 8px',
                             display: 'flex',
@@ -1365,15 +1379,14 @@ export default function MatchesPage() {
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
-                            textShadow: '0 1px 3px rgba(0,0,0,0.25)',
                           }}>
-                            <MapPin size={10} style={{ flexShrink: 0 }} />
+                            <MapPin size={10} color="#FF6A39" style={{ flexShrink: 0 }} />
                             <span>{profile.city || 'Nearby'}</span>
                           </p>
 
                           {/* Modern Compact Minimal Action Buttons */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            {/* Pass Button (Minimal Frosted Glass Circular Icon) */}
+                            {/* Pass Button (Minimal Frosted Circular Icon) */}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1386,36 +1399,38 @@ export default function MatchesPage() {
                                 width: 32,
                                 height: 32,
                                 borderRadius: '50%',
-                                background: 'rgba(255, 255, 255, 0.20)',
-                                backdropFilter: 'blur(10px)',
-                                WebkitBackdropFilter: 'blur(10px)',
-                                border: '1px solid rgba(255, 255, 255, 0.35)',
-                                color: '#FFFFFF',
+                                background: 'rgba(28, 25, 23, 0.06)',
+                                border: '1px solid rgba(28, 25, 23, 0.08)',
+                                color: '#57534E',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexShrink: 0,
                                 cursor: isMatching ? 'default' : 'pointer',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
-                                transition: 'transform 0.15s ease, background 0.15s ease',
+                                boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                                transition: 'all 0.15s ease',
                               }}
                               onMouseEnter={e => {
                                 if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1.1)';
-                                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.85)';
+                                  e.currentTarget.style.transform = 'scale(1.08)';
+                                  e.currentTarget.style.background = '#FEE2E2';
+                                  e.currentTarget.style.color = '#EF4444';
+                                  e.currentTarget.style.borderColor = '#FCA5A5';
                                 }
                               }}
                               onMouseLeave={e => {
                                 if (!isMatching) {
                                   e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.20)';
+                                  e.currentTarget.style.background = 'rgba(28, 25, 23, 0.06)';
+                                  e.currentTarget.style.color = '#57534E';
+                                  e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.08)';
                                 }
                               }}
                             >
                               <X size={15} strokeWidth={2.5} />
                             </button>
 
-                            {/* Match Back Button (Clean Premium Pill) */}
+                            {/* Match Back Button (Clean Premium Cupid Gradient Pill) */}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1427,9 +1442,9 @@ export default function MatchesPage() {
                                 flex: 1,
                                 height: 32,
                                 borderRadius: 16,
-                                background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F2 100%)',
+                                background: 'linear-gradient(135deg, #FF5A36 0%, #FF7A50 100%)',
                                 border: 'none',
-                                color: '#E03522',
+                                color: '#FFFFFF',
                                 fontSize: 11.5,
                                 fontWeight: 800,
                                 display: 'flex',
@@ -1437,7 +1452,7 @@ export default function MatchesPage() {
                                 justifyContent: 'center',
                                 gap: 4,
                                 cursor: isMatching ? 'default' : 'pointer',
-                                boxShadow: '0 3px 12px rgba(0, 0, 0, 0.2)',
+                                boxShadow: '0 3px 12px rgba(255, 90, 54, 0.35)',
                                 transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                                 letterSpacing: '-0.01em',
                                 padding: '0 8px',
@@ -1445,17 +1460,17 @@ export default function MatchesPage() {
                               onMouseEnter={e => {
                                 if (!isMatching) {
                                   e.currentTarget.style.transform = 'scale(1.03)';
-                                  e.currentTarget.style.boxShadow = '0 5px 16px rgba(0, 0, 0, 0.28)';
+                                  e.currentTarget.style.boxShadow = '0 5px 16px rgba(255, 90, 54, 0.45)';
                                 }
                               }}
                               onMouseLeave={e => {
                                 if (!isMatching) {
                                   e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.boxShadow = '0 3px 12px rgba(0, 0, 0, 0.2)';
+                                  e.currentTarget.style.boxShadow = '0 3px 12px rgba(255, 90, 54, 0.35)';
                                 }
                               }}
                             >
-                              <Heart size={12} fill="#E03522" color="#E03522" />
+                              <Heart size={12} fill="#FFFFFF" color="#FFFFFF" />
                               <span>Match Back</span>
                             </button>
                           </div>
