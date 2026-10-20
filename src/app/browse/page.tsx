@@ -775,15 +775,12 @@ export default function BrowsePage() {
         {!p ? (
           <div style={{ textAlign: 'center', maxWidth: 360, marginTop: 18, padding: '0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{
-              width: 170,
-              height: 170,
+              width: 175,
+              height: 175,
               margin: '0 auto 10px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              WebkitMaskImage: 'radial-gradient(circle at center, black 64%, transparent 100%)',
-              maskImage: 'radial-gradient(circle at center, black 64%, transparent 100%)',
-              filter: 'drop-shadow(0 8px 24px rgba(255, 106, 57, 0.12))',
             }}>
               <img
                 src="/cupid-seen-all-transparent.png"

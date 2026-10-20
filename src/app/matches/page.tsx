@@ -4,9 +4,10 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
-import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap } from 'lucide-react';
+import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
+import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 
 const formatLatestMessageText = (content: string) => {
   if (!content) return '';
@@ -75,6 +76,7 @@ export default function MatchesPage() {
   const [matchedProfile, setMatchedProfile] = useState<any>(null);
   const [matchId, setMatchId] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
+  const [previewUser, setPreviewUser] = useState<any>(null);
 
   const loadData = async () => {
     try {
@@ -553,8 +555,190 @@ export default function MatchesPage() {
                     </button>
                   </div>
                 </div>
+              ) : activeTab === 'matches' ? (
+                /* ─── Premium Chat Logs List for Chats Tab ─── */
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}>
+                  {matches.map((match) => {
+                    const isOnline = onlineUsers.includes(match.other?.id);
+                    const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+                    const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
+                    const timeStr = formatTime(match.latestMessage?.created_at || match.created_at);
+                    const hasUnread = match.unreadCount > 0;
+
+                    return (
+                      <div
+                        key={match.id}
+                        onClick={() => router.push(`/chat/${match.id}`)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 14,
+                          padding: '12px 14px',
+                          borderRadius: 20,
+                          background: hasUnread ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
+                          border: hasUnread ? '1.5px solid rgba(255, 106, 57, 0.25)' : '1px solid rgba(28, 25, 23, 0.06)',
+                          boxShadow: hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.02)',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease',
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.background = '#FFFFFF';
+                          e.currentTarget.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.06)';
+                          e.currentTarget.style.transform = 'translateY(-1px)';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.background = hasUnread ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)';
+                          e.currentTarget.style.boxShadow = hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.02)';
+                          e.currentTarget.style.transform = 'translateY(0)';
+                        }}
+                      >
+                        {/* Circular Avatar with Online Badge */}
+                        <div
+                          style={{ position: 'relative', flexShrink: 0 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewUser(match.other);
+                          }}
+                          title="Tap to preview profile"
+                        >
+                          <div
+                            style={{
+                              width: 58,
+                              height: 58,
+                              borderRadius: '50%',
+                              overflow: 'hidden',
+                              border: hasUnread ? '2px solid #FF6A39' : '2px solid #FFFFFF',
+                              boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
+                              background: '#E5E7EB',
+                              cursor: 'pointer',
+                              transition: 'transform 0.15s ease',
+                            }}
+                            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.06)'}
+                            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                          >
+                            <img
+                              src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
+                              alt={match.other?.full_name || 'Match'}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          </div>
+
+                          {/* Online Status Dot */}
+                          {isOnline && (
+                            <div style={{
+                              position: 'absolute',
+                              bottom: 1,
+                              right: 1,
+                              width: 14,
+                              height: 14,
+                              borderRadius: '50%',
+                              background: '#10B981',
+                              border: '2.5px solid #FFFFFF',
+                              boxShadow: '0 0 6px rgba(16, 185, 129, 0.4)',
+                            }} />
+                          )}
+                        </div>
+
+                        {/* Content Body */}
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                          {/* Name, Verified & Time */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                              <h4 style={{
+                                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                                fontSize: 16,
+                                fontWeight: hasUnread ? 800 : 750,
+                                color: '#111827',
+                                margin: 0,
+                                letterSpacing: '-0.02em',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}>
+                                {match.other?.full_name}{match.other?.age ? `, ${match.other?.age}` : ''}
+                              </h4>
+                              {isVerified && (
+                                <ShieldCheck size={14} color="#059669" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+                              )}
+                            </div>
+
+                            {/* Timestamp */}
+                            {timeStr && (
+                              <span style={{
+                                fontSize: 12,
+                                fontWeight: hasUnread ? 750 : 500,
+                                color: hasUnread ? '#FF6A39' : '#9CA3AF',
+                                flexShrink: 0,
+                              }}>
+                                {timeStr}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Message snippet & Unread pill */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <p style={{
+                              fontSize: 13,
+                              color: hasUnread ? '#1C1917' : '#78716C',
+                              fontWeight: hasUnread ? 700 : 500,
+                              margin: 0,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              flex: 1,
+                            }}>
+                              {latestText ? (
+                                match.latestMessage.sender_id === myId ? (
+                                  <>
+                                    <span style={{ color: '#9CA3AF', fontWeight: 500 }}>You: </span>
+                                    <span>{latestText}</span>
+                                  </>
+                                ) : (
+                                  latestText
+                                )
+                              ) : (
+                                <span style={{ color: '#FF6A39', fontWeight: 650 }}>
+                                  Matched • Tap to say hi 👋
+                                </span>
+                              )}
+                            </p>
+
+                            {/* Unread Pill or Chevron */}
+                            {hasUnread ? (
+                              <div style={{
+                                minWidth: 20,
+                                height: 20,
+                                padding: '0 6px',
+                                borderRadius: 10,
+                                background: '#FF451A',
+                                color: '#FFFFFF',
+                                fontSize: 11,
+                                fontWeight: 800,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                boxShadow: '0 2px 8px rgba(255, 69, 26, 0.35)',
+                              }}>
+                                {match.unreadCount > 9 ? '9+' : match.unreadCount}
+                              </div>
+                            ) : (
+                              <ChevronRight size={15} color="#D1D5DB" style={{ flexShrink: 0 }} />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               ) : (
-                /* Square Boxes Grid for Mutual Matches (Billion Dollar App Aesthetic) */
+                /* Square Boxes Grid for Mutual Matches (Likes Tab) */
                 <div style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(2, 1fr)',
@@ -912,6 +1096,13 @@ export default function MatchesPage() {
         matchedProfile={matchedProfile}
         currentUserProfile={myProfile}
         matchId={matchId}
+      />
+
+      {/* Profile Preview Modal */}
+      <ProfilePreviewModal
+        isOpen={Boolean(previewUser)}
+        onClose={() => setPreviewUser(null)}
+        profile={previewUser}
       />
     </div>
   );
