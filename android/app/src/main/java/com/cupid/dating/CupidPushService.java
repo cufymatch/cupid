@@ -58,6 +58,18 @@ public class CupidPushService extends Service {
         return null;
     }
 
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 1000);
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 1000);
+    }
+
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
@@ -259,11 +271,5 @@ public class CupidPushService extends Service {
         } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        // Do not shutdown scheduler aggressively if restarting
     }
 }

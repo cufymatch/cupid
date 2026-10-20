@@ -27,7 +27,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.PowerManager;
+import android.provider.Settings;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -72,6 +75,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
+        CupidAlarmReceiver.ensureNotificationChannel(this);
+        CupidAlarmReceiver.scheduleNext(this, 1000);
         try {
             Intent serviceIntent = new Intent(this, CupidPushService.class);
             startService(serviceIntent);
@@ -150,7 +155,14 @@ public class MainActivity extends AppCompatActivity {
                         Intent serviceIntent = new Intent(MainActivity.this, CupidPushService.class);
                         startService(serviceIntent);
                     } catch (Exception ignored) {}
+                    CupidAlarmReceiver.scheduleNext(MainActivity.this, 1000);
+                    runOnUiThread(MainActivity.this::checkBatteryOptimization);
                 }
+            }
+
+            @android.webkit.JavascriptInterface
+            public void requestBatteryOptimization() {
+                runOnUiThread(MainActivity.this::checkBatteryOptimization);
             }
 
             @android.webkit.JavascriptInterface
@@ -410,6 +422,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        CupidAlarmReceiver.scheduleNext(this, 1000);
         android.webkit.CookieManager.getInstance().flush();
     }
 
@@ -575,10 +588,23 @@ public class MainActivity extends AppCompatActivity {
         }, 1, 4, TimeUnit.SECONDS);
     }
 
+    public void checkBatteryOptimization() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // Keep CupidPushService running in the background when app is closed
+        CupidAlarmReceiver.scheduleNext(this, 1000);
         android.webkit.CookieManager.getInstance().flush();
     }
 }
