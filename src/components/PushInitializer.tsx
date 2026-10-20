@@ -89,6 +89,18 @@ export default function PushInitializer() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const syncUser = (uId: string) => {
+      setUserId(uId);
+      try {
+        if ((window as any).CupidNativeBridge?.setUserId) {
+          (window as any).CupidNativeBridge.setUserId(uId);
+        }
+      } catch {}
+      if ('Notification' in window && Notification.permission === 'granted') {
+        registerAndSubscribe(uId);
+      }
+    };
+
     if ('Notification' in window) {
       setPermission(Notification.permission);
       
@@ -98,7 +110,7 @@ export default function PushInitializer() {
           setPermission(res);
           supabase.auth.getUser().then(({ data: { user } }) => {
             if (user && res === 'granted') {
-              registerAndSubscribe(user.id);
+              syncUser(user.id);
             }
           });
         }).catch(() => {});
@@ -107,10 +119,7 @@ export default function PushInitializer() {
 
     const { data: { subscription: authSub } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        setUserId(session.user.id);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          registerAndSubscribe(session.user.id);
-        }
+        syncUser(session.user.id);
       } else {
         setUserId(null);
       }
@@ -118,10 +127,7 @@ export default function PushInitializer() {
 
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
-        setUserId(user.id);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          registerAndSubscribe(user.id);
-        }
+        syncUser(user.id);
       }
     });
 

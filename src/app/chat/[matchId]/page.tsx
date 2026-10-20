@@ -221,7 +221,7 @@ export default function ChatPage() {
           let updated = exists
             ? prev.map(m =>
                 (m.sender_id === payload.new.sender_id && m.content === payload.new.content && typeof m.id === 'string' && m.id.startsWith('temp-'))
-                  ? payload.new : m
+                  ? { ...payload.new, clientKey: (m as any).clientKey || m.id } : m
               )
             : [...prev, payload.new];
 
@@ -325,7 +325,7 @@ export default function ChatPage() {
 
     const content = `sticker:${stickerUrl}`;
     const tempId = `temp-${Date.now()}`;
-    const tempMsg = { id: tempId, match_id: matchId, sender_id: myId, content, read: false, created_at: new Date().toISOString() };
+    const tempMsg = { id: tempId, clientKey: tempId, match_id: matchId, sender_id: myId, content, read: false, created_at: new Date().toISOString() };
     setMessages(prev => [...prev, tempMsg]);
     setTimeout(() => scrollToBottom(true), 20);
 
@@ -335,9 +335,9 @@ export default function ChatPage() {
         .insert({ match_id: matchId, sender_id: myId, content, read: false })
         .select().single();
       if (insertError) throw insertError;
-      setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
+      setMessages(prev => prev.map(m => m.id === tempId ? { ...insertedMsg, clientKey: tempId } : m));
 
-      if (otherUser?.id && !isOtherUserInChat) {
+      if (otherUser?.id) {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -378,7 +378,7 @@ export default function ChatPage() {
       });
     }
 
-    const tempMsg = { id: tempId, match_id: matchId, sender_id: myId, content: localContent, read: false, created_at: new Date().toISOString() };
+    const tempMsg = { id: tempId, clientKey: tempId, match_id: matchId, sender_id: myId, content: localContent, read: false, created_at: new Date().toISOString() };
     setMessages(prev => [...prev, tempMsg]);
     setReplyingTo(null); // Clear reply layout
     setTimeout(() => scrollToBottom(true), 20);
@@ -389,9 +389,9 @@ export default function ChatPage() {
         .insert({ match_id: matchId, sender_id: myId, content: localContent, read: false })
         .select().single();
       if (insertError) throw insertError;
-      setMessages(prev => prev.map(m => m.id === tempId ? insertedMsg : m));
+      setMessages(prev => prev.map(m => m.id === tempId ? { ...insertedMsg, clientKey: tempId } : m));
 
-      if (otherUser?.id && !isOtherUserInChat) {
+      if (otherUser?.id) {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -421,7 +421,7 @@ export default function ChatPage() {
           from { opacity: 0; transform: translateY(6px) scale(0.98); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
         }
-        .msg-bubble { animation: msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .msg-bubble { animation: msgIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
         #chat-msgs { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
         #chat-msgs::-webkit-scrollbar { display: none; }
         #chat-container { 
@@ -691,7 +691,7 @@ export default function ChatPage() {
 
             return (
               <div 
-                key={msg.id} 
+                key={(msg as any).clientKey || msg.id} 
                 id={`msg-${msg.id}`} 
                 className="msg-bubble"
                 style={{ 

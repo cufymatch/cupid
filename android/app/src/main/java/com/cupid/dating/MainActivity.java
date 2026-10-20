@@ -36,6 +36,18 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.Set;
+import java.util.HashSet;
+
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://cupid-swipe.vercel.app?source=native_app";
@@ -48,6 +60,11 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> fileUploadCallback;
     private SharedPreferences prefs;
 
+    private ScheduledExecutorService notificationScheduler;
+    private final Set<String> notifiedMsgIds = new HashSet<>();
+    private final Set<String> notifiedLikeIds = new HashSet<>();
+    private final Set<String> notifiedMatchIds = new HashSet<>();
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
+        startNotificationPoller();
 
         // Remove Android 12+ system splash screen instantly so full-screen loading video plays with 0 delay
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -122,10 +140,18 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @android.webkit.JavascriptInterface
+            public void setUserId(String uId) {
+                if (prefs != null && uId != null && !uId.isEmpty()) {
+                    prefs.edit().putString("cupid_user_id", uId).apply();
+                    startNotificationPoller();
+                }
+            }
+
+            @android.webkit.JavascriptInterface
             public void onLogout() {
                 runOnUiThread(() -> {
                     if (prefs != null) {
-                        prefs.edit().remove("last_visited_url").apply();
+                        prefs.edit().remove("last_visited_url").remove("cupid_user_id").apply();
                     }
                     android.webkit.CookieManager.getInstance().flush();
                 });
@@ -133,39 +159,7 @@ public class MainActivity extends AppCompatActivity {
 
             @android.webkit.JavascriptInterface
             public void showNativeNotification(String title, String body, String url) {
-                runOnUiThread(() -> {
-                    try {
-                        createNotificationChannel();
-                        Intent intent = new Intent(MainActivity.this, MainActivity.class);
-                        if (url != null && !url.isEmpty()) {
-                            intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
-                        }
-                        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                        PendingIntent pendingIntent = PendingIntent.getActivity(
-                            MainActivity.this,
-                            (int) System.currentTimeMillis(),
-                            intent,
-                            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
-                        );
-
-                        NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, "cupid_notifications")
-                            .setSmallIcon(R.mipmap.ic_launcher)
-                            .setContentTitle(title)
-                            .setContentText(body)
-                            .setPriority(NotificationCompat.PRIORITY_HIGH)
-                            .setAutoCancel(true)
-                            .setContentIntent(pendingIntent)
-                            .setDefaults(NotificationCompat.DEFAULT_ALL);
-
-                        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(MainActivity.this);
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || 
-                            ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-                            notificationManager.notify((int) System.currentTimeMillis(), builder.build());
-                        }
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                });
+                postNativeNotification(title, body, url);
             }
         }, "CupidNativeBridge");
 
@@ -370,9 +364,129 @@ public class MainActivity extends AppCompatActivity {
         android.webkit.CookieManager.getInstance().flush();
     }
 
+    public void postNativeNotification(String title, String body, String url) {
+        runOnUiThread(() -> {
+            try {
+                createNotificationChannel();
+                Intent intent = new Intent(MainActivity.this, MainActivity.class);
+                if (url != null && !url.isEmpty()) {
+                    intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
+                }
+                intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                PendingIntent pendingIntent = PendingIntent.getActivity(
+                    MainActivity.this,
+                    (int) System.currentTimeMillis(),
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+                );
+
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, "cupid_notifications")
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(pendingIntent)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL);
+
+                NotificationManagerCompat notificationManager = NotificationManagerCompat.from(MainActivity.this);
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || 
+                    ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    notificationManager.notify((int) System.currentTimeMillis(), builder.build());
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
+    }
+
+    private void startNotificationPoller() {
+        if (notificationScheduler != null && !notificationScheduler.isShutdown()) {
+            return;
+        }
+        notificationScheduler = Executors.newSingleThreadScheduledExecutor();
+        notificationScheduler.scheduleWithFixedDelay(() -> {
+            try {
+                if (prefs == null) return;
+                String userId = prefs.getString("cupid_user_id", null);
+                if (userId == null || userId.isEmpty()) return;
+
+                URL url = new URL("https://cupid-swipe.vercel.app/api/check-unread?userId=" + userId);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+
+                int responseCode = conn.getResponseCode();
+                if (responseCode == 200) {
+                    BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder response = new StringBuilder();
+                    String inputLine;
+                    while ((inputLine = in.readLine()) != null) {
+                        response.append(inputLine);
+                    }
+                    in.close();
+
+                    JSONObject json = new JSONObject(response.toString());
+                    if (json.optBoolean("success", false)) {
+                        // 1. Process Messages
+                        JSONArray messages = json.optJSONArray("messages");
+                        if (messages != null && messages.length() > 0) {
+                            for (int i = 0; i < messages.length(); i++) {
+                                JSONObject m = messages.getJSONObject(i);
+                                String mId = m.getString("id");
+                                if (!notifiedMsgIds.contains(mId)) {
+                                    notifiedMsgIds.add(mId);
+                                    String senderName = m.optString("senderName", "Someone");
+                                    String content = m.optString("content", "Sent you a message");
+                                    String matchId = m.optString("matchId", "");
+                                    postNativeNotification("Cupid • " + senderName, content, "/chat/" + matchId);
+                                }
+                            }
+                        }
+
+                        // 2. Process Likes
+                        JSONArray likes = json.optJSONArray("likes");
+                        if (likes != null && likes.length() > 0) {
+                            for (int i = 0; i < likes.length(); i++) {
+                                JSONObject l = likes.getJSONObject(i);
+                                String lId = l.getString("id");
+                                if (!notifiedLikeIds.contains(lId)) {
+                                    notifiedLikeIds.add(lId);
+                                    String senderName = l.optString("senderName", "Someone");
+                                    postNativeNotification("Cupid • New Like! ✨", senderName + " liked your profile!", "/matches?tab=likes");
+                                }
+                            }
+                        }
+
+                        // 3. Process Matches
+                        JSONArray matches = json.optJSONArray("matches");
+                        if (matches != null && matches.length() > 0) {
+                            for (int i = 0; i < matches.length(); i++) {
+                                JSONObject match = matches.getJSONObject(i);
+                                String matchRowId = match.getString("id");
+                                if (!notifiedMatchIds.contains(matchRowId)) {
+                                    notifiedMatchIds.add(matchRowId);
+                                    String partnerName = match.optString("partnerName", "Someone");
+                                    postNativeNotification("Cupid • You Matched! 💕", "You and " + partnerName + " liked each other!", "/chat/" + matchRowId);
+                                }
+                            }
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception e) {
+                // Silently handle offline/network issues
+            }
+        }, 2, 10, TimeUnit.SECONDS);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (notificationScheduler != null) {
+            notificationScheduler.shutdownNow();
+        }
         android.webkit.CookieManager.getInstance().flush();
     }
 }
