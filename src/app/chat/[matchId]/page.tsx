@@ -41,22 +41,21 @@ function isStickerMsg(text: string) {
   return text && text.startsWith('sticker:');
 }
 
-/* ─── Premium tick component (WhatsApp style, warm orange-brown) ─── */
+/* ─── Premium tick component (WhatsApp / Dating app style) ─── */
 function MessageTicks({ isTemp, isRead }: { isTemp: boolean; isRead: boolean }) {
-  // warm orangish-brown when read, soft white when delivered, very faint when sending
-  const tickColor = isTemp ? 'rgba(255,255,255,0.3)' : isRead ? '#E8914A' : 'rgba(255,255,255,0.5)';
+  const tickColor = isTemp ? 'rgba(255, 90, 54, 0.35)' : isRead ? '#FF5A36' : '#9CA3AF';
   return (
-    <svg width="18" height="11" viewBox="0 0 18 11" fill="none"
-      style={{ display:'inline-block', verticalAlign:'middle', marginLeft:4, flexShrink:0 }}>
+    <svg width="15" height="10" viewBox="0 0 18 11" fill="none"
+      style={{ display:'inline-block', verticalAlign:'middle', marginLeft:3, flexShrink:0 }}>
       {/* First tick */}
       <path d="M1 5.5L4.5 9L10 2"
         stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
-        style={{ transition: 'stroke 0.35s ease' }}/>
+        style={{ transition: 'stroke 0.25s ease' }}/>
       {/* Second tick — hidden while sending */}
       {!isTemp && (
         <path d="M6 5.5L9.5 9L15 2"
           stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
-          style={{ transition: 'stroke 0.35s ease' }}/>
+          style={{ transition: 'stroke 0.25s ease' }}/>
       )}
     </svg>
   );
@@ -417,54 +416,174 @@ export default function ChatPage() {
   return (
     <>
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         @keyframes msgIn {
-          from { opacity:0; transform:translateY(8px) scale(0.97); }
-          to   { opacity:1; transform:translateY(0) scale(1); }
+          from { opacity: 0; transform: translateY(6px) scale(0.98); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
         }
-        .msg-bubble { animation: msgIn 0.22s cubic-bezier(0.16,1,0.3,1) both; }
-        #chat-msgs { overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-        #chat-msgs::-webkit-scrollbar { display:none; }
-        #chat-container { position:fixed; top:0; left:0; width:100%; height:100dvh; display:flex; flex-direction:column; font-family:'Inter',sans-serif; }
+        .msg-bubble { animation: msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        #chat-msgs { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+        #chat-msgs::-webkit-scrollbar { display: none; }
+        #chat-container { 
+          position: fixed; 
+          top: 0; 
+          left: 0; 
+          width: 100%; 
+          height: 100dvh; 
+          display: flex; 
+          flex-direction: column; 
+          font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          background-color: #F8F5F1;
+          overflow: hidden;
+        }
         .send-btn { transition: background 0.2s, box-shadow 0.2s, transform 0.1s; }
         .send-btn:active { transform: scale(0.92); }
-        #chat-input { transition: border-color 0.2s; }
-        #chat-input:focus { border-color:#FF6A39; outline:none; }
+        #chat-input:focus { outline: none; }
       `}</style>
 
-      <div id="chat-container"
-        style={{
-          background: `radial-gradient(circle, rgba(255,106,57,0.12) 1.2px, transparent 1.2px),
-                       radial-gradient(circle, rgba(88,28,63,0.07) 1px, transparent 1px)`,
-          backgroundColor: '#FEF0E8',
-          backgroundSize: '28px 28px, 56px 56px',
-          backgroundPosition: '0 0, 14px 14px',
-        }}>
+      <div id="chat-container">
+        {/* ── Authentic Chat Wallpaper Layer ── */}
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: "url('/chat-bg.png')",
+          backgroundRepeat: 'repeat',
+          backgroundSize: '390px auto',
+          opacity: 0.45,
+          pointerEvents: 'none',
+          zIndex: 0,
+        }} />
 
-        {/* ── Header ── */}
-        <div style={{ flexShrink:0, background:'rgba(255,255,255,0.96)', backdropFilter:'blur(20px)', WebkitBackdropFilter:'blur(20px)', borderBottom:'1px solid rgba(28,25,23,0.07)', padding:'10px 14px', display:'flex', alignItems:'center', gap:12, zIndex:10, boxShadow:'0 2px 12px rgba(0,0,0,0.04)' }}>
-          <button onClick={() => router.push('/matches')} style={{ flexShrink:0, background:'white', border:'1px solid #E5E7EB', cursor:'pointer', color:'#6B7280', display:'flex', alignItems:'center', justifyContent:'center', width:38, height:38, borderRadius:12, boxShadow:'0 2px 8px rgba(0,0,0,0.03)' }}>
-            <ArrowLeft size={18} />
+        {/* ── Top Header ── */}
+        <div style={{ 
+          position: 'relative',
+          zIndex: 10,
+          flexShrink: 0, 
+          background: 'rgba(255, 255, 255, 0.94)', 
+          backdropFilter: 'blur(20px)', 
+          WebkitBackdropFilter: 'blur(20px)', 
+          padding: '10px 14px', 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 12, 
+          boxShadow: '0 2px 14px rgba(0,0,0,0.03)' 
+        }}>
+          <button 
+            onClick={() => router.push('/matches')} 
+            style={{ 
+              flexShrink: 0, 
+              background: 'transparent', 
+              border: 'none', 
+              cursor: 'pointer', 
+              color: '#181716', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              width: 38, 
+              height: 38, 
+              borderRadius: '50%',
+              padding: 0,
+              transition: 'background 0.15s'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          >
+            <ArrowLeft size={21} strokeWidth={2.2} />
           </button>
-          <div onClick={() => otherUser?.id && router.push(`/profile/${otherUser.id}`)} style={{ display:'flex', alignItems:'center', gap:10, flex:1, cursor:'pointer', minWidth:0 }}>
+
+          <div onClick={() => otherUser?.id && router.push(`/profile/${otherUser.id}`)} style={{ display:'flex', alignItems:'center', gap:11, flex:1, cursor:'pointer', minWidth:0 }}>
             <div style={{ position:'relative', flexShrink:0 }}>
-              <img src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} alt="" style={{ width:42, height:42, borderRadius:'50%', objectFit:'cover', border:'2.5px solid #FF6A39', boxShadow:'0 2px 10px rgba(255,106,57,0.2)' }} />
-              {isOnline && <div style={{ position:'absolute', bottom:0, right:0, width:10, height:10, background:'#22C55E', borderRadius:'50%', border:'2px solid white' }} />}
+              <img 
+                src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'} 
+                alt="" 
+                style={{ 
+                  width: 40, 
+                  height: 40, 
+                  borderRadius: '50%', 
+                  objectFit: 'cover',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)' 
+                }} 
+              />
+              {isOnline && (
+                <div style={{ 
+                  position: 'absolute', 
+                  bottom: 1, 
+                  right: 1, 
+                  width: 10, 
+                  height: 10, 
+                  background: '#22C55E', 
+                  borderRadius: '50%', 
+                  border: '2px solid white' 
+                }} />
+              )}
             </div>
             <div style={{ minWidth:0 }}>
-              <p style={{ fontSize:15, fontWeight:700, color:'#111827', margin:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{otherUser?.full_name || '...'}</p>
-              <span style={{ fontSize:11, color: isOnline ? '#22C55E' : '#9CA3AF', fontWeight:600 }}>{isOnline ? '● Active now' : '○ Offline'}</span>
+              <p style={{ 
+                fontSize: 15, 
+                fontWeight: 700, 
+                color: '#181716', 
+                margin: 0, 
+                overflow: 'hidden', 
+                textOverflow: 'ellipsis', 
+                whiteSpace: 'nowrap',
+                letterSpacing: '-0.01em'
+              }}>
+                {otherUser?.full_name || '...'}
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: isOnline ? '#22C55E' : '#D1D5DB' }} />
+                <span style={{ fontSize: 11, color: isOnline ? '#16A34A' : '#9CA3AF', fontWeight: 500 }}>
+                  {isOnline ? 'Active now' : 'Offline'}
+                </span>
+              </div>
             </div>
           </div>
+
           <div style={{ position:'relative', flexShrink:0 }}>
-            <button onClick={() => setShowMenu(!showMenu)} style={{ background:'white', border:'1px solid #E5E7EB', cursor:'pointer', color:'#6B7280', display:'flex', alignItems:'center', justifyContent:'center', width:38, height:38, borderRadius:12 }}>
-              <MoreVertical size={18} />
+            <button 
+              onClick={() => setShowMenu(!showMenu)} 
+              style={{ 
+                background: 'transparent', 
+                border: 'none', 
+                cursor: 'pointer', 
+                color: '#181716', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center', 
+                width: 38, 
+                height: 38, 
+                borderRadius: '50%',
+                padding: 0,
+                transition: 'background 0.15s'
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              <MoreVertical size={20} strokeWidth={2.2} />
             </button>
             {showMenu && (
-              <div style={{ position:'absolute', right:0, top:44, background:'white', borderRadius:12, border:'1px solid rgba(28,25,23,0.08)', boxShadow:'0 8px 30px rgba(0,0,0,0.1)', padding:6, zIndex:100, minWidth:160 }}>
-                <button onClick={() => { setShowMenu(false); handleUnmatch(); }} style={{ width:'100%', border:'none', background:'none', textAlign:'left', padding:'10px 14px', borderRadius:8, fontSize:13, color:'#374151', cursor:'pointer', display:'flex', alignItems:'center', gap:8 }}>
+              <div style={{ 
+                position: 'absolute', 
+                right: 0, 
+                top: 44, 
+                background: 'white', 
+                borderRadius: 16, 
+                border: 'none', 
+                boxShadow: '0 12px 36px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.04)', 
+                padding: 6, 
+                zIndex: 100, 
+                minWidth: 160 
+              }}>
+                <button 
+                  onClick={() => { setShowMenu(false); handleUnmatch(); }} 
+                  style={{ width:'100%', border:'none', background:'none', textAlign:'left', padding:'10px 14px', borderRadius:10, fontSize:13, fontWeight:500, color:'#374151', cursor:'pointer', display:'flex', alignItems:'center', gap:8 }}
+                >
                   <UserX size={15} color="#DC2626" /> Unmatch
                 </button>
-                <button onClick={() => { setShowMenu(false); setShowReportModal(true); }} style={{ width:'100%', border:'none', background:'none', textAlign:'left', padding:'10px 14px', borderRadius:8, fontSize:13, color:'#DC2626', cursor:'pointer', display:'flex', alignItems:'center', gap:8 }}>
+                <button 
+                  onClick={() => { setShowMenu(false); setShowReportModal(true); }} 
+                  style={{ width:'100%', border:'none', background:'none', textAlign:'left', padding:'10px 14px', borderRadius:10, fontSize:13, fontWeight:500, color:'#DC2626', cursor:'pointer', display:'flex', alignItems:'center', gap:8 }}
+                >
                   <ShieldAlert size={15} color="#DC2626" /> Report User
                 </button>
               </div>
@@ -473,30 +592,88 @@ export default function ChatPage() {
         </div>
 
         {/* ── Messages Area ── */}
-        <div id="chat-msgs" ref={msgAreaRef} style={{ flex:1, padding:'14px 12px 8px', display:'flex', flexDirection:'column', gap:4, overflowY:'auto' }}>
+        <div id="chat-msgs" ref={msgAreaRef} style={{ 
+          position: 'relative',
+          zIndex: 1,
+          flex: 1, 
+          padding: '16px 14px 10px', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          gap: 4, 
+          overflowY: 'auto' 
+        }}>
 
           {/* Loading skeleton */}
           {loading && (
             <div style={{ display:'flex', flexDirection:'column', gap:10, padding:'8px 0' }}>
               {[1,2,3].map(i => (
-                <div key={i} style={{ alignSelf: i%2===0 ? 'flex-end' : 'flex-start', width: i===2?'55%':'70%', height:38, borderRadius:18, background:'rgba(0,0,0,0.06)', animation:'msgIn 0.3s ease both' }} />
+                <div key={i} style={{ alignSelf: i%2===0 ? 'flex-end' : 'flex-start', width: i===2?'55%':'70%', height:38, borderRadius:20, background:'rgba(0,0,0,0.05)', animation:'msgIn 0.3s ease both' }} />
               ))}
             </div>
           )}
 
-          {/* Empty state */}
+          {/* Empty state: It's a Connection! */}
           {messages.length === 0 && !loading && (
-            <div style={{ textAlign:'center', padding:'28px 20px', background:'rgba(255,255,255,0.8)', backdropFilter:'blur(10px)', borderRadius:24, border:'1px solid rgba(255,106,57,0.12)', boxShadow:'0 4px 20px rgba(0,0,0,0.04)', maxWidth:320, margin:'20px auto' }}>
-              <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'center' }}>
-                <div style={{ width: 56, height: 56, borderRadius: 18, background: 'linear-gradient(135deg, rgba(255,106,57,0.15), rgba(88,28,63,0.15))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Heart size={26} color="#FF6A39" fill="#FF6A39" />
+            <div style={{ 
+              textAlign: 'center', 
+              padding: '28px 24px', 
+              background: 'rgba(255, 255, 255, 0.94)', 
+              backdropFilter: 'blur(20px)', 
+              WebkitBackdropFilter: 'blur(20px)',
+              borderRadius: 24, 
+              border: 'none', 
+              boxShadow: '0 8px 30px -4px rgba(0,0,0,0.05), 0 2px 8px rgba(0,0,0,0.02)', 
+              maxWidth: 320, 
+              margin: '28px auto 20px',
+              position: 'relative'
+            }}>
+              <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'center' }}>
+                <div style={{ 
+                  width: 52, 
+                  height: 52, 
+                  borderRadius: '50%', 
+                  background: '#FFF0EB', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 14px rgba(255, 90, 54, 0.15)'
+                }}>
+                  <Heart size={24} color="#FF5A36" fill="#FF5A36" />
                 </div>
               </div>
-              <h3 style={{ fontFamily:'Georgia, serif', fontSize:17, fontWeight:700, color:'#111827', margin:'0 0 6px 0', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
-                It's a Connection! <Sparkles size={15} color="#FF6A39" fill="#FF6A39" />
+              <h3 style={{ 
+                fontFamily: '"Plus Jakarta Sans", sans-serif', 
+                fontSize: 17, 
+                fontWeight: 700, 
+                color: '#181716', 
+                margin: '0 0 6px 0', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center', 
+                gap: 6,
+                letterSpacing: '-0.01em'
+              }}>
+                It's a Connection! <Sparkles size={16} color="#FF5A36" fill="#FF5A36" />
               </h3>
-              <p style={{ fontSize:13, color:'#6B7280', margin:'0 0 12px 0' }}>You and {otherUser?.full_name || '...'} are ready to talk.</p>
-              {otherUser?.city && <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'#FDF8F5', border:'1px solid rgba(255,106,57,0.15)', borderRadius:20, padding:'4px 12px', fontSize:12, color:'#FF6A39', fontWeight:600 }}><MapPin size={12}/> {otherUser.city}</span>}
+              <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px 0', lineHeight: 1.45 }}>
+                You and {otherUser?.full_name || '...'} are ready to talk.
+              </p>
+              {otherUser?.city && (
+                <span style={{ 
+                  display: 'inline-flex', 
+                  alignItems: 'center', 
+                  gap: 5, 
+                  background: '#FFF3EE', 
+                  border: 'none', 
+                  borderRadius: 20, 
+                  padding: '5px 14px', 
+                  fontSize: 12, 
+                  color: '#FF5A36', 
+                  fontWeight: 600 
+                }}>
+                  <MapPin size={13}/> {otherUser.city}
+                </span>
+              )}
             </div>
           )}
 
@@ -523,7 +700,7 @@ export default function ChatPage() {
                   alignItems: isMe ? 'flex-end' : 'flex-start', 
                   alignSelf: isMe ? 'flex-end' : 'flex-start', 
                   maxWidth:'78%', 
-                  marginTop: grouped ? 1 : 8,
+                  marginTop: grouped ? 2 : 10,
                   position: 'relative',
                   transform: swipedMessageId === msg.id ? `translate3d(${swipeOffset}px, 0, 0)` : 'none',
                   transition: swipedMessageId === msg.id ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -559,33 +736,39 @@ export default function ChatPage() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#FF6A39'
+                    color: '#FF5A36'
                   }}>
                     <Reply size={16} />
                   </div>
                 )}
 
                 <div style={{
-                  padding: isSticker ? '0px' : '9px 13px',
-                  fontSize:14,
-                  lineHeight:1.55,
+                  padding: isSticker ? '0px' : '9px 14px',
+                  fontSize: 14.5,
+                  lineHeight: 1.45,
                   borderRadius: isMe
-                    ? (grouped ? '18px 4px 4px 18px' : '18px 4px 18px 18px')
-                    : (grouped ? '4px 18px 18px 4px' : '4px 18px 18px 18px'),
+                    ? (grouped ? '18px 6px 6px 18px' : '20px 20px 6px 20px')
+                    : (grouped ? '6px 18px 18px 6px' : '20px 20px 20px 6px'),
                   background: isSticker
                     ? 'transparent'
                     : isMe 
-                      ? 'linear-gradient(135deg, #581C3F, #FF6A39)' 
-                      : 'white',
-                  color: isMe ? 'white' : '#374151',
-                  boxShadow: isSticker ? 'none' : isMe ? '0 2px 14px rgba(255,106,57,0.25)' : '0 1px 6px rgba(0,0,0,0.06)',
-                  border: isSticker ? 'none' : isMe ? 'none' : '1px solid rgba(28,25,23,0.06)',
-                  wordBreak:'break-word',
+                      ? '#FF5A36' 
+                      : '#FFFFFF',
+                  color: isMe ? '#FFFFFF' : '#181716',
+                  boxShadow: isSticker 
+                    ? 'none' 
+                    : isMe 
+                      ? '0 2px 10px rgba(255, 90, 54, 0.22)' 
+                      : '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
+                  border: 'none',
+                  wordBreak: 'break-word',
                   opacity: isTemp ? 0.75 : 1,
-                  transition:'opacity 0.3s',
+                  transition: 'opacity 0.2s',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 4
+                  gap: 4,
+                  fontWeight: 400,
+                  letterSpacing: '-0.005em'
                 }}>
                   {/* Reply Quote Block inside bubble */}
                   {parsed.isReply && parsed.replyTo && (
@@ -595,19 +778,19 @@ export default function ChatPage() {
                         if (el) {
                           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                           const originalBg = el.style.backgroundColor;
-                          el.style.backgroundColor = 'rgba(255, 106, 57, 0.25)';
+                          el.style.backgroundColor = 'rgba(255, 90, 54, 0.25)';
                           setTimeout(() => {
                             el.style.backgroundColor = originalBg;
                           }, 800);
                         }
                       }}
                       style={{
-                        background: isMe ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.04)',
-                        borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF6A39'}`,
-                        borderRadius: 6,
+                        background: isMe ? 'rgba(0,0,0,0.12)' : '#F4F4F5',
+                        borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF5A36'}`,
+                        borderRadius: 8,
                         padding: '6px 10px',
                         fontSize: 11,
-                        color: isMe ? '#E5E7EB' : '#4B5563',
+                        color: isMe ? '#F4F4F5' : '#4B5563',
                         cursor: 'pointer',
                         marginBottom: 4,
                         maxWidth: '100%',
@@ -616,14 +799,14 @@ export default function ChatPage() {
                         gap: 2
                       }}
                     >
-                      <span style={{ fontWeight: 700, fontSize: 10, color: isMe ? '#FFD4C2' : '#FF6A39' }}>
+                      <span style={{ fontWeight: 700, fontSize: 10, color: isMe ? '#FFF2EB' : '#FF5A36' }}>
                         {parsed.replyTo.senderName}
                       </span>
                       <span style={{ 
                         whiteSpace: 'nowrap', 
                         overflow: 'hidden', 
-                        textOverflow: 'ellipsis',
-                        fontSize: 11
+                        textOverflow: 'ellipsis', 
+                        fontSize: 11 
                       }}>
                         {parsed.replyTo.content}
                       </span>
@@ -641,14 +824,14 @@ export default function ChatPage() {
                     parsed.text
                   )}
                 </div>
-                <div style={{ display:'flex', alignItems:'center', gap:3, marginTop:2 }}>
-                  <span style={{ fontSize:9, color:'#9CA3AF', fontWeight:500 }}>{fmt(msg.created_at)}</span>
+                <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:3, paddingInline:2 }}>
+                  <span style={{ fontSize:10, color:'#9CA3AF', fontWeight:500 }}>{fmt(msg.created_at)}</span>
                   {isMe && <MessageTicks isTemp={isTemp} isRead={!!msg.read} />}
                 </div>
               </div>
             );
           })}
-          <div style={{ height:2, flexShrink:0 }} />
+          <div style={{ height:4, flexShrink:0 }} />
         </div>
 
         {/* Reply Preview Bar */}
@@ -656,9 +839,12 @@ export default function ChatPage() {
           const parsed = parseMessageContent(replyingTo.content);
           return (
             <div style={{
-              flexShrink:0,
-              background: '#FFF5F2',
-              borderTop: '1.5px solid rgba(255, 106, 57, 0.15)',
+              position: 'relative',
+              zIndex: 10,
+              flexShrink: 0,
+              background: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(20px)',
+              boxShadow: '0 -2px 10px rgba(0,0,0,0.03)',
               padding: '10px 16px',
               display: 'flex',
               alignItems: 'center',
@@ -666,8 +852,8 @@ export default function ChatPage() {
               gap: 12,
               animation: 'msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
             }}>
-              <div style={{ borderLeft: '3.5px solid #FF6A39', paddingLeft: 12, minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#FF6A39', marginBottom: 2 }}>
+              <div style={{ borderLeft: '3px solid #FF5A36', paddingLeft: 12, minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#FF5A36', marginBottom: 2 }}>
                   Replying to {replyingTo.sender_id === myId ? 'yourself' : (otherUser?.full_name || 'Someone')}
                 </div>
                 <div style={{ fontSize: 12, color: '#6B7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -703,15 +889,15 @@ export default function ChatPage() {
             right: 12,
             background: 'white',
             borderRadius: 24,
-            border: '1px solid rgba(255, 106, 57, 0.15)',
-            boxShadow: '0 10px 40px rgba(0, 0, 0, 0.15)',
-            padding: '16px 16px 12px',
+            border: 'none',
+            boxShadow: '0 16px 44px rgba(0, 0, 0, 0.14)',
+            padding: '16px 16px 14px',
             zIndex: 1000,
             animation: 'msgIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             {/* Header and Close button */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#FF6A39' }}>Send Sticker</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#FF5A36' }}>Send Sticker</span>
               <button onClick={() => setShowStickerPicker(false)} style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', fontSize: 18, fontWeight: 300, display: 'flex', alignItems: 'center' }}>✕</button>
             </div>
 
@@ -726,9 +912,9 @@ export default function ChatPage() {
                   }}
                   style={{
                     background: '#FAFAFA',
-                    border: '1px solid #F3F4F6',
+                    border: 'none',
                     borderRadius: 16,
-                    padding: 6,
+                    padding: 8,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -753,37 +939,38 @@ export default function ChatPage() {
 
         {/* ── Input Bar ── */}
         <div style={{
-          flexShrink:0,
-          padding:'8px 12px 16px',
-          borderTop:'1px solid rgba(28,25,23,0.06)',
-          background:'rgba(255,255,255,0.97)',
-          backdropFilter:'blur(24px)',
-          WebkitBackdropFilter:'blur(24px)',
-          display:'flex',
-          gap:10,
-          alignItems:'flex-end',
-          // Safe area for notched phones
-          paddingBottom:'max(16px, env(safe-area-inset-bottom))',
+          position: 'relative',
+          zIndex: 10,
+          flexShrink: 0,
+          padding: '10px 14px 16px',
+          background: 'rgba(255,255,255,0.96)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          boxShadow: '0 -2px 16px rgba(0,0,0,0.03)',
+          display: 'flex',
+          gap: 10,
+          alignItems: 'flex-end',
+          paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
         }}>
           {/* Sticker Smile Button */}
           <button
             onClick={() => setShowStickerPicker(!showStickerPicker)}
             style={{
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               borderRadius: '50%',
-              background: showStickerPicker ? '#FFEBE3' : '#F3F4F6',
+              background: showStickerPicker ? '#FFF0EB' : '#F4F4F5',
               border: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
               flexShrink: 0,
-              color: showStickerPicker ? '#FF6A39' : '#9CA3AF',
-              transition: 'all 0.2s'
+              color: showStickerPicker ? '#FF5A36' : '#71717A',
+              transition: 'all 0.15s'
             }}
           >
-            <Smile size={20} />
+            <Smile size={21} strokeWidth={2} />
           </button>
 
           <textarea
@@ -795,60 +982,84 @@ export default function ChatPage() {
             placeholder="Write something sweet..."
             rows={inputRows}
             style={{
-              flex:1,
-              background:'#F9F9F9',
-              border:'1.5px solid #E5E7EB',
-              borderRadius:22,
-              padding:'10px 16px',
-              color:'#1C1917',
-              fontSize:14,
-              outline:'none',
-              resize:'none',
-              fontFamily:'Inter, sans-serif',
-              lineHeight:'1.5',
-              boxShadow:'inset 0 1px 3px rgba(0,0,0,0.04)',
-              maxHeight:96,
+              flex: 1,
+              background: '#F4F4F5',
+              border: 'none',
+              borderRadius: 22,
+              padding: '10px 16px',
+              color: '#181716',
+              fontSize: 14.5,
+              outline: 'none',
+              resize: 'none',
+              fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+              lineHeight: '1.45',
+              maxHeight: 96,
               overflowY: inputRows >= 4 ? 'auto' : 'hidden',
+              boxShadow: 'none',
             }}
             onFocus={() => { setTimeout(() => scrollToBottom(true), 200); }}
           />
           <button
             className="send-btn"
             onPointerDown={(e) => {
-              // Prevent textarea from losing focus = keyboard stays open = NO jump
               e.preventDefault();
               sendMessage();
             }}
             disabled={!newMsg.trim() || sending}
             style={{
-              width:44, height:44, borderRadius:'50%',
-              background: newMsg.trim() ? 'linear-gradient(135deg, #581C3F, #FF6A39)' : '#F3F4F6',
-              border:'none', display:'flex', alignItems:'center', justifyContent:'center',
-              cursor: newMsg.trim() ? 'pointer' : 'default', flexShrink:0,
-              boxShadow: newMsg.trim() ? '0 4px 16px rgba(255,106,57,0.35)' : 'none',
+              width: 42, 
+              height: 42, 
+              borderRadius: '50%',
+              background: newMsg.trim() ? '#FF5A36' : '#F4F4F5',
+              border: 'none', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              cursor: newMsg.trim() ? 'pointer' : 'default', 
+              flexShrink: 0,
+              boxShadow: newMsg.trim() ? '0 4px 14px rgba(255, 90, 54, 0.3)' : 'none',
+              transition: 'all 0.2s ease',
             }}
           >
-            <Send size={16} color={newMsg.trim() ? 'white' : '#9CA3AF'} style={{ transform: 'rotate(0deg)' }} />
+            <Send size={17} color={newMsg.trim() ? 'white' : '#A1A1AA'} strokeWidth={2.2} />
           </button>
         </div>
 
         {/* ── Report Modal ── */}
         {showReportModal && (
           <div style={{ position:'absolute', inset:0, background:'rgba(0,0,0,0.55)', zIndex:99999, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
-            <div style={{ background:'white', borderRadius:20, padding:24, maxWidth:400, width:'100%', boxShadow:'0 20px 40px rgba(0,0,0,0.15)' }}>
-              <h3 style={{ fontSize:18, fontWeight:700, color:'#111827', marginBottom:6 }}>Report {otherUser?.full_name}</h3>
-              <p style={{ fontSize:12, color:'#6B7280', marginBottom:16 }}>Select a reason. This will be reviewed by admin.</p>
+            <div style={{ background:'white', borderRadius:24, padding:24, maxWidth:400, width:'100%', boxShadow:'0 20px 50px rgba(0,0,0,0.2)' }}>
+              <h3 style={{ fontSize:18, fontWeight:700, color:'#111827', marginBottom:6, fontFamily:'"Plus Jakarta Sans", sans-serif' }}>
+                Report {otherUser?.full_name}
+              </h3>
+              <p style={{ fontSize:12.5, color:'#6B7280', marginBottom:16 }}>Select a reason. This will be reviewed by admin.</p>
               <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:16 }}>
                 {['Inappropriate behaviour / messages', 'Fake profile / Scam / Spam', 'Harassment or bullying', 'Other'].map(r => (
-                  <label key={r} style={{ display:'flex', alignItems:'center', gap:8, fontSize:13, color:'#374151', cursor:'pointer', padding:'8px 12px', borderRadius:8, border:`1px solid ${reportReason===r?'#FF6A39':'#E5E7EB'}`, background: reportReason===r?'#FFF5F2':'none' }}>
-                    <input type="radio" name="report_reason" checked={reportReason===r} onChange={()=>setReportReason(r)} style={{ accentColor:'#FF6A39' }}/> {r}
+                  <label key={r} style={{ 
+                    display:'flex', 
+                    alignItems:'center', 
+                    gap:8, 
+                    fontSize:13, 
+                    color:'#374151', 
+                    cursor:'pointer', 
+                    padding:'10px 14px', 
+                    borderRadius:12, 
+                    border: 'none', 
+                    background: reportReason===r ? '#FFF0EB' : '#F4F4F5' 
+                  }}>
+                    <input type="radio" name="report_reason" checked={reportReason===r} onChange={()=>setReportReason(r)} style={{ accentColor:'#FF5A36' }}/> {r}
                   </label>
                 ))}
               </div>
-              <textarea placeholder="More details (optional)..." value={reportDetails} onChange={e=>setReportDetails(e.target.value)} style={{ width:'100%', height:80, border:'1px solid #E5E7EB', borderRadius:10, padding:'10px 12px', fontSize:13, outline:'none', resize:'none', marginBottom:20, boxSizing:'border-box' }}/>
+              <textarea 
+                placeholder="More details (optional)..." 
+                value={reportDetails} 
+                onChange={e=>setReportDetails(e.target.value)} 
+                style={{ width:'100%', height:80, border:'none', background:'#F4F4F5', borderRadius:12, padding:'10px 14px', fontSize:13, outline:'none', resize:'none', marginBottom:20, boxSizing:'border-box', fontFamily:'"Plus Jakarta Sans", sans-serif' }}
+              />
               <div style={{ display:'flex', gap:10 }}>
-                <button onClick={()=>setShowReportModal(false)} style={{ flex:1, background:'#F3F4F6', border:'none', borderRadius:10, padding:12, fontSize:13, fontWeight:600, color:'#4B5563', cursor:'pointer' }}>Cancel</button>
-                <button onClick={handleReportSubmit} disabled={!reportReason} style={{ flex:2, background:'linear-gradient(135deg,#581C3F,#FF6A39)', border:'none', borderRadius:10, padding:12, fontSize:13, fontWeight:700, color:'white', cursor:reportReason?'pointer':'default', opacity:reportReason?1:0.6 }}>Submit & Unmatch</button>
+                <button onClick={()=>setShowReportModal(false)} style={{ flex:1, background:'#F4F4F5', border:'none', borderRadius:12, padding:12, fontSize:13, fontWeight:600, color:'#4B5563', cursor:'pointer' }}>Cancel</button>
+                <button onClick={handleReportSubmit} disabled={!reportReason} style={{ flex:2, background:'#FF5A36', border:'none', borderRadius:12, padding:12, fontSize:13, fontWeight:700, color:'white', cursor:reportReason?'pointer':'default', opacity:reportReason?1:0.6, boxShadow: reportReason ? '0 4px 14px rgba(255, 90, 54, 0.3)' : 'none' }}>Submit & Unmatch</button>
               </div>
             </div>
           </div>
