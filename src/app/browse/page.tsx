@@ -625,13 +625,10 @@ export default function BrowsePage() {
     try {
       if (localStorage.getItem('cupid_last_elite_date') === today) {
         showCupidAlert({
+          id: 'elite-daily-limit',
           title: 'Daily Limit Reached',
           message: 'You can only use 1 Elite Like every 24 hours. Resets at midnight.',
-          duration: 4000,
-        });
-        toast('You can only use 1 Elite Like every 24 hours. Resets at midnight.', {
-          icon: '⏳',
-          duration: 4000,
+          duration: 3800,
         });
         return;
       }

@@ -12,6 +12,9 @@ export interface CupidAlertOptions {
 
 const alertQueue: CupidAlertOptions[] = [];
 let isShowingAlert = false;
+let activeToastId: string | null = null;
+let activeAlertKey: string | null = null;
+let activeWatchdogTimer: any = null;
 
 function processNextAlert() {
   if (isShowingAlert) return;
@@ -21,12 +24,23 @@ function processNextAlert() {
   const item = alertQueue.shift()!;
 
   const duration = item.duration || 4000;
+  const toastId = item.id || `cupid-alert-${Date.now()}`;
+  const alertKey = item.id || `${item.title}_${item.message}`;
+
+  activeToastId = toastId;
+  activeAlertKey = alertKey;
 
   let hasEnded = false;
-  const cleanup = (toastId?: string) => {
+  const cleanup = (tId?: string) => {
     if (hasEnded) return;
     hasEnded = true;
-    if (toastId) toast.dismiss(toastId);
+    if (activeWatchdogTimer) {
+      clearTimeout(activeWatchdogTimer);
+      activeWatchdogTimer = null;
+    }
+    if (tId) toast.dismiss(tId);
+    activeToastId = null;
+    activeAlertKey = null;
     setTimeout(() => {
       isShowingAlert = false;
       processNextAlert();
@@ -42,12 +56,11 @@ function processNextAlert() {
         onDone={() => cleanup(t.id)}
       />
     ),
-    { duration }
+    { id: toastId, duration }
   );
 
-  // Safety watchdog: Guarantee queue resets even if toast is auto-dismissed without click/swipe
-  setTimeout(() => {
-    cleanup();
+  activeWatchdogTimer = setTimeout(() => {
+    cleanup(toastId);
   }, duration + 400);
 }
 
@@ -259,18 +272,55 @@ function SwipeableAlertCard({
  * Displays full readable message text.
  */
 export function showCupidAlert({
+  id,
   title,
   message,
   url,
   onClick,
   duration = 3800,
 }: CupidAlertOptions) {
+  const alertKey = id || `${title}_${message}`;
+
+  // If the same alert is currently visible on screen:
+  // "ek hi ko doobara refresh karke dikhado" -> Refresh in-place without creating a duplicate!
+  if (isShowingAlert && activeAlertKey === alertKey && activeToastId) {
+    if (activeWatchdogTimer) clearTimeout(activeWatchdogTimer);
+
+    const toastId = activeToastId;
+    toast.custom(
+      (t) => (
+        <SwipeableAlertCard
+          toastId={t.id}
+          visible={t.visible}
+          item={{ id, title, message, url, onClick, duration }}
+          onDone={() => {
+            if (activeToastId) toast.dismiss(activeToastId);
+            activeToastId = null;
+            activeAlertKey = null;
+            isShowingAlert = false;
+            processNextAlert();
+          }}
+        />
+      ),
+      { id: toastId, duration }
+    );
+
+    activeWatchdogTimer = setTimeout(() => {
+      if (activeToastId) toast.dismiss(activeToastId);
+      activeToastId = null;
+      activeAlertKey = null;
+      isShowingAlert = false;
+      processNextAlert();
+    }, duration + 400);
+    return;
+  }
+
   // Prevent exact duplicate notifications from queueing
   const isDuplicate = alertQueue.some(
-    (a) => a.title === title && a.message === message
+    (a) => (a.id || `${a.title}_${a.message}`) === alertKey
   );
   if (isDuplicate) return;
 
-  alertQueue.push({ title, message, url, onClick, duration });
+  alertQueue.push({ id, title, message, url, onClick, duration });
   processNextAlert();
 }
