@@ -96,6 +96,24 @@ export default function ChatPage() {
   const [swipeOffset, setSwipeOffset] = useState<number>(0);
   const touchStartX = useRef<number>(0);
 
+  // Track currently active chat so notifications are NEVER shown for the chat you are actively in
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).__activeChatMatchId = matchId;
+      try {
+        (window as any).CupidNativeBridge?.setActiveChatUrl?.('/chat/' + matchId);
+      } catch {}
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        (window as any).__activeChatMatchId = null;
+        try {
+          (window as any).CupidNativeBridge?.setActiveChatUrl?.(null);
+        } catch {}
+      }
+    };
+  }, [matchId]);
+
 
 
   /* scrollToBottom — MUST be before any useEffect that uses it */

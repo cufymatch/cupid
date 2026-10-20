@@ -128,46 +128,65 @@ export default function PushInitializer() {
       .on('broadcast', { event: 'notify' }, ({ payload }) => {
         const notifTag = 'msg_' + (payload.senderId ? (payload.senderId + '_' + Date.now()) : Date.now());
 
-        // 1. Native Android App notification bar
-        try {
-          if ((window as any).CupidNativeBridge?.showNativeNotification) {
-            (window as any).CupidNativeBridge.showNativeNotification(
-              payload.title || "Cupid",
-              payload.body || "New activity on your profile",
-              payload.url || "/matches",
-              notifTag
-            );
+        // 1. Check if user is ALREADY chatting with this person
+        const activeChatMatchId = typeof window !== 'undefined' ? (window as any).__activeChatMatchId : null;
+        const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+        const isCurrentChat = Boolean(
+          (activeChatMatchId && payload.url && payload.url.includes(activeChatMatchId)) ||
+          (currentPath.startsWith('/chat/') && payload.url && currentPath === payload.url)
+        );
+
+        if (isCurrentChat) {
+          // User is currently in this chat: do NOT show in-app or phone notifications!
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cupid-new-message-received', { detail: payload }));
           }
-        } catch {}
+          return;
+        }
 
-        // 2. Mobile Browser / PWA Phone Notification Bar (Service Worker)
-        try {
-          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
-            navigator.serviceWorker.ready.then((reg) => {
-              reg.showNotification(payload.title || "Cupid", {
-                body: payload.body || 'New activity on your profile',
-                icon: '/icon.png',
-                badge: '/icon.png',
-                tag: notifTag,
-                renotify: true,
-                data: {
-                  url: payload.url || '/matches',
-                  senderId: payload.senderId,
-                }
-              });
-            }).catch(() => {});
-          }
-        } catch {}
+        const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
 
-        // 3. Sleek In-app popup alert (clean, thin, no star, tap to open)
-        showCupidAlert({
-          title: payload.title || "Cupid",
-          message: payload.body || "New activity on your profile",
-          url: payload.url || "/matches",
-          duration: 3800,
-        });
+        // 2. If app is OPEN/ONLINE -> ONLY show internal in-app alert banner (one-by-one queued)
+        if (isAppVisible) {
+          showCupidAlert({
+            title: payload.title || "Cupid",
+            message: payload.body || "New activity on your profile",
+            url: payload.url || "/matches",
+            duration: 3800,
+          });
+        } else {
+          // 3. If app is MINIMIZED/BACKGROUNDED -> Deliver to Phone Status Bar
+          try {
+            if ((window as any).CupidNativeBridge?.showNativeNotification) {
+              (window as any).CupidNativeBridge.showNativeNotification(
+                payload.title || "Cupid",
+                payload.body || "New activity on your profile",
+                payload.url || "/matches",
+                notifTag
+              );
+            }
+          } catch {}
 
-        // 4. Dispatch live event so matches/chats page reloads instantly without delay
+          try {
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+              navigator.serviceWorker.ready.then((reg) => {
+                reg.showNotification(payload.title || "Cupid", {
+                  body: payload.body || 'New activity on your profile',
+                  icon: '/icon.png',
+                  badge: '/icon.png',
+                  tag: notifTag,
+                  renotify: true,
+                  data: {
+                    url: payload.url || '/matches',
+                    senderId: payload.senderId,
+                  }
+                });
+              }).catch(() => {});
+            }
+          } catch {}
+        }
+
+        // Dispatch live event so matches/chats page reloads instantly without delay
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('cupid-new-message-received', { detail: payload }));
           window.dispatchEvent(new CustomEvent('cupid-refresh-matches', { detail: payload }));
@@ -209,19 +228,21 @@ export default function PushInitializer() {
   }, [userId]);
 
   const handleMatchNotification = () => {
-    try {
-      // Native Android App notification
-      if ((window as any).CupidNativeBridge?.showNativeNotification) {
-        (window as any).CupidNativeBridge.showNativeNotification(
-          "Cupid • New Match",
-          "You have a new connection! Say hello on Cupid.",
-          "/matches",
-          "match_general"
-        );
-      }
-    } catch {}
+    const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    if (!isAppVisible) {
+      try {
+        if ((window as any).CupidNativeBridge?.showNativeNotification) {
+          (window as any).CupidNativeBridge.showNativeNotification(
+            "Cupid • New Match",
+            "You have a new connection! Say hello on Cupid.",
+            "/matches",
+            "match_general"
+          );
+        }
+      } catch {}
+    }
 
-    // In-app alert popup
+    // In-app alert popup (queued one by one, swipeable)
     showCupidAlert({
       title: "New Match",
       message: "You have a new connection! Open chats to say hello.",
@@ -235,19 +256,21 @@ export default function PushInitializer() {
   };
 
   const handleLikeNotification = () => {
-    try {
-      // Native Android App notification
-      if ((window as any).CupidNativeBridge?.showNativeNotification) {
-        (window as any).CupidNativeBridge.showNativeNotification(
-          "Cupid • New Like",
-          "Someone liked your profile on Cupid.",
-          "/matches?tab=likes",
-          "like_general"
-        );
-      }
-    } catch {}
+    const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    if (!isAppVisible) {
+      try {
+        if ((window as any).CupidNativeBridge?.showNativeNotification) {
+          (window as any).CupidNativeBridge.showNativeNotification(
+            "Cupid • New Like",
+            "Someone liked your profile on Cupid.",
+            "/matches?tab=likes",
+            "like_general"
+          );
+        }
+      } catch {}
+    }
 
-    // In-app alert popup
+    // In-app alert popup (queued one by one, swipeable)
     showCupidAlert({
       title: "New Like",
       message: "Someone just liked your profile on Cupid.",

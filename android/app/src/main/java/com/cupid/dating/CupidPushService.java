@@ -153,6 +153,17 @@ public class CupidPushService extends Service {
                                 String senderName = m.optString("senderName", "Someone");
                                 String content = m.optString("content", "Sent you a message");
                                 String matchId = m.optString("matchId", "");
+
+                                // If app is currently OPEN in foreground, webview shows sleek in-app alert!
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
+
+                                // If user is currently chatting with this person, do not notify!
+                                if (MainActivity.activeChatUrl != null && ("/chat/" + matchId).equals(MainActivity.activeChatUrl)) {
+                                    continue;
+                                }
+
                                 // Use message ID so every individual message is shown in the shade!
                                 postNotification(
                                     "Cupid • " + senderName,
@@ -172,6 +183,9 @@ public class CupidPushService extends Service {
                             String lId = l.getString("id");
                             if (!isAlreadyNotified("notified_like_ids", lId)) {
                                 markAsNotified("notified_like_ids", lId);
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
                                 String senderName = l.optString("senderName", "Someone");
                                 postNotification(
                                     "Cupid • New Like",
@@ -191,6 +205,9 @@ public class CupidPushService extends Service {
                             String matchRowId = match.getString("id");
                             if (!isAlreadyNotified("notified_match_ids", matchRowId)) {
                                 markAsNotified("notified_match_ids", matchRowId);
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
                                 String partnerName = match.optString("partnerName", "Someone");
                                 postNotification(
                                     "Cupid • New Match",

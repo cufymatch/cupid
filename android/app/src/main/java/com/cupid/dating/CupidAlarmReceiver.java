@@ -173,6 +173,17 @@ public class CupidAlarmReceiver extends BroadcastReceiver {
                                 String senderName = m.optString("senderName", "Someone");
                                 String content = m.optString("content", "Sent you a message");
                                 String matchId = m.optString("matchId", "");
+
+                                // If app is currently OPEN in foreground, webview shows sleek in-app alert!
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
+
+                                // If user is currently chatting with this person, do not notify!
+                                if (MainActivity.activeChatUrl != null && ("/chat/" + matchId).equals(MainActivity.activeChatUrl)) {
+                                    continue;
+                                }
+
                                 postNotification(
                                     context,
                                     "Cupid • " + senderName,
@@ -192,6 +203,9 @@ public class CupidAlarmReceiver extends BroadcastReceiver {
                             String lId = l.getString("id");
                             if (!isAlreadyNotified(prefs, "notified_like_ids", lId)) {
                                 markAsNotified(prefs, "notified_like_ids", lId);
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
                                 String senderName = l.optString("senderName", "Someone");
                                 postNotification(
                                     context,
@@ -212,6 +226,9 @@ public class CupidAlarmReceiver extends BroadcastReceiver {
                             String matchRowId = match.getString("id");
                             if (!isAlreadyNotified(prefs, "notified_match_ids", matchRowId)) {
                                 markAsNotified(prefs, "notified_match_ids", matchRowId);
+                                if (MainActivity.isAppInForeground) {
+                                    continue;
+                                }
                                 String partnerName = match.optString("partnerName", "Someone");
                                 postNotification(
                                     context,

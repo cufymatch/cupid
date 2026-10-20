@@ -53,6 +53,9 @@ import java.util.HashSet;
 
 public class MainActivity extends AppCompatActivity {
 
+    public static volatile boolean isAppInForeground = false;
+    public static volatile String activeChatUrl = null;
+
     private static final String APP_URL = "https://cupid-swipe.vercel.app?source=native_app";
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
     private static final int PERMISSIONS_REQUEST_CODE = 2001;
@@ -156,13 +159,12 @@ public class MainActivity extends AppCompatActivity {
                         startService(serviceIntent);
                     } catch (Exception ignored) {}
                     CupidAlarmReceiver.scheduleNext(MainActivity.this, 1000);
-                    runOnUiThread(MainActivity.this::checkBatteryOptimization);
                 }
             }
 
             @android.webkit.JavascriptInterface
-            public void requestBatteryOptimization() {
-                runOnUiThread(MainActivity.this::checkBatteryOptimization);
+            public void setActiveChatUrl(String url) {
+                activeChatUrl = url;
             }
 
             @android.webkit.JavascriptInterface
@@ -414,8 +416,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        isAppInForeground = true;
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        isAppInForeground = false;
         android.webkit.CookieManager.getInstance().flush();
     }
 
@@ -588,18 +597,6 @@ public class MainActivity extends AppCompatActivity {
         }, 1, 4, TimeUnit.SECONDS);
     }
 
-    public void checkBatteryOptimization() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                    intent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                }
-            } catch (Exception ignored) {}
-        }
-    }
 
     @Override
     protected void onDestroy() {
