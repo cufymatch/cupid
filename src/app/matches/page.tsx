@@ -79,6 +79,7 @@ export default function MatchesPage() {
   const [previewUser, setPreviewUser] = useState<any>(null);
   const [matchingProfileId, setMatchingProfileId] = useState<string | null>(null);
   const [matchAnimPhase, setMatchAnimPhase] = useState<'idle' | 'orange_down' | 'white_up'>('idle');
+  const [passingProfileIds, setPassingProfileIds] = useState<string[]>([]);
 
   const loadData = async () => {
     try {
@@ -464,14 +465,39 @@ export default function MatchesPage() {
     }, 1500);
   };
 
-  const handleSkipLike = async (profileId: string) => {
-    try {
-      await supabase.from('likes').delete().eq('from_user_id', profileId).eq('to_user_id', myId);
-      toast.success('Passed');
-      await loadData();
-    } catch {
-      toast.error('Failed to skip');
-    }
+  const handleSkipLike = (profileId: string) => {
+    // 1. Immediately trigger smooth exit animation
+    setPassingProfileIds(prev => (prev.includes(profileId) ? prev : [...prev, profileId]));
+
+    // 2. Background database deletion (silent, non-blocking)
+    (async () => {
+      try {
+        await supabase
+          .from('likes')
+          .delete()
+          .eq('from_user_id', profileId)
+          .eq('to_user_id', myId);
+      } catch (err) {
+        console.error('Error removing like in background:', err);
+      }
+    })();
+
+    // 3. Smoothly remove card from state after animation finishes
+    setTimeout(() => {
+      setLikesYou(prev => prev.filter(p => p.id !== profileId));
+      setPassingProfileIds(prev => prev.filter(id => id !== profileId));
+
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+            ...parsed,
+            likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profileId),
+          }));
+        }
+      } catch {}
+    }, 320);
   };
 
   const formatTime = (dateString: string) => {
@@ -1152,32 +1178,41 @@ export default function MatchesPage() {
                 }}>
                   {likesYou.map((profile) => {
                     const isMatching = matchingProfileId === profile.id;
+                    const isPassing = passingProfileIds.includes(profile.id);
                     const isVerified = profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
 
                     return (
                       <div
                         key={profile.id}
                         onClick={() => {
-                          if (!isMatching) router.push(`/profile/${profile.id}`);
+                          if (!isMatching && !isPassing) router.push(`/profile/${profile.id}`);
                         }}
                         style={{
                           position: 'relative',
                           aspectRatio: '1 / 1.28',
                           borderRadius: 20,
                           overflow: 'hidden',
-                          cursor: 'pointer',
+                          cursor: isPassing ? 'default' : 'pointer',
                           background: '#E5E7EB',
-                          boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08)',
+                          boxShadow: isPassing ? 'none' : '0 4px 18px rgba(0, 0, 0, 0.08)',
                           border: '1px solid rgba(28, 25, 23, 0.08)',
-                          transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                          transform: isPassing ? 'scale(0.8) translateY(32px) rotate(-6deg)' : 'translateY(0)',
+                          opacity: isPassing ? 0 : 1,
+                          filter: isPassing ? 'blur(6px)' : 'none',
+                          pointerEvents: (isMatching || isPassing) ? 'none' : 'auto',
+                          transition: 'transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, filter 0.3s ease, box-shadow 0.18s ease',
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.transform = 'translateY(-3px)';
-                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
+                          if (!isMatching && !isPassing) {
+                            e.currentTarget.style.transform = 'translateY(-3px)';
+                            e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
+                          }
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.transform = 'translateY(0)';
-                          e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
+                          if (!isMatching && !isPassing) {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
+                          }
                         }}
                       >
                         {/* Full Bleed Profile Photo */}
