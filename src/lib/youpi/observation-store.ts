@@ -203,7 +203,7 @@ export async function findAuthenticBankCredit(utr: string, expectedAmount: numbe
   if (cleanUtr.length !== 12) return null;
 
   const obs = await getObservationByUtr(cleanUtr);
-  if (obs && obs.attributionStatus === 'UNATTRIBUTED' && Math.abs(obs.amount - expectedAmount) < 1) {
+  if (obs && obs.attributionStatus === 'UNATTRIBUTED' && Math.abs(obs.amount - expectedAmount) < 0.5) {
     return obs;
   }
 
@@ -257,4 +257,83 @@ export async function claimBankCredit(observationIdOrUtr: string, userId: string
   }
 
   return true;
+}
+
+export interface VerificationAttempt {
+  userId: string;
+  amount: number;
+  checkedAt: string;
+}
+
+const CHECKOUTS_FILE = '_system/active_checkouts.json';
+
+/**
+ * Tracks active verification attempts in the last 5 minutes to detect collisions when multiple users pay the same amount.
+ * Returns the count of distinct users who have checked for this exact amount.
+ */
+export async function recordVerificationAttempt(userId: string, amount: number): Promise<number> {
+  const supabase = getSupabaseAdmin();
+  const now = Date.now();
+  const cutoff = now - 5 * 60 * 1000; // 5-minute active window for concurrent users
+
+  let attempts: VerificationAttempt[] = [];
+
+  if (supabase) {
+    try {
+      const { data } = await supabase.storage.from(STORAGE_BUCKET).download(CHECKOUTS_FILE);
+      if (data) {
+        const text = await data.text();
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) attempts = parsed;
+      }
+    } catch {}
+  }
+
+  // Filter last 15 mins
+  attempts = attempts.filter(a => new Date(a.checkedAt).getTime() > cutoff);
+
+  // Add or update this user's check timestamp
+  const existingIdx = attempts.findIndex(a => a.userId === userId && Math.abs(a.amount - amount) < 0.5);
+  if (existingIdx !== -1) {
+    attempts[existingIdx].checkedAt = new Date().toISOString();
+  } else {
+    attempts.push({ userId, amount, checkedAt: new Date().toISOString() });
+  }
+
+  if (supabase) {
+    try {
+      await supabase.storage.from(STORAGE_BUCKET).upload(CHECKOUTS_FILE, Buffer.from(JSON.stringify(attempts)), {
+        contentType: 'application/json',
+        upsert: true,
+      });
+    } catch (err) {
+      console.warn('[ObservationStore] Error saving active checkout:', err);
+    }
+  }
+
+  // Count distinct users who checked this exact amount
+  const distinctUsers = new Set(
+    attempts.filter(a => Math.abs(a.amount - amount) < 0.5).map(a => a.userId)
+  );
+
+  return distinctUsers.size;
+}
+
+/**
+ * Clears user from active checkout attempts after successful verification
+ */
+export async function clearVerificationAttempt(userId: string): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return;
+  try {
+    const { data } = await supabase.storage.from(STORAGE_BUCKET).download(CHECKOUTS_FILE);
+    if (data) {
+      const parsed: VerificationAttempt[] = JSON.parse(await data.text());
+      const updated = parsed.filter(a => a.userId !== userId);
+      await supabase.storage.from(STORAGE_BUCKET).upload(CHECKOUTS_FILE, Buffer.from(JSON.stringify(updated)), {
+        contentType: 'application/json',
+        upsert: true,
+      });
+    }
+  } catch {}
 }

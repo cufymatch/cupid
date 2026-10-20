@@ -161,6 +161,16 @@ export default function PaymentPage() {
     return () => clearInterval(timer);
   }, [userId]);
 
+  // Register checkout presence for collision detection when viewing plan
+  useEffect(() => {
+    if (!userId || !activePlan?.price) return;
+    fetch('/api/payment/checkout-presence', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, amount: activePlan.price }),
+    }).catch(() => {});
+  }, [userId, activePlan?.price]);
+
   const formatTimer = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -174,7 +184,7 @@ export default function PaymentPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification (Smart Hybrid)
+  // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification (Smart Progressive Verification)
   const handlePaymentDoneCheck = async () => {
     const cleanDigits = utrInput.replace(/\D/g, '');
     if (cleanDigits && cleanDigits.length !== 12) {
@@ -204,18 +214,29 @@ export default function PaymentPage() {
       const data = await res.json();
 
       if (!res.ok || !data.verified) {
-        // Bank credit observation not detected yet or collision detected
         setTimeout(() => {
           setShowProcessingModal(false);
           setVerificationError(
             data.message || 'Payment has not been confirmed by the bank yet. Please upload your payment screenshot below so the admin can verify and approve your account.'
           );
-          if (data.requiresUtr) {
+
+          if (data.fallbackToScreenshot) {
+            // UTR failed or not found in bank SMS -> Open screenshot form immediately
+            setShowScreenshotForm(true);
+            setTimeout(() => {
+              document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+          } else if (data.requiresUtr) {
+            // Collision or UTR needed
             setHighlightUtr(true);
-            document.getElementById('utr-input-box')?.scrollIntoView({ behavior: 'smooth' });
+            setTimeout(() => {
+              document.getElementById('utr-input-box')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
           } else {
             setShowScreenshotForm(true);
-            document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+            setTimeout(() => {
+              document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
           }
         }, 1200);
         return;
@@ -519,7 +540,7 @@ export default function PaymentPage() {
                   id="utr-input-box"
                   className={`bg-white/90 border-2 rounded-2xl p-4 shadow-sm text-left transition-all duration-300 ${
                     highlightUtr
-                      ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/50'
+                      ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/70'
                       : 'border-[#FF6A39]/30'
                   }`}
                 >
@@ -531,6 +552,14 @@ export default function PaymentPage() {
                       {utrInput ? 'Direct UTR Match' : '1-Tap Auto-Match'}
                     </span>
                   </div>
+
+                  {highlightUtr && (
+                    <div className="mb-2.5 p-2.5 rounded-xl bg-orange-100 border border-orange-300 text-orange-950 text-xs font-bold flex items-center gap-1.5 animate-pulse">
+                      <AlertCircle size={15} className="text-[#FF6A39] flex-shrink-0" />
+                      <span>Payment confirm karne ke liye apni PhonePe/GPay receipt se 12-digit UTR enter karein.</span>
+                    </div>
+                  )}
+
                   <div className="relative">
                     <input
                       type="text"
@@ -540,7 +569,7 @@ export default function PaymentPage() {
                         setUtrInput(e.target.value.replace(/\D/g, ''));
                         if (highlightUtr) setHighlightUtr(false);
                       }}
-                      placeholder="e.g. 429381928391 (Optional for single payment)"
+                      placeholder="e.g. 429381928391 (Optional - single payment me direct tap karein)"
                       className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
                     />
                     {utrInput.length === 12 && (
@@ -551,7 +580,7 @@ export default function PaymentPage() {
                     )}
                   </div>
                   <p className="text-[10px] text-[#1C1917]/60 mt-1.5 leading-relaxed">
-                    You can tap <strong>Verify Payment</strong> directly! If multiple payments happen at the same time, enter the 12-digit <strong>UPI Ref ID / UTR</strong> from your receipt to identify yours.
+                    Aap direct <strong>Payment Done</strong> button daba sakte hain! Agar exact ₹{activePlan.price} ki payment aayi hogi to bina UTR type kare account turant live ho jaega.
                   </p>
                 </div>
 
@@ -584,12 +613,17 @@ export default function PaymentPage() {
                 )}
 
                 {/* Screenshot Upload Card (Always available / Auto-expanded on check failure) */}
-                <div id="screenshot-section" className="p-5 rounded-3xl bg-white/80 border-2 border-[#FF6A39]/30 text-left shadow-md">
+                <div
+                  id="screenshot-section"
+                  className={`p-5 rounded-3xl bg-white/80 border-2 text-left shadow-md transition-all duration-300 ${
+                    verificationError ? 'border-amber-400 ring-4 ring-amber-100 bg-amber-50/30' : 'border-[#FF6A39]/30'
+                  }`}
+                >
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <Camera size={16} className="text-[#FF6A39]" />
                       <h3 className="font-serif text-sm font-extrabold text-[#1C1917]">
-                        Upload Payment Screenshot (Admin Approval)
+                        Upload Payment Screenshot (Fallback / Admin Approval)
                       </h3>
                     </div>
                     {!showScreenshotForm && (
@@ -603,7 +637,7 @@ export default function PaymentPage() {
                     )}
                   </div>
                   <p className="text-[11px] text-[#1C1917]/60 mb-3">
-                    If bank check is delayed or not detected automatically, simply upload your payment receipt screenshot. The admin will verify and approve your profile from the backend.
+                    Agar bank SMS aane me delay ho ya UTR match na ho paye, to payment receipt ka screenshot upload karein. Admin 5 minute me verify karke approve kardega.
                   </p>
 
                   {(showScreenshotForm || verificationError) && (
