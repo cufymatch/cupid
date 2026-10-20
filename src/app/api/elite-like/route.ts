@@ -125,13 +125,13 @@ export async function POST(req: NextRequest) {
       let notifType = 'like';
 
       if (isMatch) {
-        notifTitle = 'Cupid • You Matched! 💕';
-        notifBody = `You and ${senderName} liked each other! Start talking on Cupid.`;
+        notifTitle = 'Cupid • New Match';
+        notifBody = `You and ${senderName} matched`;
         notifUrl = matchId ? `/chat/${matchId}` : '/matches';
         notifType = 'match';
       } else {
-        notifTitle = 'Cupid • New Elite Like! ✨';
-        notifBody = `${senderName} sent you an Elite Like with ${safeScore}% Interest!`;
+        notifTitle = 'Cupid • New Elite Like';
+        notifBody = `${senderName} sent you an Elite Like (${safeScore}% interest)`;
         notifUrl = '/matches?tab=likes';
         notifType = 'like';
       }

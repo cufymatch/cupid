@@ -179,13 +179,16 @@ export default function ChatPage() {
           setTimeout(() => scrollToBottom(true), 50);
         }));
 
-        // 4. If otherUser not cached, fetch in background (non-blocking)
-        if (!sessionStorage.getItem('cupid_matches_data')) {
+        // 4. If otherUser not cached or loaded, fetch from database (guaranteed)
+        if (!otherUserRef.current) {
           const matchRes = await supabase.from('matches').select('*').eq('id', matchId).single();
           if (matchRes.data) {
             const otherId = matchRes.data.user1_id === user.id ? matchRes.data.user2_id : matchRes.data.user1_id;
             const { data: profile } = await supabase.from('profiles').select('id,full_name,photos,city,occupation').eq('id', otherId).single();
-            if (profile) setOtherUser(profile);
+            if (profile) {
+              setOtherUser(profile);
+              otherUserRef.current = profile;
+            }
           }
         }
 
@@ -337,11 +340,12 @@ export default function ChatPage() {
       if (insertError) throw insertError;
       setMessages(prev => prev.map(m => m.id === tempId ? { ...insertedMsg, clientKey: tempId } : m));
 
-      if (otherUser?.id) {
+      const targetRecipientId = otherUserRef.current?.id || otherUser?.id;
+      if (targetRecipientId) {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recipientId: otherUser.id, senderId: myId, type: 'message', senderName: myName, content: 'Sent you a sticker', url: `/chat/${matchId}` })
+          body: JSON.stringify({ recipientId: targetRecipientId, senderId: myId, type: 'message', senderName: myName, content: 'Sent you a sticker', url: `/chat/${matchId}` })
         }).catch(() => {});
       }
     } catch (err: any) {
@@ -391,11 +395,12 @@ export default function ChatPage() {
       if (insertError) throw insertError;
       setMessages(prev => prev.map(m => m.id === tempId ? { ...insertedMsg, clientKey: tempId } : m));
 
-      if (otherUser?.id) {
+      const targetRecipientId = otherUserRef.current?.id || otherUser?.id;
+      if (targetRecipientId) {
         fetch('/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recipientId: otherUser.id, senderId: myId, type: 'message', senderName: myName, content, url: `/chat/${matchId}` })
+          body: JSON.stringify({ recipientId: targetRecipientId, senderId: myId, type: 'message', senderName: myName, content, url: `/chat/${matchId}` })
         }).catch(() => {});
       }
     } catch (err: any) {

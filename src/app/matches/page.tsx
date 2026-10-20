@@ -100,11 +100,10 @@ export default function MatchesPage() {
       setMyId(user.id);
 
       // Run independent user profile & initial checks in parallel with core matches/likes data
-      const [meRes, matchesRes, likesRes, unreadRes] = await Promise.all([
+      const [meRes, matchesRes, likesRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('matches').select('*').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`).order('created_at', { ascending: false }),
         supabase.from('likes').select('*').eq('to_user_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('messages').select('match_id, id').neq('sender_id', user.id).eq('read', false)
       ]);
 
       const me = meRes.data;
@@ -118,29 +117,31 @@ export default function MatchesPage() {
 
       const rawMatches = matchesRes.data || [];
       const rawLikes = likesRes.data || [];
-      const unreadMessages = unreadRes.data || [];
-
-      const unreadCounts: { [key: string]: number } = {};
-      unreadMessages.forEach((msg: any) => {
-        unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
-      });
 
       // Gather all partner and liker IDs
       const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
       const likerIds = rawLikes.map((l: any) => l.from_user_id);
       const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
-
       const matchIds = rawMatches.map((m: any) => m.id);
 
-      // Fetch latest messages and profiles in parallel
-      const [latestMsgsRes, profilesRes] = await Promise.all([
+      // Fetch latest messages, unread counts accurately per match, and profiles in parallel
+      const [latestMsgsRes, unreadRes, profilesRes] = await Promise.all([
         matchIds.length > 0
           ? supabase.from('messages').select('id, match_id, created_at, content, sender_id').in('match_id', matchIds).order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
+        matchIds.length > 0
+          ? supabase.from('messages').select('match_id, id').in('match_id', matchIds).neq('sender_id', user.id).eq('read', false)
           : Promise.resolve({ data: [] }),
         allUserIds.length > 0
           ? supabase.from('profiles').select('id, full_name, age, gender, city, occupation, photos, bio, prompts').in('id', allUserIds)
           : Promise.resolve({ data: [] })
       ]);
+
+      const unreadMessages = unreadRes.data || [];
+      const unreadCounts: { [key: string]: number } = {};
+      unreadMessages.forEach((msg: any) => {
+        unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
+      });
 
       const latestMsgs = latestMsgsRes.data || [];
       const profilesData = profilesRes.data || [];
@@ -160,16 +161,24 @@ export default function MatchesPage() {
       const enrichedMatches = rawMatches.map((m: any) => {
         const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
         const latestMsg = latestMessagesMap[m.id] || null;
+        const otherProf = profilesMap[otherId] || {
+          id: otherId,
+          full_name: 'Cupid Match',
+          age: '',
+          city: '',
+          occupation: '',
+          photos: [],
+        };
         return {
           ...m,
-          other: profilesMap[otherId] || null,
+          other: otherProf,
           unreadCount: unreadCounts[m.id] || 0,
           latestMessage: latestMsg,
           sortTime: latestMsg ? new Date(latestMsg.created_at).getTime() : new Date(m.created_at).getTime(),
         };
-      }).filter((m: any) => m.other !== null);
+      });
 
-      // Sort by sortTime descending
+      // Sort by sortTime descending so most active conversation is at the top
       enrichedMatches.sort((a: any, b: any) => b.sortTime - a.sortTime);
 
       setMatches(enrichedMatches);
@@ -274,6 +283,60 @@ export default function MatchesPage() {
     };
     window.addEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
 
+    // Live refresh event from push notifications & global broadcasts
+    const handleRefreshEvent = () => {
+      loadData();
+    };
+    window.addEventListener('cupid-refresh-matches', handleRefreshEvent);
+
+    // Instant optimistic update on incoming message from broadcast
+    const handleNewMessageEvent = (e: any) => {
+      const payload = e.detail;
+      if (payload && payload.type === 'message') {
+        setMatches(prevMatches => {
+          let matched = false;
+          const updated = prevMatches.map(m => {
+            const isMatch = (payload.url && payload.url.includes(m.id)) ||
+                            (payload.senderId && (m.user1_id === payload.senderId || m.user2_id === payload.senderId));
+            if (isMatch) {
+              matched = true;
+              return {
+                ...m,
+                latestMessage: {
+                  id: 'incoming-' + Date.now(),
+                  content: payload.body || 'New message',
+                  sender_id: payload.senderId,
+                  created_at: new Date().toISOString()
+                },
+                unreadCount: (m.unreadCount || 0) + 1,
+                sortTime: Date.now()
+              };
+            }
+            return m;
+          });
+          if (matched) {
+            return updated.sort((a, b) => b.sortTime - a.sortTime);
+          }
+          return prevMatches;
+        });
+      }
+      loadData();
+    };
+    window.addEventListener('cupid-new-message-received', handleNewMessageEvent);
+
+    // Re-sync when user returns to app/tab
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Periodic gentle refresh every 10 seconds to keep chats live
+    const intervalTimer = setInterval(() => {
+      loadData();
+    }, 10000);
+
     // 2. Fetch fresh data in the background
     loadData();
 
@@ -303,6 +366,10 @@ export default function MatchesPage() {
     return () => {
       window.removeEventListener('popstate', syncTabFromUrl);
       window.removeEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
+      window.removeEventListener('cupid-refresh-matches', handleRefreshEvent);
+      window.removeEventListener('cupid-new-message-received', handleNewMessageEvent);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(intervalTimer);
       supabase.removeChannel(dbSub);
       if (presenceChannel) supabase.removeChannel(presenceChannel);
     };

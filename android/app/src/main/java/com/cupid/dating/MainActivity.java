@@ -159,7 +159,12 @@ public class MainActivity extends AppCompatActivity {
 
             @android.webkit.JavascriptInterface
             public void showNativeNotification(String title, String body, String url) {
-                postNativeNotification(title, body, url);
+                postNativeNotification(title, body, url, null);
+            }
+
+            @android.webkit.JavascriptInterface
+            public void showNativeNotification(String title, String body, String url, String tag) {
+                postNativeNotification(title, body, url, tag);
             }
         }, "CupidNativeBridge");
 
@@ -365,6 +370,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void postNativeNotification(String title, String body, String url) {
+        postNativeNotification(title, body, url, null);
+    }
+
+    public void postNativeNotification(String title, String body, String url, String tag) {
         runOnUiThread(() -> {
             try {
                 createNotificationChannel();
@@ -373,9 +382,13 @@ public class MainActivity extends AppCompatActivity {
                     intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
                 }
                 intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+                String safeTag = (tag != null && !tag.isEmpty()) ? tag : "cupid_general";
+                int notifId = Math.abs(safeTag.hashCode());
+
                 PendingIntent pendingIntent = PendingIntent.getActivity(
                     MainActivity.this,
-                    (int) System.currentTimeMillis(),
+                    notifId,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
                 );
@@ -392,7 +405,8 @@ public class MainActivity extends AppCompatActivity {
                 NotificationManagerCompat notificationManager = NotificationManagerCompat.from(MainActivity.this);
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || 
                     ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-                    notificationManager.notify((int) System.currentTimeMillis(), builder.build());
+                    // Group multiple messages from the same sender in one notification slot
+                    notificationManager.notify(safeTag, notifId, builder.build());
                 }
             } catch (Exception e) {
                 e.printStackTrace();
@@ -429,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
 
                     JSONObject json = new JSONObject(response.toString());
                     if (json.optBoolean("success", false)) {
-                        // 1. Process Messages
+                        // 1. Process Messages (Grouped by sender)
                         JSONArray messages = json.optJSONArray("messages");
                         if (messages != null && messages.length() > 0) {
                             for (int i = 0; i < messages.length(); i++) {
@@ -437,10 +451,11 @@ public class MainActivity extends AppCompatActivity {
                                 String mId = m.getString("id");
                                 if (!notifiedMsgIds.contains(mId)) {
                                     notifiedMsgIds.add(mId);
+                                    String senderId = m.optString("senderId", "unknown");
                                     String senderName = m.optString("senderName", "Someone");
                                     String content = m.optString("content", "Sent you a message");
                                     String matchId = m.optString("matchId", "");
-                                    postNativeNotification("Cupid • " + senderName, content, "/chat/" + matchId);
+                                    postNativeNotification("Cupid • " + senderName, content, "/chat/" + matchId, "sender_" + senderId);
                                 }
                             }
                         }
@@ -453,8 +468,9 @@ public class MainActivity extends AppCompatActivity {
                                 String lId = l.getString("id");
                                 if (!notifiedLikeIds.contains(lId)) {
                                     notifiedLikeIds.add(lId);
+                                    String senderId = l.optString("senderId", "unknown");
                                     String senderName = l.optString("senderName", "Someone");
-                                    postNativeNotification("Cupid • New Like! ✨", senderName + " liked your profile!", "/matches?tab=likes");
+                                    postNativeNotification("Cupid • New Like", senderName + " liked your profile", "/matches?tab=likes", "like_" + senderId);
                                 }
                             }
                         }
@@ -467,8 +483,9 @@ public class MainActivity extends AppCompatActivity {
                                 String matchRowId = match.getString("id");
                                 if (!notifiedMatchIds.contains(matchRowId)) {
                                     notifiedMatchIds.add(matchRowId);
+                                    String partnerId = match.optString("partnerId", "unknown");
                                     String partnerName = match.optString("partnerName", "Someone");
-                                    postNativeNotification("Cupid • You Matched! 💕", "You and " + partnerName + " liked each other!", "/chat/" + matchRowId);
+                                    postNativeNotification("Cupid • New Match", "You and " + partnerName + " matched", "/chat/" + matchRowId, "match_" + matchRowId);
                                 }
                             }
                         }

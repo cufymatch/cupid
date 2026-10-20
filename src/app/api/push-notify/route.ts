@@ -83,13 +83,13 @@ export async function POST(req: NextRequest) {
 
     switch (type) {
       case 'like':
-        title = 'Cupid • New Like! ✨';
-        body = `${senderRealName} liked your profile! Open Cupid to connect.`;
-        targetUrl = '/browse';
+        title = 'Cupid • New Like';
+        body = `${senderRealName} liked your profile`;
+        targetUrl = '/matches?tab=likes';
         break;
       case 'match':
-        title = "Cupid • You Matched! 💕";
-        body = `You and ${senderRealName} liked each other! Start talking on Cupid.`;
+        title = "Cupid • New Match";
+        body = `You and ${senderRealName} matched`;
         targetUrl = matchExist?.id ? `/chat/${matchExist.id}` : (url || '/matches');
         break;
       case 'message':
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
         break;
       case 'unmatch':
         title = 'Cupid • Connection Update';
-        body = `${senderRealName} unmatched with you.`;
+        body = `${senderRealName} unmatched with you`;
         targetUrl = '/matches';
         break;
       default:

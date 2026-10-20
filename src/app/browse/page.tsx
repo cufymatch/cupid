@@ -609,8 +609,7 @@ export default function BrowsePage() {
       if (localStorage.getItem('cupid_last_elite_date') === today) {
         showCupidAlert({
           title: 'Daily limit reached',
-          message: 'You get 1 free Elite Like every day. Resets at midnight ✨',
-          icon: '⏳',
+          message: 'You get 1 free Elite Like every day. Resets at midnight.',
           duration: 3800,
         });
         return;
