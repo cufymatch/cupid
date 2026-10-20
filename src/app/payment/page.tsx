@@ -38,6 +38,7 @@ export default function PaymentPage() {
   const [autoApproved, setAutoApproved] = useState(false);
   const [showProcessingModal, setShowProcessingModal] = useState(false);
   const [utrInput, setUtrInput] = useState('');
+  const [highlightUtr, setHighlightUtr] = useState(false);
 
   // Screenshot Upload State
   const [showScreenshotForm, setShowScreenshotForm] = useState(false);
@@ -173,21 +174,18 @@ export default function PaymentPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification
+  // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification (Smart Hybrid)
   const handlePaymentDoneCheck = async () => {
     const cleanDigits = utrInput.replace(/\D/g, '');
-    if (!cleanDigits) {
-      toast.error('Please enter the 12-digit UPI Ref ID / UTR from your payment receipt.');
-      return;
-    }
-    if (cleanDigits.length !== 12) {
-      toast.error('UPI Ref ID / UTR must be exactly 12 digits.');
+    if (cleanDigits && cleanDigits.length !== 12) {
+      toast.error('If providing UPI Ref ID / UTR, it must be exactly 12 digits.');
       return;
     }
 
     setCheckingPayment(true);
     setShowProcessingModal(true);
     setVerificationError(null);
+    setHighlightUtr(false);
 
     try {
       const res = await fetch('/api/payment/verify-upi', {
@@ -199,23 +197,26 @@ export default function PaymentPage() {
           planId: activePlan.id,
           amount: activePlan.price,
           orderId,
-          utr: cleanDigits,
+          utr: cleanDigits || undefined,
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.verified) {
-        // Bank credit observation not detected yet
+        // Bank credit observation not detected yet or collision detected
         setTimeout(() => {
           setShowProcessingModal(false);
           setVerificationError(
             data.message || 'Payment has not been confirmed by the bank yet. Please upload your payment screenshot below so the admin can verify and approve your account.'
           );
-          setShowScreenshotForm(true);
-          setTimeout(() => {
+          if (data.requiresUtr) {
+            setHighlightUtr(true);
+            document.getElementById('utr-input-box')?.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            setShowScreenshotForm(true);
             document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
-          }, 150);
+          }
         }, 1200);
         return;
       }
@@ -514,13 +515,20 @@ export default function PaymentPage() {
               {/* Step 3: Payment Verification & Resolution */}
               <div className="space-y-4">
                 {/* 12-Digit UTR Input Box */}
-                <div className="bg-white/90 border-2 border-[#FF6A39]/30 rounded-2xl p-4 shadow-sm text-left">
+                <div
+                  id="utr-input-box"
+                  className={`bg-white/90 border-2 rounded-2xl p-4 shadow-sm text-left transition-all duration-300 ${
+                    highlightUtr
+                      ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/50'
+                      : 'border-[#FF6A39]/30'
+                  }`}
+                >
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/80">
-                      Step 3: Enter 12-Digit UPI Ref / UTR No.
+                      Step 3: Auto-Verify Payment
                     </label>
                     <span className="text-[10px] font-bold text-[#FF6A39] bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                      Auto-Verifies in 1s
+                      {utrInput ? 'Direct UTR Match' : '1-Tap Auto-Match'}
                     </span>
                   </div>
                   <div className="relative">
@@ -528,8 +536,11 @@ export default function PaymentPage() {
                       type="text"
                       maxLength={12}
                       value={utrInput}
-                      onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, ''))}
-                      placeholder="e.g. 429381928391"
+                      onChange={(e) => {
+                        setUtrInput(e.target.value.replace(/\D/g, ''));
+                        if (highlightUtr) setHighlightUtr(false);
+                      }}
+                      placeholder="e.g. 429381928391 (Optional for single payment)"
                       className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
                     />
                     {utrInput.length === 12 && (
@@ -540,7 +551,7 @@ export default function PaymentPage() {
                     )}
                   </div>
                   <p className="text-[10px] text-[#1C1917]/60 mt-1.5 leading-relaxed">
-                    Open your <strong>PhonePe / Google Pay / Paytm</strong> receipt screen and copy the 12-digit number labeled <strong>"UPI Ref ID"</strong> or <strong>"UTR"</strong>.
+                    You can tap <strong>Verify Payment</strong> directly! If multiple payments happen at the same time, enter the 12-digit <strong>UPI Ref ID / UTR</strong> from your receipt to identify yours.
                   </p>
                 </div>
 
@@ -559,7 +570,7 @@ export default function PaymentPage() {
                   ) : (
                     <>
                       <CheckCircle2 size={18} />
-                      <span>Verify UTR & Activate Account</span>
+                      <span>{utrInput ? 'Verify UTR & Activate Account' : 'Payment Done — Check Payment Status'}</span>
                     </>
                   )}
                 </button>

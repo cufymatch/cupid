@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { findAuthenticBankCredit, claimBankCredit } from '@/lib/youpi/observation-store';
+import { getAllObservations, findAuthenticBankCredit, claimBankCredit } from '@/lib/youpi/observation-store';
 
 const PLAN_DAYS: Record<string, number> = {
   '1day': 1,
@@ -25,14 +25,6 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanUtr = utr ? String(utr).trim().replace(/\D/g, '') : null;
-    if (!cleanUtr || cleanUtr.length !== 12) {
-      return NextResponse.json({
-        verified: false,
-        autoApproved: false,
-        message: 'Please enter the valid 12-digit UPI Reference / UTR number from your payment receipt.'
-      }, { status: 400 });
-    }
-
     const expectedAmount = Number(amount) || 249;
 
     const supabaseAdmin = createClient(
@@ -57,40 +49,81 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Profile not found. Please log in first.' }, { status: 404 });
     }
 
-    // 2. Anti-fraud check: Prevent duplicate UTR redemption
-    const { data: duplicateCheck } = await supabaseAdmin
-      .from('profiles')
-      .select('id, prompts')
-      .neq('id', profile.id);
+    let matchedObs: any = null;
 
-    if (duplicateCheck && duplicateCheck.length > 0) {
-      const isDuplicate = duplicateCheck.some((p: any) => {
-        const existingUtr = p.prompts?.find((pr: any) => pr.question === '_metadata_utr')?.answer;
-        return existingUtr === cleanUtr;
-      });
-      if (isDuplicate) {
+    // 2. YOUPI-PG ATTRIBUTION: UTR-Specific Matching vs Smart 1-Tap Auto-Match
+    if (cleanUtr && cleanUtr.length === 12) {
+      // User provided 12-digit UTR -> Exact match mode
+      // Prevent duplicate UTR redemption
+      const { data: duplicateCheck } = await supabaseAdmin
+        .from('profiles')
+        .select('id, prompts')
+        .neq('id', profile.id);
+
+      if (duplicateCheck && duplicateCheck.length > 0) {
+        const isDuplicate = duplicateCheck.some((p: any) => {
+          const existingUtr = p.prompts?.find((pr: any) => pr.question === '_metadata_utr')?.answer;
+          return existingUtr === cleanUtr;
+        });
+        if (isDuplicate) {
+          return NextResponse.json({
+            verified: false,
+            autoApproved: false,
+            requiresUtr: true,
+            message: 'This 12-digit UTR has already been redeemed on another account. If you believe this is an error, please upload your screenshot for admin review.'
+          }, { status: 409 });
+        }
+      }
+
+      matchedObs = await findAuthenticBankCredit(cleanUtr, expectedAmount);
+
+      if (!matchedObs) {
         return NextResponse.json({
           verified: false,
           autoApproved: false,
-          message: 'This 12-digit UTR has already been redeemed on another account. If you believe this is an error, please upload your screenshot for admin review.'
-        }, { status: 409 });
+          requiresUtr: true,
+          message: `Payment of ₹${expectedAmount} with UTR ${cleanUtr} has not been detected in bank records yet. If you just paid, please wait 30 seconds for your bank SMS to sync, or upload your payment screenshot below.`
+        }, { status: 422 });
       }
+
+    } else {
+      // User did NOT enter UTR -> Try intelligent zero-typing auto-match
+      const observations = await getAllObservations();
+      const nowMs = Date.now();
+
+      // Find un-attributed bank credits matching this exact amount received in the last 15 minutes
+      const candidates = observations.filter(o => 
+        o.attributionStatus === 'UNATTRIBUTED' &&
+        Math.abs(o.amount - expectedAmount) < 1 &&
+        (nowMs - new Date(o.observedAt).getTime() <= 15 * 60 * 1000)
+      );
+
+      if (candidates.length === 0) {
+        return NextResponse.json({
+          verified: false,
+          autoApproved: false,
+          requiresUtr: true,
+          message: `Payment of ₹${expectedAmount} not detected in bank records yet. If you just paid, please enter your 12-digit UPI Ref ID / UTR or upload your payment screenshot below.`
+        }, { status: 422 });
+      }
+
+      if (candidates.length > 1) {
+        // ⚠️ COLLISION / MULTIPLE PAYMENTS DETECTED:
+        // 2 or more users paid around the same time. Require UTR to safely attribute!
+        return NextResponse.json({
+          verified: false,
+          autoApproved: false,
+          requiresUtr: true,
+          collisionDetected: true,
+          message: `Multiple payments of ₹${expectedAmount} detected in bank records. Please enter the 12-digit UPI Ref ID / UTR from your payment receipt to identify your payment.`
+        }, { status: 422 });
+      }
+
+      // Exactly 1 unambiguous un-attributed payment exists -> Auto-claim with zero input!
+      matchedObs = candidates[0];
     }
 
-    // 3. YOUPI-PG ATTRIBUTION CHECK:
-    // Look for authentic un-attributed bank credit matching this EXACT 12-digit UTR & exact Amount
-    const matchedObs = await findAuthenticBankCredit(cleanUtr, expectedAmount);
-
-    if (!matchedObs) {
-      // ⚠️ DO NOT AUTO-APPROVE! Bank credit not detected yet.
-      return NextResponse.json({
-        verified: false,
-        autoApproved: false,
-        message: `Payment of ₹${expectedAmount} with UTR ${cleanUtr} has not been detected in bank records yet. If you just paid, please wait 30 seconds for bank SMS to sync and try again, or upload your payment screenshot below for manual admin approval.`
-      }, { status: 422 });
-    }
-
-    // 4. Authentic Bank Observation found -> Claim it exclusively for this profile
+    // 3. Authentic Bank Observation found -> Claim it exclusively for this profile
     await claimBankCredit(matchedObs.id, profile.id);
 
     // 4. Calculate expiration
