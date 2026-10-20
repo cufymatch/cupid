@@ -140,54 +140,58 @@ export default function MatchModal({
           </button>
 
           {/* ───────────────────────────────────────────────────────────────────────── */}
-          {/* Dual Overlapping Tilted Photo Cards (Matching User's Reference Screenshot) */}
           {/* ───────────────────────────────────────────────────────────────────────── */}
-          <div className="relative flex items-center justify-center mt-2 mb-6 sm:mb-7 w-full h-[240px] sm:h-[265px]">
-            {/* Left Card: Current User (Tilted Left) */}
+          {/* Dual Balanced Fan-Out Photo Cards (Both Users Fully Visible) */}
+          {/* ───────────────────────────────────────────────────────────────────────── */}
+          <div className="relative flex items-center justify-center mt-2 mb-6 sm:mb-7 w-full h-[215px] sm:h-[240px]">
+            {/* Left Card: Current User (Tilted Left, Offset to Left) */}
             <motion.div
-              initial={{ opacity: 0, x: -40, rotate: -14 }}
-              animate={{ opacity: 1, x: -16, rotate: -7 }}
+              initial={{ opacity: 0, x: -70, rotate: -12, scale: 0.92 }}
+              animate={{ opacity: 1, x: -50, rotate: -6, scale: 1 }}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute w-[145px] sm:w-[165px] h-[210px] sm:h-[235px] rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_16px_36px_rgba(28,25,23,0.18)] z-10"
+              className="absolute w-[130px] sm:w-[145px] h-[190px] sm:h-[212px] rounded-[24px] sm:rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_12px_32px_rgba(28,25,23,0.18)] z-10"
             >
               <img
                 src={userPhoto}
                 alt="You"
                 className="w-full h-full object-cover object-center"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/photos/front2.jpg';
+                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80';
                 }}
               />
             </motion.div>
 
-            {/* Right Card: Matched User (Tilted Right, Overlapping Left Card) */}
+            {/* Right Card: Matched User (Tilted Right, Offset to Right) */}
             <motion.div
-              initial={{ opacity: 0, x: 40, rotate: 14 }}
-              animate={{ opacity: 1, x: 16, rotate: 7 }}
+              initial={{ opacity: 0, x: 70, rotate: 12, scale: 0.92 }}
+              animate={{ opacity: 1, x: 50, rotate: 6, scale: 1 }}
               transition={{ duration: 0.48, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute w-[145px] sm:w-[165px] h-[210px] sm:h-[235px] rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_22px_45px_rgba(28,25,23,0.22)] z-20"
+              className="absolute w-[130px] sm:w-[145px] h-[190px] sm:h-[212px] rounded-[24px] sm:rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_16px_36px_rgba(28,25,23,0.22)] z-20"
             >
               <img
                 src={matchPhoto}
                 alt={matchName}
                 className="w-full h-full object-cover object-center"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/photos/front1.jpg';
+                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80';
                 }}
               />
             </motion.div>
 
-            {/* Center Overlap Circular Badge (Strictly NO hearts or stars) */}
+            {/* Center Overlap Circular Badge (Uniting the Two Photos) */}
             <motion.div
               initial={{ scale: 0, rotate: -45 }}
               animate={{ scale: 1, rotate: 0 }}
               transition={{ duration: 0.42, delay: 0.18, type: 'spring', stiffness: 350, damping: 18 }}
-              className="absolute z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#1C1917] border-2 border-white shadow-[0_6px_20px_rgba(0,0,0,0.3)] flex items-center justify-center p-1.5"
+              className="absolute z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#1C1917] border-2 border-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] flex items-center justify-center p-1.5"
             >
               <img
-                src="/photos/logo.png"
+                src="/cupid-elite-logo.png"
                 alt="Cupid"
-                className="w-6 h-6 object-contain rounded-md"
+                className="w-6 h-6 object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/logo.png';
+                }}
               />
             </motion.div>
           </div>
