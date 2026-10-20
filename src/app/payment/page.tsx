@@ -213,7 +213,10 @@ export default function PaymentPage() {
             data.message || 'Payment has not been confirmed by the bank yet. Please upload your payment screenshot below so the admin can verify and approve your account.'
           );
           setShowScreenshotForm(true);
-        }, 1500);
+          setTimeout(() => {
+            document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+          }, 150);
+        }, 1200);
         return;
       }
 
@@ -232,6 +235,9 @@ export default function PaymentPage() {
         setShowProcessingModal(false);
         setVerificationError('Could not verify bank credit automatically. Please upload your payment screenshot below.');
         setShowScreenshotForm(true);
+        setTimeout(() => {
+          document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
       }, 1200);
     } finally {
       setCheckingPayment(false);
@@ -567,7 +573,7 @@ export default function PaymentPage() {
                 )}
 
                 {/* Screenshot Upload Card (Always available / Auto-expanded on check failure) */}
-                <div className="p-5 rounded-3xl bg-white/80 border-2 border-[#FF6A39]/30 text-left shadow-md">
+                <div id="screenshot-section" className="p-5 rounded-3xl bg-white/80 border-2 border-[#FF6A39]/30 text-left shadow-md">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <Camera size={16} className="text-[#FF6A39]" />
