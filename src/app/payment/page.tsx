@@ -538,25 +538,25 @@ export default function PaymentPage() {
                 {/* 12-Digit UTR Input Box */}
                 <div
                   id="utr-input-box"
-                  className={`bg-white/90 border-2 rounded-2xl p-4 shadow-sm text-left transition-all duration-300 ${
+                  className={`bg-white/90 border-2 rounded-2xl p-4 sm:p-5 shadow-sm text-left transition-all duration-300 ${
                     highlightUtr
                       ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/70'
-                      : 'border-[#FF6A39]/30'
+                      : 'border-[#FF6A39]/20'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center justify-between mb-2">
                     <label className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/80">
-                      Step 3: Auto-Verify Payment
+                      Step 3: Confirm Payment
                     </label>
-                    <span className="text-[10px] font-bold text-[#FF6A39] bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                      {utrInput ? 'Direct UTR Match' : '1-Tap Auto-Match'}
+                    <span className="text-[10px] font-bold text-[#FF6A39] bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
+                      {utrInput ? '12-Digit Ref' : 'Auto-Detection Active'}
                     </span>
                   </div>
 
                   {highlightUtr && (
-                    <div className="mb-2.5 p-2.5 rounded-xl bg-orange-100 border border-orange-300 text-orange-950 text-xs font-bold flex items-center gap-1.5 animate-pulse">
+                    <div className="mb-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-950 text-xs font-medium flex items-center gap-2 animate-pulse">
                       <AlertCircle size={15} className="text-[#FF6A39] flex-shrink-0" />
-                      <span>Payment confirm karne ke liye apni PhonePe/GPay receipt se 12-digit UTR enter karein.</span>
+                      <span>Multiple checkouts detected. Please enter your 12-digit UPI Reference / UTR number from your payment receipt to confirm.</span>
                     </div>
                   )}
 
@@ -569,7 +569,7 @@ export default function PaymentPage() {
                         setUtrInput(e.target.value.replace(/\D/g, ''));
                         if (highlightUtr) setHighlightUtr(false);
                       }}
-                      placeholder="e.g. 429381928391 (Optional - single payment me direct tap karein)"
+                      placeholder="e.g. 429381928391 (12-digit UPI Ref ID / UTR)"
                       className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
                     />
                     {utrInput.length === 12 && (
@@ -579,8 +579,8 @@ export default function PaymentPage() {
                       </div>
                     )}
                   </div>
-                  <p className="text-[10px] text-[#1C1917]/60 mt-1.5 leading-relaxed">
-                    Aap direct <strong>Payment Done</strong> button daba sakte hain! Agar exact ₹{activePlan.price} ki payment aayi hogi to bina UTR type kare account turant live ho jaega.
+                  <p className="text-[11px] text-[#1C1917]/60 mt-2 leading-relaxed">
+                    You can tap <strong>Check Payment Status</strong> directly. For single payments, your profile will be activated automatically without entering the UTR.
                   </p>
                 </div>
 
@@ -594,12 +594,12 @@ export default function PaymentPage() {
                   {checkingPayment ? (
                     <>
                       <RefreshCw size={18} className="animate-spin" />
-                      <span>Checking with Bank Records...</span>
+                      <span>Checking Bank Records...</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 size={18} />
-                      <span>{utrInput ? 'Verify UTR & Activate Account' : 'Payment Done — Check Payment Status'}</span>
+                      <span>{utrInput ? 'Verify UTR & Activate Membership' : 'Payment Done — Check Payment Status'}</span>
                     </>
                   )}
                 </button>
@@ -623,7 +623,7 @@ export default function PaymentPage() {
                     <div className="flex items-center gap-2">
                       <Camera size={16} className="text-[#FF6A39]" />
                       <h3 className="font-serif text-sm font-extrabold text-[#1C1917]">
-                        Upload Payment Screenshot (Fallback / Admin Approval)
+                        Upload Payment Screenshot
                       </h3>
                     </div>
                     {!showScreenshotForm && (
@@ -637,7 +637,7 @@ export default function PaymentPage() {
                     )}
                   </div>
                   <p className="text-[11px] text-[#1C1917]/60 mb-3">
-                    Agar bank SMS aane me delay ho ya UTR match na ho paye, to payment receipt ka screenshot upload karein. Admin 5 minute me verify karke approve kardega.
+                    If automated bank verification is delayed, upload your payment receipt screenshot. Our verification team will activate your profile within minutes.
                   </p>
 
                   {(showScreenshotForm || verificationError) && (
