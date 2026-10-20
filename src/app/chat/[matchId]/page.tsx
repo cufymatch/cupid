@@ -95,6 +95,8 @@ export default function ChatPage() {
   const [swipedMessageId, setSwipedMessageId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState<number>(0);
   const touchStartX = useRef<number>(0);
+  const touchStartY = useRef<number>(0);
+  const isSwiping = useRef<boolean>(false);
 
   // Track currently active chat so notifications are NEVER shown for the chat you are actively in
   useEffect(() => {
@@ -445,7 +447,13 @@ export default function ChatPage() {
           to   { opacity: 1; transform: translateY(0) scale(1); }
         }
         .msg-bubble { animation: msgIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
-        #chat-msgs { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+        #chat-msgs { 
+          overflow-y: auto !important; 
+          -webkit-overflow-scrolling: touch !important; 
+          overscroll-behavior-y: contain; 
+          touch-action: pan-y;
+          min-height: 0;
+        }
         #chat-msgs::-webkit-scrollbar { display: none; }
         #chat-container { 
           position: fixed; 
@@ -465,15 +473,14 @@ export default function ChatPage() {
       `}</style>
 
       <div id="chat-container">
-        {/* ── Authentic Cupid Luxury Wallpaper Layer ── */}
+        {/* ── Authentic Chat Wallpaper Layer ── */}
         <div style={{
           position: 'absolute',
           inset: 0,
-          backgroundImage: "url('/cupid-chat-bg.jpg')",
-          backgroundRepeat: 'no-repeat',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          opacity: 0.9,
+          backgroundImage: "url('/chat-bg.png')",
+          backgroundRepeat: 'repeat',
+          backgroundSize: '390px auto',
+          opacity: 0.45,
           pointerEvents: 'none',
           zIndex: 0,
         }} />
@@ -620,11 +627,15 @@ export default function ChatPage() {
           position: 'relative',
           zIndex: 1,
           flex: 1, 
+          minHeight: 0,
           padding: '16px 14px 10px', 
           display: 'flex', 
           flexDirection: 'column', 
           gap: 4, 
-          overflowY: 'auto' 
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y',
+          overscrollBehavior: 'contain',
         }}>
 
           {/* Loading skeleton */}
@@ -757,19 +768,33 @@ export default function ChatPage() {
                 }}
                 onTouchStart={(e) => {
                   touchStartX.current = e.touches[0].clientX;
-                  setSwipedMessageId(msg.id);
+                  touchStartY.current = e.touches[0].clientY;
+                  isSwiping.current = false;
                 }}
                 onTouchMove={(e) => {
-                  if (swipedMessageId !== msg.id) return;
-                  const diffX = e.touches[0].clientX - touchStartX.current;
-                  if (diffX > 0) {
-                    setSwipeOffset(Math.min(diffX, 80));
+                  const deltaX = e.touches[0].clientX - touchStartX.current;
+                  const deltaY = e.touches[0].clientY - touchStartY.current;
+
+                  // If vertical scroll gesture, do not hijack or re-render!
+                  if (!isSwiping.current) {
+                    if (Math.abs(deltaY) > 8 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+                      return;
+                    }
+                    if (deltaX > 20 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+                      isSwiping.current = true;
+                      setSwipedMessageId(msg.id);
+                    }
+                  }
+
+                  if (isSwiping.current && swipedMessageId === msg.id && deltaX > 0) {
+                    setSwipeOffset(Math.min(deltaX, 75));
                   }
                 }}
                 onTouchEnd={() => {
-                  if (swipedMessageId === msg.id && swipeOffset > 60) {
+                  if (isSwiping.current && swipedMessageId === msg.id && swipeOffset > 50) {
                     setReplyingTo(msg);
                   }
+                  isSwiping.current = false;
                   setSwipeOffset(0);
                   setSwipedMessageId(null);
                 }}
