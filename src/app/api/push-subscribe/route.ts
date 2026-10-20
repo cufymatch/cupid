@@ -58,16 +58,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { error } = await supabase
+    // Query existing subscriptions for this user
+    const { data: existing } = await supabase
       .from('push_subscriptions')
-      .upsert(
-        { user_id: userId, subscription },
-        { onConflict: 'user_id,subscription' }
-      );
+      .select('id, subscription')
+      .eq('user_id', userId);
 
-    if (error) {
-      console.error('Error saving subscription:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    const match = existing?.find((s: any) => s.subscription?.endpoint === subscription.endpoint);
+    if (match) {
+      await supabase
+        .from('push_subscriptions')
+        .update({ subscription, created_at: new Date().toISOString() })
+        .eq('id', match.id);
+    } else {
+      const { error: insErr } = await supabase
+        .from('push_subscriptions')
+        .insert({ user_id: userId, subscription });
+      if (insErr) {
+        console.error('Error saving subscription:', insErr);
+        return NextResponse.json({ error: insErr.message }, { status: 500 });
+      }
     }
 
     return NextResponse.json({ success: true });

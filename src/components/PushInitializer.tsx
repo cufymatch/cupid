@@ -34,21 +34,10 @@ export default function PushInitializer() {
       return;
     }
     try {
-      const registration = await navigator.serviceWorker.register('/sw.js');
-      
-      // Wait for service worker to activate
-      if (registration.installing) {
-        await new Promise<void>((resolve) => {
-          registration.installing?.addEventListener('statechange', (e) => {
-            if ((e.target as any).state === 'activated') {
-              resolve();
-            }
-          });
-        });
-      }
+      await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.ready;
 
-      const perm = await Notification.requestPermission();
-      setPermission(perm);
+      let perm = Notification.permission;
       if (perm !== 'granted') {
         return;
       }
@@ -92,6 +81,8 @@ export default function PushInitializer() {
     const syncUser = (uId: string) => {
       setUserId(uId);
       try {
+        document.cookie = `cupid_user_id=${uId}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cupid_user_id', uId);
         if ((window as any).CupidNativeBridge?.setUserId) {
           (window as any).CupidNativeBridge.setUserId(uId);
         }
@@ -103,18 +94,6 @@ export default function PushInitializer() {
 
     if ('Notification' in window) {
       setPermission(Notification.permission);
-      
-      // Trigger native notification permission popup if default
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then((res) => {
-          setPermission(res);
-          supabase.auth.getUser().then(({ data: { user } }) => {
-            if (user && res === 'granted') {
-              syncUser(user.id);
-            }
-          });
-        }).catch(() => {});
-      }
     }
 
     const { data: { subscription: authSub } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -355,10 +334,15 @@ export default function PushInitializer() {
         {permission === 'default' && (
           <button 
             onClick={async () => {
-              const res = await Notification.requestPermission();
-              setPermission(res);
-              if (res === 'granted' && userId) {
-                registerAndSubscribe(userId);
+              if ((window as any).CupidNativeBridge?.requestNotificationPermission) {
+                (window as any).CupidNativeBridge.requestNotificationPermission();
+              }
+              if ('Notification' in window) {
+                const res = await Notification.requestPermission();
+                setPermission(res);
+                if (res === 'granted' && userId) {
+                  registerAndSubscribe(userId);
+                }
               }
             }} 
             style={{ 

@@ -158,6 +158,33 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @android.webkit.JavascriptInterface
+            public boolean areNotificationsEnabled() {
+                NotificationManagerCompat manager = NotificationManagerCompat.from(MainActivity.this);
+                if (!manager.areNotificationsEnabled()) return false;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    return ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                }
+                return true;
+            }
+
+            @android.webkit.JavascriptInterface
+            public void requestNotificationPermission() {
+                runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002);
+                    }
+                    NotificationManagerCompat manager = NotificationManagerCompat.from(MainActivity.this);
+                    if (!manager.areNotificationsEnabled()) {
+                        try {
+                            Intent intent = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                            startActivity(intent);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            }
+
+            @android.webkit.JavascriptInterface
             public void showNativeNotification(String title, String body, String url) {
                 postNativeNotification(title, body, url, null);
             }
@@ -291,16 +318,25 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(initialUrl);
     }
 
+    private static final String NOTIF_CHANNEL_ID = "cupid_alerts_v4";
+
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            CharSequence name = "Cupid";
-            String description = "Matches, likes, and messages";
-            int importance = NotificationManager.IMPORTANCE_HIGH;
-            NotificationChannel channel = new NotificationChannel("cupid_notifications", name, importance);
-            channel.setDescription(description);
-            channel.enableVibration(true);
             NotificationManager notificationManager = getSystemService(NotificationManager.class);
             if (notificationManager != null) {
+                NotificationChannel channel = new NotificationChannel(
+                    NOTIF_CHANNEL_ID,
+                    "Cupid Messages & Matches",
+                    NotificationManager.IMPORTANCE_HIGH
+                );
+                channel.setDescription("Direct messages, matches, and profile activity");
+                channel.enableVibration(true);
+                channel.setVibrationPattern(new long[]{0, 250, 150, 250});
+                channel.enableLights(true);
+                channel.setLightColor(0xFFFF5A36);
+                channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+                channel.setShowBadge(true);
+                channel.setBypassDnd(true);
                 notificationManager.createNotificationChannel(channel);
             }
         }
@@ -308,13 +344,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void requestAppPermissions() {
         createNotificationChannel();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002);
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             java.util.List<String> permissions = new java.util.ArrayList<>();
             permissions.add(Manifest.permission.CAMERA);
             permissions.add(Manifest.permission.RECORD_AUDIO);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-            }
             java.util.List<String> needed = new java.util.ArrayList<>();
             for (String perm : permissions) {
                 if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
@@ -377,6 +415,14 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             try {
                 createNotificationChannel();
+
+                // On Android 13+, actively prompt if permission is not yet granted
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002);
+                    }
+                }
+
                 Intent intent = new Intent(MainActivity.this, MainActivity.class);
                 if (url != null && !url.isEmpty()) {
                     intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
@@ -393,21 +439,30 @@ public class MainActivity extends AppCompatActivity {
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
                 );
 
-                NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, "cupid_notifications")
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, NOTIF_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_cupid_notification)
+                    .setColor(0xFFFF5A36)
                     .setContentTitle(title)
                     .setContentText(body)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setAutoCancel(true)
                     .setContentIntent(pendingIntent)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL);
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setVibrate(new long[]{0, 250, 150, 250});
+
+                try {
+                    Bitmap largeIcon = android.graphics.BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher_round);
+                    if (largeIcon != null) {
+                        builder.setLargeIcon(largeIcon);
+                    }
+                } catch (Exception ignored) {}
 
                 NotificationManagerCompat notificationManager = NotificationManagerCompat.from(MainActivity.this);
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || 
-                    ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-                    // Group multiple messages from the same sender in one notification slot
-                    notificationManager.notify(safeTag, notifId, builder.build());
-                }
+                // Group multiple messages from the same sender by deterministic notifId
+                notificationManager.notify(notifId, builder.build());
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -423,6 +478,22 @@ public class MainActivity extends AppCompatActivity {
             try {
                 if (prefs == null) return;
                 String userId = prefs.getString("cupid_user_id", null);
+
+                // Fallback to cookie check if not in SharedPreferences yet
+                if (userId == null || userId.isEmpty()) {
+                    String cookies = android.webkit.CookieManager.getInstance().getCookie("https://cupid-swipe.vercel.app");
+                    if (cookies != null) {
+                        for (String c : cookies.split(";")) {
+                            c = c.trim();
+                            if (c.startsWith("cupid_user_id=")) {
+                                userId = c.substring("cupid_user_id=".length());
+                                prefs.edit().putString("cupid_user_id", userId).apply();
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 if (userId == null || userId.isEmpty()) return;
 
                 URL url = new URL("https://cupid-swipe.vercel.app/api/check-unread?userId=" + userId);
@@ -495,7 +566,7 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception e) {
                 // Silently handle offline/network issues
             }
-        }, 2, 10, TimeUnit.SECONDS);
+        }, 1, 4, TimeUnit.SECONDS);
     }
 
     @Override
