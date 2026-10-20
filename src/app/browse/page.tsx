@@ -771,19 +771,86 @@ export default function BrowsePage() {
 
 
 
-        {/* Empty state */}
+        {/* Empty state: Seamless transparent editorial illustration matching Likes empty state */}
         {!p ? (
-          <div style={{ textAlign:'center',maxWidth:320,marginTop:40 }}>
-            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
-              <div style={{ width: 68, height: 68, borderRadius: 24, background: 'linear-gradient(135deg, rgba(255,106,57,0.15), rgba(88,28,63,0.15))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Heart size={34} color="#FF6A39" fill="#FF6A39" />
-              </div>
+          <div style={{ textAlign: 'center', maxWidth: 360, marginTop: 18, padding: '0 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{
+              width: 170,
+              height: 170,
+              margin: '0 auto 10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              WebkitMaskImage: 'radial-gradient(circle at center, black 64%, transparent 100%)',
+              maskImage: 'radial-gradient(circle at center, black 64%, transparent 100%)',
+              filter: 'drop-shadow(0 8px 24px rgba(255, 106, 57, 0.12))',
+            }}>
+              <img
+                src="/cupid-seen-all-transparent.png"
+                alt="You've seen everyone"
+                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+              />
             </div>
-            <h3 style={{ fontFamily:'Plus Jakarta Sans,sans-serif',fontSize:24,fontWeight:800,color:'#111827',marginBottom:10,letterSpacing:'-0.03em' }}>You've seen everyone!</h3>
-            <p style={{ color:'#9CA3AF',fontSize:14,marginBottom:24,lineHeight:1.6 }}>Check back soon as new verified members join daily.</p>
-            <button onClick={()=>{ sessionStorage.removeItem('cupid_browse_profiles'); sessionStorage.removeItem('cupid_browse_idx'); load(myId,liked,filters); }} style={{ background:'linear-gradient(135deg,#581C3F,#FF6A39)',border:'none',borderRadius:50,padding:'12px 28px',color:'white',fontWeight:700,fontSize:14,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8,boxShadow:'0 4px 16px rgba(255,106,57,0.35)' }}>
-              <RefreshCw size={16} /> Refresh
-            </button>
+            <h3 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 24, fontWeight: 800, color: '#111827', margin: '0 0 8px', letterSpacing: '-0.025em' }}>
+              You've seen everyone!
+            </h3>
+            <p style={{ color: '#78716C', fontSize: 13.5, margin: '0 auto 20px', maxWidth: 290, lineHeight: 1.5, fontWeight: 500 }}>
+              Check back soon as new verified members join daily, or adjust your preferences to meet more people.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 240, margin: '0 auto' }}>
+              <button
+                onClick={() => {
+                  sessionStorage.removeItem('cupid_browse_profiles');
+                  sessionStorage.removeItem('cupid_browse_idx');
+                  load(myId, liked, filters);
+                }}
+                style={{
+                  width: '100%',
+                  height: 48,
+                  borderRadius: 24,
+                  background: 'linear-gradient(135deg, #FF6A39, #FF451A)',
+                  color: 'white',
+                  border: 'none',
+                  fontSize: 14,
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  boxShadow: '0 8px 24px rgba(255, 106, 57, 0.35)',
+                  transition: 'transform 0.18s ease',
+                }}
+                onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
+                onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+              >
+                <RefreshCw size={17} className="stroke-[2.5]" />
+                <span>Refresh</span>
+              </button>
+
+              <button
+                onClick={() => setShowFilter(true)}
+                style={{
+                  width: '100%',
+                  height: 42,
+                  borderRadius: 21,
+                  background: 'rgba(28, 25, 23, 0.05)',
+                  color: '#1C1917',
+                  border: '1px solid rgba(28, 25, 23, 0.08)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'background 0.15s ease',
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = 'rgba(28, 25, 23, 0.09)'}
+                onMouseLeave={e => e.currentTarget.style.background = 'rgba(28, 25, 23, 0.05)'}
+              >
+                Adjust Filters
+              </button>
+            </div>
           </div>
         ) : (
           <>
