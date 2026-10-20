@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
+import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
@@ -611,16 +612,11 @@ export default function BrowsePage() {
     const today = new Date().toISOString().slice(0, 10);
     try {
       if (localStorage.getItem('cupid_last_elite_date') === today) {
-        toast('Daily limit reached! You get 1 free Elite Like every day. Resets at midnight ✨', {
+        showCupidAlert({
+          title: 'Daily limit reached',
+          message: 'You get 1 free Elite Like every day. Resets at midnight ✨',
           icon: '⏳',
-          duration: 3200,
-          style: {
-            background: '#1F1D1B',
-            color: '#FFFFFF',
-            borderRadius: '16px',
-            fontWeight: 600,
-            fontSize: '13px',
-          }
+          duration: 3800,
         });
         return;
       }

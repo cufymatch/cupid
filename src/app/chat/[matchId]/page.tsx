@@ -43,18 +43,18 @@ function isStickerMsg(text: string) {
 
 /* ─── Premium tick component (WhatsApp / Dating app style) ─── */
 function MessageTicks({ isTemp, isRead }: { isTemp: boolean; isRead: boolean }) {
-  const tickColor = isTemp ? 'rgba(255, 90, 54, 0.35)' : isRead ? '#FF5A36' : '#9CA3AF';
+  const tickColor = isTemp ? 'rgba(255, 90, 54, 0.35)' : isRead ? '#FF5A36' : '#8E8E93';
   return (
     <svg width="15" height="10" viewBox="0 0 18 11" fill="none"
       style={{ display:'inline-block', verticalAlign:'middle', marginLeft:3, flexShrink:0 }}>
       {/* First tick */}
       <path d="M1 5.5L4.5 9L10 2"
-        stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
+        stroke={tickColor} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"
         style={{ transition: 'stroke 0.25s ease' }}/>
       {/* Second tick — hidden while sending */}
       {!isTemp && (
         <path d="M6 5.5L9.5 9L15 2"
-          stroke={tickColor} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
+          stroke={tickColor} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"
           style={{ transition: 'stroke 0.25s ease' }}/>
       )}
     </svg>
@@ -519,20 +519,20 @@ export default function ChatPage() {
             </div>
             <div style={{ minWidth:0 }}>
               <p style={{ 
-                fontSize: 15, 
-                fontWeight: 700, 
+                fontSize: 16, 
+                fontWeight: 800, 
                 color: '#181716', 
                 margin: 0, 
                 overflow: 'hidden', 
                 textOverflow: 'ellipsis', 
                 whiteSpace: 'nowrap',
-                letterSpacing: '-0.01em'
+                letterSpacing: '-0.02em'
               }}>
                 {otherUser?.full_name || '...'}
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: isOnline ? '#22C55E' : '#D1D5DB' }} />
-                <span style={{ fontSize: 11, color: isOnline ? '#16A34A' : '#9CA3AF', fontWeight: 500 }}>
+                <span style={{ fontSize: 11.5, color: isOnline ? '#16A34A' : '#9CA3AF', fontWeight: 600 }}>
                   {isOnline ? 'Active now' : 'Offline'}
                 </span>
               </div>
@@ -643,19 +643,19 @@ export default function ChatPage() {
               </div>
               <h3 style={{ 
                 fontFamily: '"Plus Jakarta Sans", sans-serif', 
-                fontSize: 17, 
-                fontWeight: 700, 
+                fontSize: 18, 
+                fontWeight: 800, 
                 color: '#181716', 
                 margin: '0 0 6px 0', 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center', 
                 gap: 6,
-                letterSpacing: '-0.01em'
+                letterSpacing: '-0.02em'
               }}>
                 It's a Connection! <Sparkles size={16} color="#FF5A36" fill="#FF5A36" />
               </h3>
-              <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px 0', lineHeight: 1.45 }}>
+              <p style={{ fontSize: 13.5, color: '#4B5563', margin: '0 0 14px 0', lineHeight: 1.45, fontWeight: 550 }}>
                 You and {otherUser?.full_name || '...'} are ready to talk.
               </p>
               {otherUser?.city && (
@@ -743,8 +743,8 @@ export default function ChatPage() {
                 )}
 
                 <div style={{
-                  padding: isSticker ? '0px' : '9px 14px',
-                  fontSize: 14.5,
+                  padding: isSticker ? '0px' : '9.5px 14.5px',
+                  fontSize: 15,
                   lineHeight: 1.45,
                   borderRadius: isMe
                     ? (grouped ? '18px 6px 6px 18px' : '20px 20px 6px 20px')
@@ -754,7 +754,7 @@ export default function ChatPage() {
                     : isMe 
                       ? '#FF5A36' 
                       : '#FFFFFF',
-                  color: isMe ? '#FFFFFF' : '#181716',
+                  color: isMe ? '#FFFFFF' : '#111827',
                   boxShadow: isSticker 
                     ? 'none' 
                     : isMe 
@@ -767,8 +767,8 @@ export default function ChatPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  fontWeight: 400,
-                  letterSpacing: '-0.005em'
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em'
                 }}>
                   {/* Reply Quote Block inside bubble */}
                   {parsed.isReply && parsed.replyTo && (
@@ -799,14 +799,15 @@ export default function ChatPage() {
                         gap: 2
                       }}
                     >
-                      <span style={{ fontWeight: 700, fontSize: 10, color: isMe ? '#FFF2EB' : '#FF5A36' }}>
+                      <span style={{ fontWeight: 800, fontSize: 10.5, color: isMe ? '#FFF2EB' : '#FF5A36' }}>
                         {parsed.replyTo.senderName}
                       </span>
                       <span style={{ 
                         whiteSpace: 'nowrap', 
                         overflow: 'hidden', 
                         textOverflow: 'ellipsis', 
-                        fontSize: 11 
+                        fontSize: 11.5,
+                        fontWeight: 600 
                       }}>
                         {parsed.replyTo.content}
                       </span>
@@ -825,7 +826,7 @@ export default function ChatPage() {
                   )}
                 </div>
                 <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:3, paddingInline:2 }}>
-                  <span style={{ fontSize:10, color:'#9CA3AF', fontWeight:500 }}>{fmt(msg.created_at)}</span>
+                  <span style={{ fontSize:10.5, color:'#8E8E93', fontWeight:600 }}>{fmt(msg.created_at)}</span>
                   {isMe && <MessageTicks isTemp={isTemp} isRead={!!msg.read} />}
                 </div>
               </div>
@@ -988,7 +989,9 @@ export default function ChatPage() {
               borderRadius: 22,
               padding: '10px 16px',
               color: '#181716',
-              fontSize: 14.5,
+              fontSize: 15,
+              fontWeight: 600,
+              letterSpacing: '-0.01em',
               outline: 'none',
               resize: 'none',
               fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',

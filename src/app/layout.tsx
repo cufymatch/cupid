@@ -67,15 +67,21 @@ export default function RootLayout({
           position="top-center"
           toastOptions={{
             style: {
-              background: '#1a0a1e',
-              color: '#fff',
-              border: '1px solid rgba(233,30,99,0.3)',
-              borderRadius: '12px',
-              fontFamily: 'Inter, sans-serif',
+              background: '#FFFFFF',
+              color: '#181716',
+              border: '1px solid rgba(0, 0, 0, 0.04)',
+              borderRadius: '20px',
+              fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
               fontSize: '14px',
+              fontWeight: 600,
+              padding: '12px 18px',
+              boxShadow: '0 18px 44px -8px rgba(0, 0, 0, 0.12), 0 4px 14px -2px rgba(0, 0, 0, 0.04)',
             },
             success: {
-              iconTheme: { primary: '#e91e63', secondary: '#fff' },
+              iconTheme: { primary: '#FF5A36', secondary: '#FFFFFF' },
+            },
+            error: {
+              iconTheme: { primary: '#EF4444', secondary: '#FFFFFF' },
             },
           }}
         />
