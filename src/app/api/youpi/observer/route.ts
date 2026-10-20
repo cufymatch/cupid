@@ -14,9 +14,24 @@ export async function POST(req: NextRequest) {
 
     const contentType = req.headers.get('content-type') || '';
 
+    const rawPayload = await req.text();
+
     if (contentType.includes('application/json')) {
+      let body: any = null;
       try {
-        const body = await req.json();
+        body = JSON.parse(rawPayload);
+      } catch {
+        try {
+          // MacroDroid may insert raw newlines inside "[sms_body]" - sanitize newlines into spaces
+          const sanitized = rawPayload.replace(/[\r\n]+/g, ' ');
+          body = JSON.parse(sanitized);
+        } catch {
+          // Fallback: parse raw text directly
+          content = rawPayload;
+        }
+      }
+
+      if (body) {
         content = body.rawText || body.text || body.message || body.msg || body.sms || body.body || body.content || '';
         sender = body.sender || body.from || body.phone || '';
         source = body.source || 'SMS';
@@ -24,15 +39,9 @@ export async function POST(req: NextRequest) {
         amount = body.amount;
         utr = body.utr || body.rrn;
         senderVpa = body.senderVpa || body.vpa;
-      } catch {
-        content = await req.text();
       }
-    } else if (contentType.includes('application/x-www-form-urlencoded')) {
-      const formData = await req.formData();
-      content = (formData.get('text') || formData.get('message') || formData.get('msg') || formData.get('body') || formData.get('sms') || formData.get('rawText') || '') as string;
-      sender = (formData.get('sender') || formData.get('from') || '') as string;
     } else {
-      content = await req.text();
+      content = rawPayload;
     }
 
     let extractedAmount = amount ? Number(amount) : undefined;
