@@ -116,18 +116,8 @@ export default function MyProfilePage() {
   const [travelModeEnabled, setTravelModeEnabled] = useState(false);
   const [visibilityEnabled, setVisibilityEnabled] = useState(true);
 
-  // Elite likes tracking (checks localStorage immediately)
-  const [eliteLikesRemaining, setEliteLikesRemaining] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      const today = new Date().toISOString().slice(0, 10);
-      try {
-        if (localStorage.getItem('cupid_last_elite_date') === today) {
-          return 0;
-        }
-      } catch {}
-    }
-    return 1;
-  });
+  // Elite likes tracking (verified against database in init)
+  const [eliteLikesRemaining, setEliteLikesRemaining] = useState<number>(1);
 
   // Dating Preferences multiselect modal
   const [showPreferencesModal, setShowPreferencesModal] = useState(false);
@@ -196,33 +186,35 @@ export default function MyProfilePage() {
         setProfile(enrichedProfile);
         sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
 
-        // Check Elite Like usage for today (local storage + database verification)
-        const todayStr = new Date().toISOString().slice(0, 10);
+        // Check Elite Like usage for today (local midnight + database verification)
+        const nowTime = new Date();
+        const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
+        const startOfLocalDay = new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate(), 0, 0, 0, 0).toISOString();
+        const userEliteKey = `cupid_last_elite_date_${user.id}`;
         let usedToday = false;
-        try {
-          if (localStorage.getItem('cupid_last_elite_date') === todayStr) {
-            usedToday = true;
-          }
-        } catch {}
 
-        if (!usedToday && user.id) {
+        if (user.id) {
           try {
-            const startOfDay = new Date();
-            startOfDay.setHours(0, 0, 0, 0);
             const { data: eliteData } = await supabase
               .from('likes')
               .select('id')
               .eq('from_user_id', user.id)
               .gt('elite_score', 0)
-              .gte('created_at', startOfDay.toISOString())
+              .gte('created_at', startOfLocalDay)
               .limit(1);
 
             if (eliteData && eliteData.length > 0) {
               usedToday = true;
-              try { localStorage.setItem('cupid_last_elite_date', todayStr); } catch {}
+              localStorage.setItem(userEliteKey, localToday);
+            } else {
+              usedToday = false;
+              localStorage.removeItem(userEliteKey);
+              localStorage.removeItem('cupid_last_elite_date');
             }
           } catch (e) {
-            console.error('Error checking elite likes:', e);
+            if (localStorage.getItem(userEliteKey) === localToday) {
+              usedToday = true;
+            }
           }
         }
 
