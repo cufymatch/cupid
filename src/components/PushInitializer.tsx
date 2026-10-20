@@ -144,7 +144,14 @@ export default function PushInitializer() {
           return;
         }
 
-        const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+        // Determine if app is visible (native Android bridge has highest priority)
+        const isNative = typeof window !== 'undefined' && !!(window as any).CupidNativeBridge;
+        let isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+        if (isNative && typeof (window as any).CupidNativeBridge?.isForeground === 'function') {
+          try {
+            isAppVisible = Boolean((window as any).CupidNativeBridge.isForeground());
+          } catch {}
+        }
 
         // 2. If app is OPEN/ONLINE -> ONLY show internal in-app alert banner (one-by-one queued)
         if (isAppVisible) {
@@ -228,7 +235,14 @@ export default function PushInitializer() {
   }, [userId]);
 
   const handleMatchNotification = () => {
-    const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    const isNative = typeof window !== 'undefined' && !!(window as any).CupidNativeBridge;
+    let isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    if (isNative && typeof (window as any).CupidNativeBridge?.isForeground === 'function') {
+      try {
+        isAppVisible = Boolean((window as any).CupidNativeBridge.isForeground());
+      } catch {}
+    }
+
     if (!isAppVisible) {
       try {
         if ((window as any).CupidNativeBridge?.showNativeNotification) {
@@ -240,15 +254,15 @@ export default function PushInitializer() {
           );
         }
       } catch {}
+    } else {
+      // In-app alert popup ONLY when app is visible
+      showCupidAlert({
+        title: "New Match",
+        message: "You have a new connection! Open chats to say hello.",
+        url: "/matches",
+        duration: 3800,
+      });
     }
-
-    // In-app alert popup (queued one by one, swipeable)
-    showCupidAlert({
-      title: "New Match",
-      message: "You have a new connection! Open chats to say hello.",
-      url: "/matches",
-      duration: 3800,
-    });
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('cupid-refresh-matches'));
@@ -256,7 +270,14 @@ export default function PushInitializer() {
   };
 
   const handleLikeNotification = () => {
-    const isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    const isNative = typeof window !== 'undefined' && !!(window as any).CupidNativeBridge;
+    let isAppVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    if (isNative && typeof (window as any).CupidNativeBridge?.isForeground === 'function') {
+      try {
+        isAppVisible = Boolean((window as any).CupidNativeBridge.isForeground());
+      } catch {}
+    }
+
     if (!isAppVisible) {
       try {
         if ((window as any).CupidNativeBridge?.showNativeNotification) {
@@ -268,15 +289,15 @@ export default function PushInitializer() {
           );
         }
       } catch {}
+    } else {
+      // In-app alert popup ONLY when app is visible
+      showCupidAlert({
+        title: "New Like",
+        message: "Someone just liked your profile on Cupid.",
+        url: "/matches?tab=likes",
+        duration: 3800,
+      });
     }
-
-    // In-app alert popup (queued one by one, swipeable)
-    showCupidAlert({
-      title: "New Like",
-      message: "Someone just liked your profile on Cupid.",
-      url: "/matches?tab=likes",
-      duration: 3800,
-    });
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('cupid-refresh-matches'));

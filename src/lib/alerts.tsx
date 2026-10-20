@@ -93,7 +93,29 @@ function SwipeableAlertCard({
     }
   };
 
-  const handleClick = () => {
+  const handleMouseDown = (e: React.MouseEvent) => {
+    touchStartRef.current = { x: e.clientX, y: e.clientY };
+    setIsSwiping(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isSwiping) return;
+    const diffX = e.clientX - touchStartRef.current.x;
+    const diffY = e.clientY - touchStartRef.current.y;
+    const effectiveY = diffY < 0 ? diffY : diffY * 0.15;
+    setDragOffset({ x: diffX, y: effectiveY });
+  };
+
+  const handleMouseUp = () => {
+    if (!isSwiping) return;
+    handleTouchEnd();
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    // If dragged significantly, treat as swipe dismiss, not click navigation
+    if (Math.abs(dragOffset.x) > 10 || Math.abs(dragOffset.y) > 10) {
+      return;
+    }
     if (hasDismissedRef.current) return;
     hasDismissedRef.current = true;
     if (item.onClick) {
@@ -117,6 +139,10 @@ function SwipeableAlertCard({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
       onClick={handleClick}
       role="button"
       tabIndex={0}
@@ -191,15 +217,11 @@ function SwipeableAlertCard({
           margin: 0,
           fontSize: 13,
           color: '#374151',
-          lineHeight: 1.4,
+          lineHeight: 1.45,
           fontWeight: 500,
           letterSpacing: '-0.01em',
           wordBreak: 'break-word',
-          whiteSpace: 'normal',
-          display: '-webkit-box',
-          WebkitLineClamp: 3,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
+          whiteSpace: 'pre-wrap',
           paddingTop: 1,
         }}
       >

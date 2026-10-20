@@ -205,12 +205,19 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @android.webkit.JavascriptInterface
+            public boolean isForeground() {
+                return isAppInForeground;
+            }
+
+            @android.webkit.JavascriptInterface
             public void showNativeNotification(String title, String body, String url) {
+                if (isAppInForeground) return;
                 postNativeNotification(title, body, url, null);
             }
 
             @android.webkit.JavascriptInterface
             public void showNativeNotification(String title, String body, String url, String tag) {
+                if (isAppInForeground) return;
                 postNativeNotification(title, body, url, tag);
             }
         }, "CupidNativeBridge");
@@ -419,18 +426,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         isAppInForeground = true;
+        if (webView != null) {
+            webView.onResume();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         isAppInForeground = false;
+        if (webView != null) {
+            webView.onPause();
+        }
         android.webkit.CookieManager.getInstance().flush();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        isAppInForeground = false;
         CupidAlarmReceiver.scheduleNext(this, 1000);
         android.webkit.CookieManager.getInstance().flush();
     }
@@ -440,6 +454,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void postNativeNotification(String title, String body, String url, String tag) {
+        // CRITICAL: NEVER show phone status bar / system notification when user is actively in the app!
+        if (isAppInForeground) {
+            return;
+        }
+
+        // Suppress notification if user is currently inside this active chat room
+        if (activeChatUrl != null && url != null && url.equals(activeChatUrl)) {
+            return;
+        }
+
         runOnUiThread(() -> {
             try {
                 createNotificationChannel();
@@ -542,25 +566,54 @@ public class MainActivity extends AppCompatActivity {
 
                     JSONObject json = new JSONObject(response.toString());
                     if (json.optBoolean("success", false)) {
-                        // 1. Process Messages (Grouped by sender)
                         JSONArray messages = json.optJSONArray("messages");
+                        JSONArray likes = json.optJSONArray("likes");
+                        JSONArray matches = json.optJSONArray("matches");
+
+                        // If app is currently OPEN in foreground, do NOT post phone status bar notifications!
+                        // The in-app alert banner in the webview handles notifications when online.
+                        // Mark IDs as seen so when app is later minimized, old messages don't repeat.
+                        if (isAppInForeground) {
+                            if (messages != null) {
+                                for (int i = 0; i < messages.length(); i++) {
+                                    notifiedMsgIds.add(messages.getJSONObject(i).getString("id"));
+                                }
+                            }
+                            if (likes != null) {
+                                for (int i = 0; i < likes.length(); i++) {
+                                    notifiedLikeIds.add(likes.getJSONObject(i).getString("id"));
+                                }
+                            }
+                            if (matches != null) {
+                                for (int i = 0; i < matches.length(); i++) {
+                                    notifiedMatchIds.add(matches.getJSONObject(i).getString("id"));
+                                }
+                            }
+                            conn.disconnect();
+                            return;
+                        }
+
+                        // App is in BACKGROUND / closed: post phone status bar notifications
+                        // 1. Process Messages (Grouped by sender)
                         if (messages != null && messages.length() > 0) {
                             for (int i = 0; i < messages.length(); i++) {
                                 JSONObject m = messages.getJSONObject(i);
                                 String mId = m.getString("id");
                                 if (!notifiedMsgIds.contains(mId)) {
                                     notifiedMsgIds.add(mId);
+                                    String matchId = m.optString("matchId", "");
+                                    if (activeChatUrl != null && ("/chat/" + matchId).equals(activeChatUrl)) {
+                                        continue;
+                                    }
                                     String senderId = m.optString("senderId", "unknown");
                                     String senderName = m.optString("senderName", "Someone");
                                     String content = m.optString("content", "Sent you a message");
-                                    String matchId = m.optString("matchId", "");
                                     postNativeNotification("Cupid • " + senderName, content, "/chat/" + matchId, "sender_" + senderId);
                                 }
                             }
                         }
 
                         // 2. Process Likes
-                        JSONArray likes = json.optJSONArray("likes");
                         if (likes != null && likes.length() > 0) {
                             for (int i = 0; i < likes.length(); i++) {
                                 JSONObject l = likes.getJSONObject(i);
@@ -575,7 +628,6 @@ public class MainActivity extends AppCompatActivity {
                         }
 
                         // 3. Process Matches
-                        JSONArray matches = json.optJSONArray("matches");
                         if (matches != null && matches.length() > 0) {
                             for (int i = 0; i < matches.length(); i++) {
                                 JSONObject match = matches.getJSONObject(i);

@@ -10,55 +10,78 @@ self.addEventListener('push', function(event) {
   if (!event.data) return;
   try {
     const data = event.data.json();
-    
-    // Show each incoming message clearly in phone notification bar
-    if (data.type === 'message') {
-      const senderId = data.senderId;
-      const senderName = data.senderName || 'Someone';
-      const newMsgText = data.body;
-      const tag = 'msg_' + (data.id || (senderId + '_' + Date.now()));
 
-      const options = {
-        body: newMsgText,
-        icon: '/icon.png',
-        badge: '/icon.png',
-        vibrate: [100, 50, 100],
-        tag: tag,
-        data: {
-          url: data.url || '/matches',
-          senderId: senderId
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+        const isClientVisible = clientList.some(function(client) {
+          return client.visibilityState === 'visible';
+        });
+
+        const isCurrentChatOpen = clientList.some(function(client) {
+          return client.visibilityState === 'visible' && data.url && client.url.includes(data.url);
+        });
+
+        // 1. If user is currently chatting with this person, do NOT show notification!
+        if (isCurrentChatOpen) {
+          return;
         }
-      };
 
-      const notifTitle = (data.title && data.title.startsWith('Cupid')) 
-        ? data.title 
-        : ('Cupid • ' + senderName);
-
-      event.waitUntil(
-        self.registration.showNotification(notifTitle, options)
-      );
-    } else {
-      // Direct notifications for other events (likes, matches, etc.)
-      const notifTitle = (data.title && data.title.startsWith('Cupid')) 
-        ? data.title 
-        : ('Cupid • ' + (data.title || 'New Notification'));
-
-      const options = {
-        body: data.body,
-        icon: '/icon.png',
-        badge: '/icon.png',
-        vibrate: [100, 50, 100],
-        tag: data.type || 'cupid_notification',
-        renotify: true,
-        data: {
-          url: data.url || '/'
+        // 2. If app is currently OPEN / visible, DO NOT show phone/system notification!
+        // The in-app banner in PushInitializer handles it.
+        if (isClientVisible) {
+          // Optionally broadcast to open windows
+          clientList.forEach(function(client) {
+            client.postMessage({ type: 'PUSH_NOTIFICATION', payload: data });
+          });
+          return;
         }
-      };
-      
-      event.waitUntil(
-        self.registration.showNotification(notifTitle, options)
-      );
-    }
+
+        // 3. App is in BACKGROUND / closed: show phone status bar notification!
+        if (data.type === 'message') {
+          const senderId = data.senderId;
+          const senderName = data.senderName || 'Someone';
+          const newMsgText = data.body;
+          const tag = 'msg_' + (data.id || (senderId + '_' + Date.now()));
+
+          const options = {
+            body: newMsgText,
+            icon: '/icon.png',
+            badge: '/icon.png',
+            vibrate: [100, 50, 100],
+            tag: tag,
+            data: {
+              url: data.url || '/matches',
+              senderId: senderId
+            }
+          };
+
+          const notifTitle = (data.title && data.title.startsWith('Cupid')) 
+            ? data.title 
+            : ('Cupid • ' + senderName);
+
+          return self.registration.showNotification(notifTitle, options);
+        } else {
+          // Direct notifications for other events (likes, matches, etc.)
+          const notifTitle = (data.title && data.title.startsWith('Cupid')) 
+            ? data.title 
+            : ('Cupid • ' + (data.title || 'New Notification'));
+
+          const options = {
+            body: data.body,
+            icon: '/icon.png',
+            badge: '/icon.png',
+            vibrate: [100, 50, 100],
+            tag: data.type || 'cupid_notification',
+            renotify: true,
+            data: {
+              url: data.url || '/'
+            }
+          };
+          
+          return self.registration.showNotification(notifTitle, options);
+        }
+      })
+    );
   } catch (err) {
     console.error('Error handling push event:', err);
   }
