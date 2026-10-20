@@ -77,6 +77,8 @@ export default function MatchesPage() {
   const [matchId, setMatchId] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [previewUser, setPreviewUser] = useState<any>(null);
+  const [matchingProfileId, setMatchingProfileId] = useState<string | null>(null);
+  const [matchAnimPhase, setMatchAnimPhase] = useState<'idle' | 'orange_down' | 'white_up'>('idle');
 
   const loadData = async () => {
     try {
@@ -376,37 +378,90 @@ export default function MatchesPage() {
   }, []);
 
   const handleLikeBack = async (profile: any) => {
-    try {
-      await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
-      const { data: matchData, error: matchError } = await supabase
-        .from('matches')
-        .insert({ user1_id: myId, user2_id: profile.id })
-        .select('id')
-        .maybeSingle();
-      if (matchError) throw matchError;
+    if (matchingProfileId) return;
+    setMatchingProfileId(profile.id);
+    setMatchAnimPhase('orange_down');
 
-      const newMatchId = matchData?.id || null;
+    // Trigger white frosted blur sliding up from bottom after 320ms
+    setTimeout(() => {
+      setMatchAnimPhase('white_up');
+    }, 320);
+
+    // Parallel database match creation
+    const matchPromise = (async () => {
+      try {
+        await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
+        const { data: matchData, error: matchError } = await supabase
+          .from('matches')
+          .insert({ user1_id: myId, user2_id: profile.id })
+          .select('id')
+          .maybeSingle();
+        if (matchError) throw matchError;
+
+        const newMatchId = matchData?.id || null;
+
+        // Trigger Match push notification
+        fetch('/api/push-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientId: profile.id,
+            senderId: myId,
+            type: 'match',
+            senderName: myProfile?.full_name || 'Someone',
+            url: newMatchId ? `/chat/${newMatchId}` : '/matches',
+          })
+        }).catch(err => console.error('Error triggering match push:', err));
+
+        return newMatchId;
+      } catch (err: any) {
+        console.error('Match creation error:', err);
+        return null;
+      }
+    })();
+
+    // Exactly 1.5 seconds cinematic transition
+    setTimeout(async () => {
+      const newMatchId = await matchPromise;
+
+      // 1. Remove from likesYou list
+      setLikesYou(prev => prev.filter(p => p.id !== profile.id));
+
+      // 2. Add to matches list immediately so it appears at top of Matches tab
+      const newMatchItem = {
+        id: newMatchId || `match_${Date.now()}`,
+        user1_id: myId,
+        user2_id: profile.id,
+        created_at: new Date().toISOString(),
+        unreadCount: 0,
+        latestMessage: null,
+        other: profile,
+      };
+      setMatches(prev => {
+        const filtered = prev.filter(m => m.other?.id !== profile.id);
+        return [newMatchItem, ...filtered];
+      });
+
+      // Update sessionStorage cache
+      try {
+        const cached = sessionStorage.getItem('cupid_matches_data');
+        const parsed = cached ? JSON.parse(cached) : {};
+        sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+          ...parsed,
+          matches: [newMatchItem, ...(parsed.matches || []).filter((m: any) => m.other?.id !== profile.id)],
+          likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profile.id),
+        }));
+      } catch {}
+
+      // Reset animation state
+      setMatchingProfileId(null);
+      setMatchAnimPhase('idle');
+
+      // 3. Open celebratory "You are Matched" screen!
       setMatchedProfile(profile);
       setMatchId(newMatchId);
       setShowMatchModal(true);
-
-      // Trigger Match notification to the other user
-      fetch('/api/push-notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipientId: profile.id,
-          senderId: myId,
-          type: 'match',
-          senderName: myProfile?.full_name || 'Someone',
-          url: newMatchId ? `/chat/${newMatchId}` : '/matches',
-        })
-      }).catch(err => console.error('Error triggering match push:', err));
-
-      await loadData();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to match');
-    }
+    }, 1500);
   };
 
   const handleSkipLike = async (profileId: string) => {
@@ -895,20 +950,34 @@ export default function MatchesPage() {
                           )}
                         </div>
 
-                        {/* Bottom White Frosted Blur Overlay */}
+                        {/* Seamless Feathered Frosted White Blur (NO SHARP LINE) */}
                         <div style={{
                           position: 'absolute',
                           bottom: 0,
                           left: 0,
                           right: 0,
-                          background: 'linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.82) 55%, rgba(255, 255, 255, 0) 100%)',
-                          backdropFilter: 'blur(12px)',
-                          WebkitBackdropFilter: 'blur(12px)',
+                          height: '66%',
+                          background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.84) 45%, rgba(255, 255, 255, 0.3) 75%, rgba(255, 255, 255, 0) 100%)',
+                          backdropFilter: 'blur(16px)',
+                          WebkitBackdropFilter: 'blur(16px)',
+                          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                          pointerEvents: 'none',
+                          zIndex: 1,
+                        }} />
+
+                        {/* Foreground Text & Action Content */}
+                        <div style={{
+                          position: 'absolute',
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'flex-end',
-                          padding: '24px 12px 10px',
+                          padding: '16px 12px 10px',
                           boxSizing: 'border-box',
+                          zIndex: 2,
                         }}>
                           {/* Name & Age & Verified & Quick Chat Button */}
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
@@ -1079,9 +1148,25 @@ export default function MatchesPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
                   {likesYou.map((profile) => {
                     const firstPrompt = profile.prompts?.find((p: any) => p.answer && !p.question.startsWith('_metadata_'));
+                    const isMatching = matchingProfileId === profile.id;
+
                     return (
-                      <div key={profile.id} style={{ background: 'rgba(255,255,255,0.75)', backdropFilter: 'blur(16px)', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 24, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
-                        <div style={{ position: 'relative', height: 260 }}>
+                      <div
+                        key={profile.id}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1.5px solid rgba(255, 106, 57, 0.16)',
+                          borderRadius: 24,
+                          overflow: 'hidden',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          boxShadow: '0 8px 30px -4px rgba(255, 106, 57, 0.12), 0 3px 12px rgba(0, 0, 0, 0.04)',
+                          position: 'relative',
+                          transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                        }}
+                      >
+                        {/* Photo Container */}
+                        <div style={{ position: 'relative', height: 280, overflow: 'hidden' }}>
                           {profile.elite_score > 0 && (
                             <div style={{
                               position: 'absolute',
@@ -1104,46 +1189,245 @@ export default function MatchesPage() {
                               <span>Elite: {profile.elite_score}% Interest</span>
                             </div>
                           )}
-                          <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.8) 100%)' }} />
-                          <div style={{ position: 'absolute', bottom: 16, left: 20, right: 20, color: 'white' }}>
-                            <h3 style={{ fontSize: 20, fontWeight: 700, fontFamily: 'Georgia,serif', margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+
+                          <img
+                            src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'}
+                            alt=""
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+
+                          {/* 1. Orangish Glow Frosted Blur Overlay (Feathered, no sharp lines) */}
+                          <div
+                            style={{
+                              position: 'absolute',
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              height: '66%',
+                              background: 'linear-gradient(to top, rgba(227, 72, 36, 0.94) 0%, rgba(255, 106, 57, 0.78) 42%, rgba(255, 138, 76, 0.28) 75%, rgba(255, 106, 57, 0) 100%)',
+                              backdropFilter: 'blur(16px)',
+                              WebkitBackdropFilter: 'blur(16px)',
+                              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.3) 20%, black 55%, black 100%)',
+                              maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.3) 20%, black 55%, black 100%)',
+                              transform: isMatching ? 'translateY(115%)' : 'translateY(0%)',
+                              opacity: isMatching ? 0 : 1,
+                              transition: 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.65s ease',
+                              pointerEvents: 'none',
+                              zIndex: 2,
+                            }}
+                          />
+
+                          {/* 2. Rising White Frosted Blur Overlay (Animates up when user clicks Match Back in 1.5s) */}
+                          <div
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.88) 55%, rgba(255, 255, 255, 0.75) 100%)',
+                              backdropFilter: 'blur(22px)',
+                              WebkitBackdropFilter: 'blur(22px)',
+                              transform: (isMatching && matchAnimPhase === 'white_up') ? 'translateY(0%)' : 'translateY(105%)',
+                              transition: 'transform 1.1s cubic-bezier(0.16, 1, 0.3, 1)',
+                              zIndex: 10,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 12,
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: 64,
+                                height: 64,
+                                borderRadius: '50%',
+                                background: 'linear-gradient(135deg, #FF5A36 0%, #FF8A4C 100%)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                boxShadow: '0 10px 28px rgba(255, 90, 54, 0.45)',
+                                transform: (isMatching && matchAnimPhase === 'white_up') ? 'scale(1)' : 'scale(0.5)',
+                                transition: 'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)',
+                              }}
+                            >
+                              <Heart size={32} fill="white" color="white" />
+                            </div>
+                            <div style={{ textAlign: 'center' }}>
+                              <h4 style={{
+                                margin: 0,
+                                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                                fontSize: 17,
+                                fontWeight: 800,
+                                color: '#181716',
+                                letterSpacing: '-0.02em',
+                              }}>
+                                It's a Match!
+                              </h4>
+                              <p style={{
+                                margin: '3px 0 0',
+                                fontSize: 12.5,
+                                color: '#FF5A36',
+                                fontWeight: 650,
+                              }}>
+                                Connecting with {profile.full_name?.split(' ')[0]}...
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Name & Age Overlay on Photo */}
+                          <div
+                            style={{
+                              position: 'absolute',
+                              bottom: 16,
+                              left: 18,
+                              right: 18,
+                              color: 'white',
+                              zIndex: 3,
+                              transform: isMatching ? 'translateY(80px)' : 'translateY(0)',
+                              opacity: isMatching ? 0 : 1,
+                              transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            <h3 style={{
+                              fontSize: 21,
+                              fontWeight: 800,
+                              fontFamily: 'Plus Jakarta Sans, sans-serif',
+                              margin: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 7,
+                              color: '#FFFFFF',
+                              letterSpacing: '-0.02em',
+                              textShadow: '0 2px 10px rgba(0,0,0,0.3)',
+                            }}>
                               {profile.full_name}, {profile.age}
                               {profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true' && (
                                 <ShieldCheck size={18} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
                               )}
                             </h3>
-                            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <MapPin size={12} /> {profile.city}
+                            <p style={{
+                              fontSize: 12.5,
+                              color: 'rgba(255,255,255,0.92)',
+                              margin: '5px 0 0',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontWeight: 600,
+                              textShadow: '0 1px 6px rgba(0,0,0,0.2)',
+                            }}>
+                              <MapPin size={13} /> {profile.city}
                             </p>
                           </div>
                         </div>
-                        <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                          <div style={{ marginBottom: 16 }}>
+
+                        {/* Card Body */}
+                        <div style={{ padding: 18, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div style={{ marginBottom: 14 }}>
                             {profile.occupation && (
-                              <p style={{ fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                              <p style={{ fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontWeight: 550 }}>
                                 <Briefcase size={14} color="#FF6A39" /> {profile.occupation}
                               </p>
                             )}
                             {firstPrompt && (
-                              <div style={{ background: '#FDF8F5', borderLeft: '3px solid #FF6A39', borderRadius: 12, padding: '10px 14px', margin: '8px 0' }}>
-                                <p style={{ fontSize: 10, fontWeight: 700, color: '#FF6A39', textTransform: 'uppercase', marginBottom: 2 }}>{firstPrompt.question}</p>
-                                <p style={{ fontSize: 13, color: '#374151', fontStyle: 'italic', margin: 0 }}>"{firstPrompt.answer}"</p>
+                              <div style={{
+                                background: 'linear-gradient(135deg, #FFF9F5 0%, #FFF3EC 100%)',
+                                borderLeft: '3.5px solid #FF5A36',
+                                borderRadius: 14,
+                                padding: '12px 14px',
+                                margin: '8px 0',
+                                border: '1px solid rgba(255, 106, 57, 0.1)',
+                                borderLeftWidth: '3.5px',
+                              }}>
+                                <p style={{ fontSize: 10.5, fontWeight: 800, color: '#E04824', textTransform: 'uppercase', marginBottom: 3, letterSpacing: '0.04em' }}>
+                                  {firstPrompt.question}
+                                </p>
+                                <p style={{ fontSize: 13.5, color: '#1F2937', fontStyle: 'italic', margin: 0, fontWeight: 500, lineHeight: 1.4 }}>
+                                  "{firstPrompt.answer}"
+                                </p>
                               </div>
                             )}
                           </div>
-                          <div style={{ display: 'flex', gap: 10 }}>
-                            <button onClick={() => handleSkipLike(profile.id)}
-                              style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: '2px solid #E5E7EB', background: 'white', color: '#9CA3AF', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, transition: 'all 0.2s' }}
-                              onMouseEnter={e => { e.currentTarget.style.borderColor = '#EF4444'; e.currentTarget.style.color = '#EF4444'; }}
-                              onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.color = '#9CA3AF'; }}>
-                              <X size={15} /> Pass
+
+                          {/* Action Buttons */}
+                          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                            <button
+                              onClick={() => handleSkipLike(profile.id)}
+                              disabled={isMatching}
+                              style={{
+                                flex: 1,
+                                padding: '11px 0',
+                                borderRadius: 14,
+                                border: '1.5px solid #E5E7EB',
+                                background: '#FFFFFF',
+                                color: '#6B7280',
+                                cursor: isMatching ? 'default' : 'pointer',
+                                fontSize: 13.5,
+                                fontWeight: 700,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 5,
+                                transition: 'all 0.2s ease',
+                                opacity: isMatching ? 0.4 : 1,
+                              }}
+                              onMouseEnter={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.borderColor = '#EF4444';
+                                  e.currentTarget.style.color = '#EF4444';
+                                  e.currentTarget.style.background = '#FEF2F2';
+                                }
+                              }}
+                              onMouseLeave={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.borderColor = '#E5E7EB';
+                                  e.currentTarget.style.color = '#6B7280';
+                                  e.currentTarget.style.background = '#FFFFFF';
+                                }
+                              }}
+                            >
+                              <X size={16} /> Pass
                             </button>
-                            <button onClick={() => handleLikeBack(profile)}
-                              style={{ flex: 2, padding: '10px 0', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', color: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 14px rgba(255,106,57,0.3)', transition: 'all 0.2s' }}
-                              onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.03)'; }}
-                              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}>
-                              <Heart size={15} fill="white" /> Match Back
+
+                            <button
+                              onClick={() => handleLikeBack(profile)}
+                              disabled={isMatching}
+                              style={{
+                                flex: 2,
+                                padding: '11px 0',
+                                borderRadius: 14,
+                                border: 'none',
+                                background: isMatching
+                                  ? 'linear-gradient(135deg, #10B981, #059669)'
+                                  : 'linear-gradient(135deg, #FF5A36 0%, #E03522 100%)',
+                                color: 'white',
+                                cursor: isMatching ? 'default' : 'pointer',
+                                fontSize: 13.5,
+                                fontWeight: 750,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 7,
+                                boxShadow: isMatching
+                                  ? '0 4px 14px rgba(16, 185, 129, 0.35)'
+                                  : '0 4px 18px rgba(255, 90, 54, 0.38)',
+                                transition: 'all 0.2s ease',
+                              }}
+                              onMouseEnter={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.transform = 'scale(1.02)';
+                                  e.currentTarget.style.boxShadow = '0 6px 22px rgba(255, 90, 54, 0.48)';
+                                }
+                              }}
+                              onMouseLeave={e => {
+                                if (!isMatching) {
+                                  e.currentTarget.style.transform = 'none';
+                                  e.currentTarget.style.boxShadow = '0 4px 18px rgba(255, 90, 54, 0.38)';
+                                }
+                              }}
+                            >
+                              <Heart size={16} fill="white" color="white" />
+                              <span>{isMatching ? 'Matched!' : 'Match Back'}</span>
                             </button>
                           </div>
                         </div>
