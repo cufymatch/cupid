@@ -22,7 +22,7 @@ interface MatchModalProps {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Celebratory Web Audio Chime (Warm, harmonious major chord)
+// Luxury Match Celebration Sound (Celestial Glass Harp & Crystal Chime)
 // ─────────────────────────────────────────────────────────────────────────────
 function playMatchCelebrationSound() {
   try {
@@ -33,28 +33,94 @@ function playMatchCelebrationSound() {
       ctx.resume();
     }
 
-    // Warm, joyful arpeggio chord: C5 (523.25), E5 (659.25), G5 (783.99), C6 (1046.50)
-    const notes = [523.25, 659.25, 783.99, 1046.50];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.35, ctx.currentTime);
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+    // Warm studio filter to give velvety, rounded acoustics
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3600, ctx.currentTime);
+    filter.Q.setValueAtTime(0.7, ctx.currentTime);
 
-      const startTime = ctx.currentTime + i * 0.08;
-      const duration = 0.45;
+    // Gentle dynamics compressor to prevent clipping and provide rich studio glue
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-18, ctx.currentTime);
+    compressor.knee.setValueAtTime(12, ctx.currentTime);
+    compressor.ratio.setValueAtTime(4, ctx.currentTime);
+    compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+    compressor.release.setValueAtTime(0.25, ctx.currentTime);
 
-      gain.gain.setValueAtTime(0.001, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.12, startTime + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    master.connect(filter);
+    filter.connect(compressor);
+    compressor.connect(ctx.destination);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+    // Helper: Play a crystalline bell note with acoustic harmonic overtones
+    const playBell = (freq: number, startDelay: number, baseGain: number, decaySec: number) => {
+      const startTime = ctx.currentTime + startDelay;
 
-      osc.start(startTime);
-      osc.stop(startTime + duration);
-    });
+      // 1. Fundamental tone (warm sine body)
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, startTime);
+
+      gain1.gain.setValueAtTime(0.0001, startTime);
+      gain1.gain.exponentialRampToValueAtTime(baseGain, startTime + 0.018);
+      gain1.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec);
+
+      osc1.connect(gain1);
+      gain1.connect(master);
+      osc1.start(startTime);
+      osc1.stop(startTime + decaySec);
+
+      // 2. Crystal overtone (acoustic bell harmonic ratio 2.756)
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2.756, startTime);
+
+      const overtoneGain = baseGain * 0.28;
+      const overtoneDecay = Math.min(decaySec * 0.45, 0.6);
+
+      gain2.gain.setValueAtTime(0.0001, startTime);
+      gain2.gain.exponentialRampToValueAtTime(overtoneGain, startTime + 0.008);
+      gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + overtoneDecay);
+
+      osc2.connect(gain2);
+      gain2.connect(master);
+      osc2.start(startTime);
+      osc2.stop(startTime + overtoneDecay);
+
+      // 3. Shimmer overtone (high sparkle at ratio 5.404)
+      const osc3 = ctx.createOscillator();
+      const gain3 = ctx.createGain();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 5.404, startTime);
+
+      const shimmerGain = baseGain * 0.09;
+      const shimmerDecay = Math.min(decaySec * 0.28, 0.35);
+
+      gain3.gain.setValueAtTime(0.0001, startTime);
+      gain3.gain.exponentialRampToValueAtTime(shimmerGain, startTime + 0.006);
+      gain3.gain.exponentialRampToValueAtTime(0.0001, startTime + shimmerDecay);
+
+      osc3.connect(gain3);
+      gain3.connect(master);
+      osc3.start(startTime);
+      osc3.stop(startTime + shimmerDecay);
+    };
+
+    // Staggered celestial chime arpeggio: A4 -> E5 -> C#6 -> E6 -> A6
+    playBell(440.00,  0.00, 0.32, 1.4); // A4 (warm foundational bell)
+    playBell(659.25,  0.08, 0.34, 1.3); // E5
+    playBell(1108.73, 0.16, 0.36, 1.5); // C#6
+    playBell(1318.51, 0.24, 0.38, 1.6); // E6
+    playBell(1760.00, 0.32, 0.40, 1.8); // A6 (sparkling pinnacle)
+
+    // Blooming sustained harmony chord (lush resonant release)
+    playBell(880.00,  0.42, 0.26, 2.0); // A5
+    playBell(1108.73, 0.44, 0.28, 2.1); // C#6
+    playBell(1661.22, 0.46, 0.22, 2.2); // G#6 (dreamy major 7th shimmer)
   } catch (e) {
     // Autoplay restrictions fallback
   }

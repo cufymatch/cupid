@@ -22,23 +22,33 @@ function processNextAlert() {
 
   const duration = item.duration || 4000;
 
+  let hasEnded = false;
+  const cleanup = (toastId?: string) => {
+    if (hasEnded) return;
+    hasEnded = true;
+    if (toastId) toast.dismiss(toastId);
+    setTimeout(() => {
+      isShowingAlert = false;
+      processNextAlert();
+    }, 240);
+  };
+
   toast.custom(
     (t) => (
       <SwipeableAlertCard
         toastId={t.id}
         visible={t.visible}
         item={item}
-        onDone={() => {
-          toast.dismiss(t.id);
-          setTimeout(() => {
-            isShowingAlert = false;
-            processNextAlert();
-          }, 240);
-        }}
+        onDone={() => cleanup(t.id)}
       />
     ),
     { duration }
   );
+
+  // Safety watchdog: Guarantee queue resets even if toast is auto-dismissed without click/swipe
+  setTimeout(() => {
+    cleanup();
+  }, duration + 400);
 }
 
 function SwipeableAlertCard({
@@ -56,6 +66,17 @@ function SwipeableAlertCard({
   const [isSwiping, setIsSwiping] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const hasDismissedRef = useRef(false);
+
+  // React to react-hot-toast auto-dismiss
+  React.useEffect(() => {
+    if (!visible && !hasDismissedRef.current) {
+      hasDismissedRef.current = true;
+      const t = setTimeout(() => {
+        onDone();
+      }, 200);
+      return () => clearTimeout(t);
+    }
+  }, [visible, onDone]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length > 0) {

@@ -319,6 +319,23 @@ export default function BrowsePage() {
         }
         if (me.status !== 'approved') { router.push('/pending'); return; }
 
+        // Sync today's Elite Like usage with DB
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (typeof window !== 'undefined' && localStorage.getItem('cupid_last_elite_date') !== todayStr) {
+          try {
+            const { data: eliteLikesToday } = await supabase
+              .from('likes')
+              .select('id')
+              .eq('from_user_id', user.id)
+              .gt('elite_score', 0)
+              .gte('created_at', `${todayStr}T00:00:00.000Z`)
+              .limit(1);
+            if (eliteLikesToday && eliteLikesToday.length > 0) {
+              localStorage.setItem('cupid_last_elite_date', todayStr);
+            }
+          } catch {}
+        }
+
         const ls = likesRes.data;
         const s = new Set(ls?.map((l: any) => l.to_user_id) || []) as Set<string>;
         setLiked(s);
@@ -603,14 +620,18 @@ export default function BrowsePage() {
   };
 
   const startEliteHold = (e: React.PointerEvent | React.MouseEvent | React.TouchEvent) => {
-    // Check daily limit (1 per day)
+    // Check daily limit (1 per 24 hours / resets at midnight)
     const today = new Date().toISOString().slice(0, 10);
     try {
       if (localStorage.getItem('cupid_last_elite_date') === today) {
         showCupidAlert({
-          title: 'Daily limit reached',
-          message: 'You get 1 free Elite Like every day. Resets at midnight.',
-          duration: 3800,
+          title: 'Daily Limit Reached',
+          message: 'You can only use 1 Elite Like every 24 hours. Resets at midnight.',
+          duration: 4000,
+        });
+        toast('You can only use 1 Elite Like every 24 hours. Resets at midnight.', {
+          icon: '⏳',
+          duration: 4000,
         });
         return;
       }

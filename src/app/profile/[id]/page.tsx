@@ -4,14 +4,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import MatchModal from '@/components/MatchModal';
 import {
-  Heart,
   MapPin,
   Briefcase,
   GraduationCap,
   ArrowLeft,
   MessageCircle,
   ShieldCheck,
-  Sparkles,
   Wine,
   Cigarette,
   Utensils,
@@ -164,7 +162,7 @@ export default function ProfileViewPage() {
   // Lifestyle traits with rich modern icons
   const lifestyleTraits = [
     profile.looking_for && shouldShow(profile, 'looking_for')
-      ? { label: `Looking for: ${profile.looking_for}`, icon: <Heart size={13} color="#FF6A39" /> }
+      ? { label: `Looking for: ${profile.looking_for}`, icon: <Compass size={13} color="#FF6A39" /> }
       : null,
     profile.occupation && shouldShow(profile, 'occupation')
       ? { label: profile.occupation, icon: <Briefcase size={13} color="#FF6A39" /> }
@@ -179,7 +177,7 @@ export default function ProfileViewPage() {
       ? { label: `${profile.height} cm`, icon: <Ruler size={13} color="#FF6A39" /> }
       : null,
     profile.prompts?.find((pr: any) => pr.question === '_metadata_love_language')?.answer && shouldShow(profile, 'love_language')
-      ? { label: `Love Language: ${profile.prompts.find((pr: any) => pr.question === '_metadata_love_language').answer}`, icon: <Heart size={13} color="#FF6A39" /> }
+      ? { label: `Love Language: ${profile.prompts.find((pr: any) => pr.question === '_metadata_love_language').answer}`, icon: <MessageCircle size={13} color="#FF6A39" /> }
       : null,
     profile.prompts?.find((pr: any) => pr.question === '_metadata_ideal_date')?.answer && shouldShow(profile, 'ideal_date')
       ? { label: `Ideal Date: ${profile.prompts.find((pr: any) => pr.question === '_metadata_ideal_date').answer}`, icon: <Coffee size={13} color="#FF6A39" /> }
@@ -194,7 +192,7 @@ export default function ProfileViewPage() {
       ? { label: profile.diet, icon: <Utensils size={13} color="#FF6A39" /> }
       : null,
     profile.zodiac && shouldShow(profile, 'zodiac')
-      ? { label: profile.zodiac, icon: <Sparkles size={13} color="#FF6A39" /> }
+      ? { label: profile.zodiac, icon: <Sun size={13} color="#FF6A39" /> }
       : null,
     profile.religion && shouldShow(profile, 'religion')
       ? { label: profile.religion, icon: <Compass size={13} color="#FF6A39" /> }
@@ -531,7 +529,7 @@ export default function ProfileViewPage() {
               boxShadow: '0 4px 12px rgba(255, 90, 54, 0.25)',
               color: '#FFFFFF',
             }}>
-              <Heart size={20} fill="#FFFFFF" />
+              <Compass size={20} color="#FFFFFF" strokeWidth={2.4} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{
@@ -583,7 +581,7 @@ export default function ProfileViewPage() {
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 7,
               fontSize: 11,
               fontWeight: 850,
               color: '#FF6A39',
@@ -591,7 +589,7 @@ export default function ProfileViewPage() {
               textTransform: 'uppercase',
               marginBottom: 10,
             }}>
-              <Sparkles size={13} color="#FF6A39" />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#FF6A39', display: 'inline-block', flexShrink: 0 }} />
               <span>{regularPrompts[0].question}</span>
             </div>
             <p style={{
@@ -718,7 +716,7 @@ export default function ProfileViewPage() {
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 7,
               fontSize: 11,
               fontWeight: 850,
               color: '#FF6A39',
@@ -726,7 +724,7 @@ export default function ProfileViewPage() {
               textTransform: 'uppercase',
               marginBottom: 10,
             }}>
-              <Sparkles size={13} color="#FF6A39" />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#FF6A39', display: 'inline-block', flexShrink: 0 }} />
               <span>{regularPrompts[1].question}</span>
             </div>
             <p style={{
@@ -774,7 +772,7 @@ export default function ProfileViewPage() {
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 7,
               fontSize: 11,
               fontWeight: 850,
               color: '#FF6A39',
@@ -782,7 +780,7 @@ export default function ProfileViewPage() {
               textTransform: 'uppercase',
               marginBottom: 10,
             }}>
-              <Sparkles size={13} color="#FF6A39" />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#FF6A39', display: 'inline-block', flexShrink: 0 }} />
               <span>{regularPrompts[2].question}</span>
             </div>
             <p style={{
@@ -941,7 +939,7 @@ export default function ProfileViewPage() {
                 if (!alreadyLiked) e.currentTarget.style.transform = 'scale(1)';
               }}
             >
-              <Heart size={20} fill={alreadyLiked ? '#FFFFFF' : 'none'} />
+              <Flame size={20} fill={alreadyLiked ? '#FFFFFF' : 'none'} color="#FFFFFF" />
               <span>{alreadyLiked ? 'Profile Liked!' : `Send Like to ${firstName}`}</span>
             </button>
           )}

@@ -1158,7 +1158,7 @@ export default function MatchesPage() {
                       <div
                         key={profile.id}
                         onClick={() => {
-                          if (!isMatching) setPreviewUser(profile);
+                          if (!isMatching) router.push(`/profile/${profile.id}`);
                         }}
                         style={{
                           position: 'relative',
@@ -1492,13 +1492,6 @@ export default function MatchesPage() {
         matchedProfile={matchedProfile}
         currentUserProfile={myProfile}
         matchId={matchId}
-      />
-
-      {/* Profile Preview Modal */}
-      <ProfilePreviewModal
-        isOpen={Boolean(previewUser)}
-        onClose={() => setPreviewUser(null)}
-        profile={previewUser}
       />
     </div>
   );

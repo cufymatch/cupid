@@ -688,7 +688,7 @@ export default function MyProfilePage() {
                     fontWeight: 750,
                     letterSpacing: '0.01em',
                   }}>
-                    ✨ 1 Elite Like left today
+                    1 Elite Like left today
                   </span>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -717,9 +717,9 @@ export default function MyProfilePage() {
               <div
                 onClick={() => {
                   if (eliteLikesRemaining === 0) {
-                    toast('You used your free Elite Like today! ✨ Resets at midnight.', { icon: '⏳' });
+                    toast('You used your free Elite Like today. Resets at midnight.', { icon: '⏳' });
                   } else {
-                    toast('You have 1 free Elite Like available! Hold the Cupid button on any profile to send it.', { icon: '✨' });
+                    toast('You have 1 free Elite Like available! Hold the Cupid button on any profile to send it.', { icon: '🔥' });
                   }
                 }}
                 style={{
