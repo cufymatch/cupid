@@ -133,14 +133,7 @@ const BG = `
   .swipe-left  { animation: swipeLeft  0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
   .swipe-right { animation: swipeRight 0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
   .fade-in { animation: fadeIn 0.4s ease both; }
-  .stamp-like {
-    --stamp-rot: -18deg;
-    animation: stampIn 0.32s cubic-bezier(0.34,1.56,0.64,1) both;
-  }
-  .stamp-nope {
-    --stamp-rot: 18deg;
-    animation: stampIn 0.32s cubic-bezier(0.34,1.56,0.64,1) both;
-  }
+
   .btn-like:hover { transform:scale(1.14)!important; box-shadow:0 14px 40px rgba(255,106,57,0.65)!important; }
   .btn-pass:hover { transform:scale(1.12)!important; border-color:#EF4444!important; color:#EF4444!important; }
   .btn-star:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
@@ -850,53 +843,7 @@ export default function BrowsePage() {
             <div key={`d-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} style={{ display:'none', width:'100%', maxWidth:900, height:620, gap:0, borderRadius:32, overflow:'hidden', boxShadow:'0 32px 80px rgba(28,25,23,0.18)', background:'white', position:'relative' }} id="desktop-card">
               <style>{`@media(min-width:900px){#desktop-card{display:flex!important}}@media(min-width:900px){#mobile-card{display:none!important}}`}</style>
               
-              {/* Stamp Overlays - Desktop */}
-              {swipeDirection === 'right' && (
-                <div className="stamp-like" style={{
-                  position: 'absolute',
-                  top: '36px',
-                  left: '36px',
-                  border: eliteBurstScore ? '7px solid #FF6A39' : '7px solid #10B981',
-                  color: eliteBurstScore ? '#FF6A39' : '#10B981',
-                  fontSize: eliteBurstScore ? 32 : 42,
-                  fontWeight: 900,
-                  textTransform: 'uppercase',
-                  padding: '12px 28px',
-                  borderRadius: 14,
-                  zIndex: 100,
-                  letterSpacing: '0.14em',
-                  background: 'rgba(255,255,255,0.96)',
-                  boxShadow: eliteBurstScore
-                    ? '0 0 0 4px rgba(255,106,57,0.2), 0 12px 40px rgba(255,106,57,0.45)'
-                    : '0 0 0 4px rgba(16,185,129,0.18), 0 12px 40px rgba(16,185,129,0.4)',
-                  fontFamily: 'system-ui, sans-serif',
-                  display: 'flex', alignItems: 'center', gap: 10
-                }}>
-                  {eliteBurstScore ? `🔥 ${eliteBurstScore}% ELITE` : 'LIKE'}
-                </div>
-              )}
-              {swipeDirection === 'left' && (
-                <div className="stamp-nope" style={{
-                  position: 'absolute',
-                  top: '36px',
-                  right: '36px',
-                  border: '7px solid #EF4444',
-                  color: '#EF4444',
-                  fontSize: 42,
-                  fontWeight: 900,
-                  textTransform: 'uppercase',
-                  padding: '12px 28px',
-                  borderRadius: 14,
-                  zIndex: 100,
-                  letterSpacing: '0.18em',
-                  background: 'rgba(255,255,255,0.96)',
-                  boxShadow: '0 0 0 4px rgba(239,68,68,0.18), 0 12px 40px rgba(239,68,68,0.4)',
-                  fontFamily: 'system-ui, sans-serif',
-                  display: 'flex', alignItems: 'center', gap: 10
-                }}>
-                  NOPE
-                </div>
-              )}
+
 
               {/* Left: big photo */}
               <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%' }}>
@@ -1093,49 +1040,7 @@ export default function BrowsePage() {
               
               {/* Photo 1 (Main) */}
               <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: '60vh', maxHeight: 480, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
-                {/* Mobile Stamp Overlays */}
-                {swipeDirection === 'right' && (
-                  <div className="stamp-like" style={{
-                    position: 'absolute',
-                    top: '24px',
-                    left: '20px',
-                    border: eliteBurstScore ? '6px solid #FF6A39' : '6px solid #10B981',
-                    color: eliteBurstScore ? '#FF6A39' : '#10B981',
-                    fontSize: eliteBurstScore ? 26 : 34,
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    padding: '8px 20px',
-                    borderRadius: 12,
-                    zIndex: 100,
-                    letterSpacing: '0.12em',
-                    background: 'rgba(255,255,255,0.96)',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
-                    display: 'flex', alignItems: 'center', gap: 8
-                  }}>
-                    {eliteBurstScore ? `🔥 ${eliteBurstScore}% ELITE` : 'LIKE'}
-                  </div>
-                )}
-                {swipeDirection === 'left' && (
-                  <div className="stamp-nope" style={{
-                    position: 'absolute',
-                    top: '24px',
-                    right: '20px',
-                    border: '6px solid #EF4444',
-                    color: '#EF4444',
-                    fontSize: 34,
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    padding: '8px 20px',
-                    borderRadius: 12,
-                    zIndex: 100,
-                    letterSpacing: '0.12em',
-                    background: 'rgba(255,255,255,0.96)',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
-                    display: 'flex', alignItems: 'center', gap: 8
-                  }}>
-                    NOPE
-                  </div>
-                )}
+
 
                 <img src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />

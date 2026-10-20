@@ -22,6 +22,11 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 import android.window.SplashScreenView;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import android.content.SharedPreferences;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -123,6 +128,43 @@ public class MainActivity extends AppCompatActivity {
                         prefs.edit().remove("last_visited_url").apply();
                     }
                     android.webkit.CookieManager.getInstance().flush();
+                });
+            }
+
+            @android.webkit.JavascriptInterface
+            public void showNativeNotification(String title, String body, String url) {
+                runOnUiThread(() -> {
+                    try {
+                        createNotificationChannel();
+                        Intent intent = new Intent(MainActivity.this, MainActivity.class);
+                        if (url != null && !url.isEmpty()) {
+                            intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
+                        }
+                        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        PendingIntent pendingIntent = PendingIntent.getActivity(
+                            MainActivity.this,
+                            (int) System.currentTimeMillis(),
+                            intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+                        );
+
+                        NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, "cupid_notifications")
+                            .setSmallIcon(R.mipmap.ic_launcher)
+                            .setContentTitle(title)
+                            .setContentText(body)
+                            .setPriority(NotificationCompat.PRIORITY_HIGH)
+                            .setAutoCancel(true)
+                            .setContentIntent(pendingIntent)
+                            .setDefaults(NotificationCompat.DEFAULT_ALL);
+
+                        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(MainActivity.this);
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || 
+                            ActivityCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                            notificationManager.notify((int) System.currentTimeMillis(), builder.build());
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 });
             }
         }, "CupidNativeBridge");
@@ -250,21 +292,50 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(initialUrl);
     }
 
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            CharSequence name = "Cupid";
+            String description = "Matches, likes, and messages";
+            int importance = NotificationManager.IMPORTANCE_HIGH;
+            NotificationChannel channel = new NotificationChannel("cupid_notifications", name, importance);
+            channel.setDescription(description);
+            channel.enableVibration(true);
+            NotificationManager notificationManager = getSystemService(NotificationManager.class);
+            if (notificationManager != null) {
+                notificationManager.createNotificationChannel(channel);
+            }
+        }
+    }
+
     private void requestAppPermissions() {
+        createNotificationChannel();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            String[] permissions = {
-                Manifest.permission.CAMERA,
-                Manifest.permission.RECORD_AUDIO
-            };
-            boolean needsRequest = false;
+            java.util.List<String> permissions = new java.util.ArrayList<>();
+            permissions.add(Manifest.permission.CAMERA);
+            permissions.add(Manifest.permission.RECORD_AUDIO);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+            java.util.List<String> needed = new java.util.ArrayList<>();
             for (String perm : permissions) {
                 if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
-                    needsRequest = true;
-                    break;
+                    needed.add(perm);
                 }
             }
-            if (needsRequest) {
-                ActivityCompat.requestPermissions(this, permissions, PERMISSIONS_REQUEST_CODE);
+            if (!needed.isEmpty()) {
+                ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSIONS_REQUEST_CODE);
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getData() != null) {
+            String url = intent.getData().toString();
+            if (webView != null && url.startsWith("https://cupid-swipe.vercel.app")) {
+                webView.loadUrl(url);
             }
         }
     }

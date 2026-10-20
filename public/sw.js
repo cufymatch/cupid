@@ -35,23 +35,33 @@ self.addEventListener('push', function(event) {
             }
           };
 
-          return self.registration.showNotification(senderName, options);
+          const notifTitle = (data.title && data.title.startsWith('Cupid')) 
+            ? data.title 
+            : ('Cupid • ' + senderName);
+
+          return self.registration.showNotification(notifTitle, options);
         })
       );
     } else {
       // Direct notifications for other events (likes, matches, etc.)
+      const notifTitle = (data.title && data.title.startsWith('Cupid')) 
+        ? data.title 
+        : ('Cupid • ' + (data.title || 'New Notification'));
+
       const options = {
         body: data.body,
         icon: '/icon.png',
         badge: '/icon.png',
         vibrate: [100, 50, 100],
+        tag: data.type || 'cupid_notification',
+        renotify: true,
         data: {
-          url: data.url
+          url: data.url || '/'
         }
       };
       
       event.waitUntil(
-        self.registration.showNotification(data.title, options)
+        self.registration.showNotification(notifTitle, options)
       );
     }
   } catch (err) {

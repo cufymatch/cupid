@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Bell, AlertTriangle } from 'lucide-react';
+import { showCupidAlert } from '@/lib/alerts';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -22,6 +23,7 @@ export default function PushInitializer() {
   const [userId, setUserId] = useState<string | null>(null);
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [dismissed, setDismissed] = useState(false);
+  const realtimeChannelRef = useRef<any>(null);
 
   const registerAndSubscribe = async (uId: string) => {
     if (
@@ -124,6 +126,88 @@ export default function PushInitializer() {
     };
   }, []);
 
+  // Real-time listener for incoming likes and matches
+  useEffect(() => {
+    if (!userId) return;
+
+    const channel = supabase.channel(`user_notifications:${userId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'matches',
+        filter: `user1_id=eq.${userId}`
+      }, () => {
+        handleMatchNotification();
+      })
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'matches',
+        filter: `user2_id=eq.${userId}`
+      }, () => {
+        handleMatchNotification();
+      })
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'likes',
+        filter: `to_user_id=eq.${userId}`
+      }, () => {
+        handleLikeNotification();
+      })
+      .subscribe();
+
+    realtimeChannelRef.current = channel;
+
+    return () => {
+      if (realtimeChannelRef.current) {
+        supabase.removeChannel(realtimeChannelRef.current);
+      }
+    };
+  }, [userId]);
+
+  const handleMatchNotification = () => {
+    try {
+      // Native Android App notification
+      if ((window as any).CupidNativeBridge?.showNativeNotification) {
+        (window as any).CupidNativeBridge.showNativeNotification(
+          "Cupid • You Matched! 💕",
+          "You have a new connection! Say hello on Cupid.",
+          "/matches"
+        );
+      }
+    } catch {}
+
+    // In-app alert popup
+    showCupidAlert({
+      title: "It's a Match! 💕",
+      message: "You have a new connection! Open chats to say hello.",
+      icon: "✨",
+      duration: 4500,
+    });
+  };
+
+  const handleLikeNotification = () => {
+    try {
+      // Native Android App notification
+      if ((window as any).CupidNativeBridge?.showNativeNotification) {
+        (window as any).CupidNativeBridge.showNativeNotification(
+          "Cupid • New Like! ✨",
+          "Someone liked your profile on Cupid!",
+          "/browse"
+        );
+      }
+    } catch {}
+
+    // In-app alert popup
+    showCupidAlert({
+      title: "New Like! ✨",
+      message: "Someone just liked your profile on Cupid.",
+      icon: "💖",
+      duration: 4000,
+    });
+  };
+
   const handleDismiss = () => {
     setDismissed(true);
     sessionStorage.setItem('cupid_push_banner_dismissed', 'true');
@@ -141,43 +225,43 @@ export default function PushInitializer() {
       transform: 'translateX(-50%)',
       width: 'calc(100% - 32px)',
       maxWidth: 420,
-      background: 'rgba(26, 10, 30, 0.96)',
-      backdropFilter: 'blur(12px)',
-      WebkitBackdropFilter: 'blur(12px)',
-      border: '1.5px solid rgba(255, 106, 57, 0.3)',
-      borderRadius: 16,
-      padding: '14px 18px',
-      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+      background: 'rgba(255, 255, 255, 0.96)',
+      backdropFilter: 'blur(20px)',
+      WebkitBackdropFilter: 'blur(20px)',
+      borderRadius: 22,
+      padding: '16px 18px',
+      boxShadow: '0 20px 48px -10px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.04)',
       zIndex: 999999,
-      fontFamily: 'Inter, sans-serif',
+      fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       display: 'flex',
       alignItems: 'center',
-      gap: 12
+      gap: 12,
+      border: '1px solid rgba(0,0,0,0.04)',
     }}>
       <div style={{ 
-        background: permission === 'denied' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 106, 57, 0.15)', 
+        background: permission === 'denied' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(255, 90, 54, 0.1)', 
         borderRadius: '50%', 
-        width: 34, 
-        height: 34, 
+        width: 38, 
+        height: 38, 
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'center', 
         flexShrink: 0 
       }}>
         {permission === 'denied' ? (
-          <AlertTriangle size={16} color="#EF4444" />
+          <AlertTriangle size={18} color="#EF4444" />
         ) : (
-          <Bell size={16} color="#FF6A39" />
+          <Bell size={18} color="#FF5A36" />
         )}
       </div>
       
       <div style={{ flex: 1, minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#FFFFFF', marginBottom: 2 }}>
+        <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: '#181716', marginBottom: 2, letterSpacing: '-0.01em' }}>
           {permission === 'denied' ? 'Notifications Blocked' : 'Enable Alerts'}
         </h4>
-        <p style={{ margin: 0, fontSize: 11, color: '#D1D5DB', lineHeight: 1.4 }}>
+        <p style={{ margin: 0, fontSize: 11.5, color: '#4B5563', lineHeight: 1.4, fontWeight: 500 }}>
           {permission === 'denied' 
-            ? 'To receive match and message alerts, please enable notifications in your browser settings (App Info > Permissions > Allow Notifications).'
+            ? 'To receive match and message alerts, please enable notifications in browser settings.'
             : 'Stay updated when someone likes you, matches with you, or sends you a message.'}
         </p>
       </div>
@@ -193,16 +277,16 @@ export default function PushInitializer() {
               }
             }} 
             style={{ 
-              background: 'linear-gradient(135deg, #581C3F, #FF6A39)', 
+              background: '#FF5A36', 
               border: 'none', 
-              borderRadius: 8, 
-              padding: '6px 12px', 
+              borderRadius: 12, 
+              padding: '8px 14px', 
               color: 'white', 
-              fontSize: 11, 
+              fontSize: 12, 
               fontWeight: 700, 
               cursor: 'pointer',
               whiteSpace: 'nowrap',
-              boxShadow: '0 2px 8px rgba(255, 106, 57, 0.3)'
+              boxShadow: '0 4px 14px rgba(255, 90, 54, 0.3)'
             }}
           >
             Enable
