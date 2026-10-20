@@ -4,10 +4,10 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { fetchAppConfig } from '@/lib/config';
-import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban } from 'lucide-react';
+import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban, Zap, Smartphone, RefreshCw, Copy, Check, AlertCircle } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
 
-type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents';
+type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents' | 'youpi';
 
 interface Agent {
   id: string;
@@ -72,6 +72,14 @@ export default function AdminDashboard() {
   const [withdrawalsLoading, setWithdrawalsLoading] = useState(false);
   const [payingWithdrawal, setPayingWithdrawal] = useState<string | null>(null);
   const [viewingUpiFor, setViewingUpiFor] = useState<any | null>(null);
+
+  // YouPI UPI Auto-Verify Gateway states
+  const [youpiObservations, setYoupiObservations] = useState<any[]>([]);
+  const [loadingYoupi, setLoadingYoupi] = useState(false);
+  const [simulatedSms, setSimulatedSms] = useState('');
+  const [simulating, setSimulating] = useState(false);
+  const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
 
   useEffect(() => {
     const verifyAdminAccess = async () => {
@@ -482,8 +490,12 @@ export default function AdminDashboard() {
         const vStatus = p.prompts?.find((x: any) => x.question === '_metadata_verification_status')?.answer;
         return vStatus === 'pending';
       });
-    } else if (filter === 'settings' || filter === 'reports' || filter === 'overview') {
+    } else if (filter === 'settings' || filter === 'reports' || filter === 'overview' || filter === 'youpi') {
       filtered = [];
+    }
+
+    if (filter === 'youpi') {
+      fetchYoupiObservations();
     }
 
     // Sort: payment_screenshot first, then created_at desc
@@ -1086,6 +1098,57 @@ export default function AdminDashboard() {
     }
   };
 
+  const fetchYoupiObservations = async () => {
+    setLoadingYoupi(true);
+    try {
+      const res = await fetch('/api/youpi/observer');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.observations)) {
+        setYoupiObservations(data.observations);
+      }
+    } catch (err) {
+      console.error('Failed to fetch YouPI observations:', err);
+    } finally {
+      setLoadingYoupi(false);
+    }
+  };
+
+  const handleSimulateSms = async () => {
+    if (!simulatedSms.trim()) {
+      toast.error('Please enter or select a sample bank SMS.');
+      return;
+    }
+    setSimulating(true);
+    setSimulationResult(null);
+    try {
+      const res = await fetch('/api/youpi/observer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText: simulatedSms, source: 'SMS' }),
+      });
+      const data = await res.json();
+      setSimulationResult(data);
+      if (res.ok && data.success) {
+        toast.success(`Success! Extracted ₹${data.observation?.amount} & UTR ${data.observation?.bankReferenceNumber}`);
+        fetchYoupiObservations();
+      } else {
+        toast.error(data.error || 'Could not parse amount & 12-digit UTR from SMS');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Simulation failed');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const copyWebhookUrl = () => {
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/api/youpi/observer` : 'https://cupid-swipe.vercel.app/api/youpi/observer';
+    navigator.clipboard.writeText(url);
+    setCopiedWebhook(true);
+    toast.success('Observer Webhook URL copied!');
+    setTimeout(() => setCopiedWebhook(false), 2000);
+  };
+
   const logout = () => {
     router.push('/admin');
   };
@@ -1324,7 +1387,7 @@ export default function AdminDashboard() {
 
         {/* Filter tabs */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: '#F3F4F6', borderRadius: 12, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
-          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'agents', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
+          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'agents', 'youpi', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
               style={{
                 padding: '8px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
@@ -1334,7 +1397,7 @@ export default function AdminDashboard() {
                 transition: 'all 0.18s ease',
                 display: 'flex', alignItems: 'center', gap: 6
               }}>
-              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f === 'youpi' ? '⚡ UPI Gateway' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
                 <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.pending}</span>
               )}
@@ -2418,6 +2481,280 @@ export default function AdminDashboard() {
               ))}
             </div>
           )
+        )}
+
+        {/* ==================== YOUPI UPI AUTO-VERIFY GATEWAY TAB ==================== */}
+        {filter === 'youpi' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            {/* Status Header Banner */}
+            <div style={{ background: 'linear-gradient(135deg, #1C1917, #2D1525)', borderRadius: 20, padding: 24, color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#10B981', boxShadow: '0 0 10px #10B981' }} />
+                  <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#10B981' }}>
+                    YouPI-PG Gateway Active & Persistent
+                  </span>
+                </div>
+                <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', fontFamily: 'Georgia, serif' }}>
+                  UPI Auto-Verification & Bank Observer
+                </h2>
+                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', margin: 0, maxWidth: 600 }}>
+                  Automatically detects incoming UPI bank credit SMS, extracts 12-digit UTR and ₹ amount, and approves Cupid users in real-time.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: '12px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontWeight: 600, textTransform: 'uppercase' }}>Merchant UPI ID</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: '#FF7E53', marginTop: 2 }}>aditya.378@superyes</div>
+                </div>
+                <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: '12px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontWeight: 600, textTransform: 'uppercase' }}>Credits Recorded</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#10B981', marginTop: 2 }}>{youpiObservations.length}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Android Setup Guide Card */}
+            <div style={{ background: 'white', borderRadius: 20, padding: 24, border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563EB' }}>
+                  <Smartphone size={20} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 800, color: '#111827', margin: 0 }}>
+                    Android Phone Setup (Automated SMS Forwarder)
+                  </h3>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>
+                    Connect the phone that receives your bank SMS to Cupid in 2 minutes
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 14, padding: 16, marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.05em' }}>
+                    Observer Webhook Target URL
+                  </span>
+                  <button
+                    onClick={copyWebhookUrl}
+                    style={{ background: copiedWebhook ? '#DCFCE7' : '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 700, color: copiedWebhook ? '#15803D' : '#334155', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
+                  >
+                    {copiedWebhook ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedWebhook ? 'Copied URL!' : 'Copy Webhook URL'}
+                  </button>
+                </div>
+                <div style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, color: '#0F172A', background: 'white', border: '1px solid #CBD5E1', borderRadius: 10, padding: '10px 14px', wordBreak: 'break-all' }}>
+                  https://cupid-swipe.vercel.app/api/youpi/observer
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                <div style={{ border: '1px solid #E2E8F0', borderRadius: 14, padding: 16, background: 'white' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#E0E7FF', color: '#4338CA', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+                    <strong style={{ fontSize: 13, color: '#1E293B' }}>Install SMS Forwarder or MacroDroid</strong>
+                  </div>
+                  <p style={{ fontSize: 12, color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                    Install <strong>MacroDroid</strong> (Free) or <strong>SMS Forwarder</strong> from Play Store on the Android phone with your bank SIM card.
+                  </p>
+                </div>
+
+                <div style={{ border: '1px solid #E2E8F0', borderRadius: 14, padding: 16, background: 'white' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#E0E7FF', color: '#4338CA', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
+                    <strong style={{ fontSize: 13, color: '#1E293B' }}>Set Trigger: SMS Received</strong>
+                  </div>
+                  <p style={{ fontSize: 12, color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                    Set trigger as <strong>SMS Received</strong> from any sender, or filter sender by bank (e.g. <code>*SBI*</code>, <code>*HDFC*</code>, <code>*ICICI*</code>, <code>*PAYTM*</code>).
+                  </p>
+                </div>
+
+                <div style={{ border: '1px solid #E2E8F0', borderRadius: 14, padding: 16, background: 'white' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#E0E7FF', color: '#4338CA', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
+                    <strong style={{ fontSize: 13, color: '#1E293B' }}>Set Action: HTTP POST</strong>
+                  </div>
+                  <p style={{ fontSize: 12, color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                    Method: <code>POST</code><br />
+                    Header: <code>Content-Type: application/json</code><br />
+                    Body: <code>{`{"text": "{sms_body}", "sender": "{sms_number}"}`}</code>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Live SMS Simulator & Tester */}
+            <div style={{ background: 'white', borderRadius: 20, padding: 24, border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#D97706' }}>
+                  <Zap size={20} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 800, color: '#111827', margin: 0 }}>
+                    Live Bank SMS Parser Simulator
+                  </h3>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>
+                    Test how bank SMS messages are parsed into amount and 12-digit UTR in real time
+                  </p>
+                </div>
+              </div>
+
+              {/* Sample preset buttons */}
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', alignSelf: 'center', marginRight: 4 }}>Sample Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedSms(`Dear SBI User, your A/c X1234 credited by INR 249.00 on ${new Date().toLocaleDateString('en-GB')} by UPI/ref ${Date.now().toString().slice(-12)}/Customer. Bal Rs 15420.00-SBI`)}
+                  style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', color: '#334155' }}
+                >
+                  SBI (₹249)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedSms(`Payment of Rs. 99 received from Rahul Kumar (UPI Ref no ${Date.now().toString().slice(-12)}) on PhonePe.`)}
+                  style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', color: '#334155' }}
+                >
+                  PhonePe (₹99)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedSms(`Received Rs 149.00 in your Paytm Payments Bank A/c from user@okaxis UPI Ref: ${Date.now().toString().slice(-12)}`)}
+                  style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', color: '#334155' }}
+                >
+                  Paytm (₹149)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedSms(`Rs 49.00 credited to HDFC Bank A/c xx4567 on ${new Date().toLocaleDateString('en-GB')} by UPI txn ${Date.now().toString().slice(-12)} from vpa rohit@apl`)}
+                  style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', color: '#334155' }}
+                >
+                  HDFC (₹49)
+                </button>
+              </div>
+
+              <textarea
+                value={simulatedSms}
+                onChange={e => setSimulatedSms(e.target.value)}
+                rows={3}
+                placeholder="Paste incoming bank SMS here to test parser and record observation..."
+                style={{ width: '100%', border: '1px solid #CBD5E1', borderRadius: 12, padding: '10px 14px', fontSize: 13, fontFamily: 'sans-serif', boxSizing: 'border-box', outline: 'none', marginBottom: 12 }}
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={handleSimulateSms}
+                  disabled={simulating || !simulatedSms.trim()}
+                  style={{ background: 'linear-gradient(135deg, #FF6A39, #E65100)', color: 'white', border: 'none', borderRadius: 10, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, opacity: (simulating || !simulatedSms.trim()) ? 0.6 : 1 }}
+                >
+                  {simulating ? <RefreshCw size={15} className="animate-spin" /> : <Zap size={15} />}
+                  <span>{simulating ? 'Parsing...' : 'Simulate & Save Observation'}</span>
+                </button>
+
+                {simulationResult && (
+                  <div style={{ fontSize: 12, fontWeight: 700, color: simulationResult.success ? '#15803D' : '#B91C1C', background: simulationResult.success ? '#DCFCE7' : '#FEE2E2', padding: '8px 14px', borderRadius: 8 }}>
+                    {simulationResult.success 
+                      ? `✓ Verified! Extracted ₹${simulationResult.observation?.amount} | UTR: ${simulationResult.observation?.bankReferenceNumber}`
+                      : `✗ ${simulationResult.error}`
+                    }
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Observations Table */}
+            <div style={{ background: 'white', borderRadius: 20, padding: 24, border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 800, color: '#111827', margin: 0 }}>
+                    Recorded Bank Observations ({youpiObservations.length})
+                  </h3>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>
+                    Real-time bank credits saved in persistent storage ready for matching
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchYoupiObservations}
+                  disabled={loadingYoupi}
+                  style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 10, padding: '8px 16px', fontSize: 12, fontWeight: 700, color: '#334155', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+                >
+                  <RefreshCw size={14} className={loadingYoupi ? 'animate-spin' : ''} />
+                  <span>Refresh List</span>
+                </button>
+              </div>
+
+              {loadingYoupi && youpiObservations.length === 0 ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#94A3B8', fontSize: 13, fontWeight: 600 }}>
+                  Fetching observations from persistent storage...
+                </div>
+              ) : youpiObservations.length === 0 ? (
+                <div style={{ padding: 40, textAlign: 'center', color: '#94A3B8', background: '#F8FAFC', borderRadius: 14 }}>
+                  <AlertCircle size={28} style={{ margin: '0 auto 8px', color: '#CBD5E1' }} />
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#475569' }}>No Bank Observations Recorded Yet</div>
+                  <p style={{ fontSize: 12, color: '#94A3B8', marginTop: 4, maxWidth: 400, margin: '4px auto 0' }}>
+                    Once you set up SMS forwarding on your phone or simulate an SMS above, incoming credits will appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '2px solid #F1F5F9', color: '#64748B', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        <th style={{ padding: '10px 14px' }}>Amount</th>
+                        <th style={{ padding: '10px 14px' }}>12-Digit UTR</th>
+                        <th style={{ padding: '10px 14px' }}>Status</th>
+                        <th style={{ padding: '10px 14px' }}>Observed At</th>
+                        <th style={{ padding: '10px 14px' }}>Attributed User</th>
+                        <th style={{ padding: '10px 14px' }}>Snippet</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {youpiObservations.map((obs) => {
+                        const isAttributed = obs.attributionStatus === 'ATTRIBUTED';
+                        return (
+                          <tr key={obs.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                            <td style={{ padding: '12px 14px', fontWeight: 800, color: '#0F172A', fontSize: 14 }}>
+                              ₹{obs.amount}
+                            </td>
+                            <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontWeight: 700, color: '#334155' }}>
+                              {obs.bankReferenceNumber}
+                            </td>
+                            <td style={{ padding: '12px 14px' }}>
+                              <span style={{
+                                fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 999,
+                                background: isAttributed ? '#E0E7FF' : '#DCFCE7',
+                                color: isAttributed ? '#4338CA' : '#15803D',
+                                textTransform: 'uppercase', letterSpacing: '0.04em'
+                              }}>
+                                {obs.attributionStatus}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 14px', color: '#64748B', fontSize: 12 }}>
+                              {new Date(obs.observedAt || obs.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                            </td>
+                            <td style={{ padding: '12px 14px', color: '#334155', fontSize: 12 }}>
+                              {obs.attributedUserId ? (
+                                <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#2563EB' }}>
+                                  {obs.attributedUserId.slice(0, 8)}...
+                                </span>
+                              ) : (
+                                <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>Pending Match</span>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 14px', color: '#64748B', fontSize: 11, maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {obs.rawSnippet || '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>

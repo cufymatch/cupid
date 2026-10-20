@@ -8,7 +8,7 @@ export function extractIntelligentAmount(text: string): { amountStr: string; amo
   if (!text || typeof text !== 'string') return null;
 
   // Pattern 1: Standard currency prefix (e.g. Rs 499, Rs. 499, ₹499, INR 499, Rs. 49.00)
-  const prefixMatch = text.match(/(?:(?:rs\.?|inr)\b|₹)[\s:=-]*([\d,]+(?:\.\d{1,2})?)/i);
+  const prefixMatch = text.match(/(?:rs\.?|inr|₹)[\s:=-]*([\d,]+(?:\.\d{1,2})?)/i);
   if (prefixMatch && prefixMatch[1]) {
     const clean = prefixMatch[1].replace(/,/g, '');
     const num = parseFloat(clean);
@@ -18,7 +18,7 @@ export function extractIntelligentAmount(text: string): { amountStr: string; amo
   }
 
   // Pattern 2: Standard currency suffix (e.g. 499 Rs, 49.00 INR, 249.00 Rs, 99rs, 149 inr)
-  const suffixMatch = text.match(/(?:^|[^\w.])([\d,]+(?:\.\d{1,2})?)[\s:=-]*(?:(?:rs\.?|inr)\b|₹)/i);
+  const suffixMatch = text.match(/(?:^|[^\w.])([\d,]+(?:\.\d{1,2})?)[\s:=-]*(?:rs\.?|inr|₹)/i);
   if (suffixMatch && suffixMatch[1]) {
     const clean = suffixMatch[1].replace(/,/g, '');
     const num = parseFloat(clean);
@@ -78,14 +78,20 @@ export class BankSmsParser {
     const utrPatterns = [
       /(?:upi\s*ref(?:erence)?\s*(?:no\.?|num)?|utr(?:\s*no\.?)?|rrn(?:\s*no\.?)?|txn\s*(?:id|ref)?|ref\s*no\.?)[\s:=-]+([a-zA-Z0-9]{6,25})/i,
       /(?:ref(?:\s*no)?\s*[:#\s]?\s*)([a-zA-Z0-9]{8,22})/i,
+      /(?:[^\d]|^)([0-9]{12})(?:[^\d]|$)/,
       /\b([0-9]{12})\b/
     ];
 
     for (const pat of utrPatterns) {
       const match = text.match(pat);
       if (match && match[1]) {
-        bankRef = match[1].trim();
-        break;
+        const cleanDigits = match[1].trim().replace(/\D/g, '');
+        if (cleanDigits.length === 12) {
+          bankRef = cleanDigits;
+          break;
+        } else if (cleanDigits.length >= 6) {
+          bankRef = match[1].trim();
+        }
       }
     }
 

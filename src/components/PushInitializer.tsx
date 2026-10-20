@@ -187,7 +187,7 @@ export default function PushInitializer() {
                     url: payload.url || '/matches',
                     senderId: payload.senderId,
                   }
-                });
+                } as any);
               }).catch(() => {});
             }
           } catch {}

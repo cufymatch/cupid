@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { createClient } from '@supabase/supabase-js';
 
 export interface BankObservation {
   id: string;
@@ -15,48 +16,148 @@ export interface BankObservation {
   createdAt: string;
 }
 
+const STORAGE_BUCKET = 'payment-screenshots';
+const OBSERVATIONS_FOLDER = '_observations';
+
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'youpi_observations.json');
 
-function ensureDataFile() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify([]), 'utf-8');
-  }
+// In-memory cache for fast lookups
+let memoryCache: BankObservation[] = [];
+let lastCacheSync = 0;
+const CACHE_TTL_MS = 2000;
+
+function getSupabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
 }
 
-export function getAllObservations(): BankObservation[] {
-  ensureDataFile();
+function ensureLocalDataFile() {
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    return JSON.parse(raw);
-  } catch {
-    return [];
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify([]), 'utf-8');
+  } catch {}
+}
+
+function readLocalDataFile(): BankObservation[] {
+  try {
+    ensureLocalDataFile();
+    if (fs.existsSync(DATA_FILE)) {
+      return JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+    }
+  } catch {}
+  return [];
+}
+
+function writeLocalDataFile(obs: BankObservation[]) {
+  try {
+    ensureLocalDataFile();
+    fs.writeFileSync(DATA_FILE, JSON.stringify(obs, null, 2), 'utf-8');
+  } catch {}
+}
+
+/**
+ * Gets a single observation by its 12-digit UTR
+ */
+export async function getObservationByUtr(utr: string): Promise<BankObservation | null> {
+  const cleanUtr = String(utr || '').trim().replace(/\D/g, '');
+  if (cleanUtr.length !== 12) return null;
+
+  // Check memory cache first
+  const cached = memoryCache.find(o => o.bankReferenceNumber === cleanUtr);
+  if (cached) return cached;
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    const local = readLocalDataFile();
+    return local.find(o => o.bankReferenceNumber === cleanUtr) || null;
   }
+
+  try {
+    const filePath = `${OBSERVATIONS_FOLDER}/${cleanUtr}.json`;
+    const { data, error } = await supabase.storage.from(STORAGE_BUCKET).download(filePath);
+    if (!error && data) {
+      const parsed: BankObservation = JSON.parse(await data.text());
+      return parsed;
+    }
+  } catch (err) {
+    console.warn('[ObservationStore] Error getting observation by UTR:', err);
+  }
+
+  return null;
 }
 
-export function saveObservations(obs: BankObservation[]) {
-  ensureDataFile();
-  fs.writeFileSync(DATA_FILE, JSON.stringify(obs, null, 2), 'utf-8');
+/**
+ * Retrieves all bank observations from persistent cloud storage
+ */
+export async function getAllObservations(): Promise<BankObservation[]> {
+  const now = Date.now();
+  if (memoryCache.length > 0 && (now - lastCacheSync < CACHE_TTL_MS)) {
+    return memoryCache;
+  }
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    memoryCache = readLocalDataFile();
+    return memoryCache;
+  }
+
+  try {
+    const { data: fileList, error } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .list(OBSERVATIONS_FOLDER, { limit: 60, sortBy: { column: 'created_at', order: 'desc' } });
+
+    if (!error && fileList && fileList.length > 0) {
+      const jsonFiles = fileList.filter(f => f.name.endsWith('.json'));
+
+      const downloads = await Promise.all(
+        jsonFiles.map(async (file) => {
+          try {
+            const { data } = await supabase.storage.from(STORAGE_BUCKET).download(`${OBSERVATIONS_FOLDER}/${file.name}`);
+            if (data) return JSON.parse(await data.text()) as BankObservation;
+          } catch {
+            return null;
+          }
+          return null;
+        })
+      );
+
+      const validObs = downloads.filter((item): item is BankObservation => !!item);
+      // Sort newest first
+      validObs.sort((a, b) => new Date(b.observedAt || b.createdAt).getTime() - new Date(a.observedAt || a.createdAt).getTime());
+
+      memoryCache = validObs;
+      lastCacheSync = now;
+      writeLocalDataFile(validObs);
+      return validObs;
+    }
+  } catch (err) {
+    console.warn('[ObservationStore] Storage fetch warning:', err);
+  }
+
+  if (memoryCache.length === 0) {
+    memoryCache = readLocalDataFile();
+  }
+  return memoryCache;
 }
 
-export function addBankObservation(entry: {
+/**
+ * Records a new bank payment observation into atomic persistent storage
+ */
+export async function addBankObservation(entry: {
   source: 'SMS' | 'GMAIL' | 'ANDROID_OBSERVER' | 'WEBHOOK' | 'MANUAL_IMPORT';
   amount: number;
   bankReferenceNumber: string;
   senderVpa?: string;
   observedAt?: Date | string;
   rawSnippet?: string;
-}): BankObservation | null {
+}): Promise<BankObservation | null> {
   const cleanUtr = String(entry.bankReferenceNumber || '').trim().replace(/\D/g, '');
   if (cleanUtr.length !== 12) return null;
 
-  const observations = getAllObservations();
-
-  // Check if this UTR was already recorded
-  const existing = observations.find(o => o.bankReferenceNumber === cleanUtr);
+  const existing = await getObservationByUtr(cleanUtr);
   if (existing) return existing;
 
   const now = new Date().toISOString();
@@ -73,36 +174,87 @@ export function addBankObservation(entry: {
     createdAt: now,
   };
 
-  observations.unshift(newObs);
-  saveObservations(observations);
+  // Update memory cache
+  memoryCache = [newObs, ...memoryCache.filter(o => o.bankReferenceNumber !== cleanUtr)];
+  lastCacheSync = Date.now();
+  writeLocalDataFile(memoryCache);
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    try {
+      const filePath = `${OBSERVATIONS_FOLDER}/${cleanUtr}.json`;
+      await supabase.storage.from(STORAGE_BUCKET).upload(filePath, Buffer.from(JSON.stringify(newObs, null, 2)), {
+        contentType: 'application/json',
+        upsert: true,
+      });
+    } catch (err) {
+      console.error('[ObservationStore] Failed to save observation to storage:', err);
+    }
+  }
+
   return newObs;
 }
 
 /**
- * Authoritatively verifies if this UTR and exact Amount were actually received by the bank!
- * Strict rule: If no authentic bank observation exists, IT CANNOT BE AUTO-APPROVED!
+ * Authoritatively checks if this UTR and exact Amount were received in bank records
  */
-export function findAuthenticBankCredit(utr: string, expectedAmount: number): BankObservation | null {
+export async function findAuthenticBankCredit(utr: string, expectedAmount: number): Promise<BankObservation | null> {
   const cleanUtr = String(utr || '').trim().replace(/\D/g, '');
   if (cleanUtr.length !== 12) return null;
 
-  const observations = getAllObservations();
-  const match = observations.find(o => 
-    o.bankReferenceNumber === cleanUtr &&
-    o.attributionStatus === 'UNATTRIBUTED' &&
-    Math.abs(o.amount - expectedAmount) < 1 // Match within ₹1 margin
-  );
+  const obs = await getObservationByUtr(cleanUtr);
+  if (obs && obs.attributionStatus === 'UNATTRIBUTED' && Math.abs(obs.amount - expectedAmount) < 1) {
+    return obs;
+  }
 
-  return match || null;
+  return null;
 }
 
-export function claimBankCredit(observationId: string, userId: string): boolean {
-  const observations = getAllObservations();
-  const idx = observations.findIndex(o => o.id === observationId);
-  if (idx === -1) return false;
+/**
+ * Claims a bank credit for a Cupid user
+ */
+export async function claimBankCredit(observationIdOrUtr: string, userId: string): Promise<boolean> {
+  let cleanUtr = String(observationIdOrUtr || '').trim().replace(/\D/g, '');
+  let targetObs: BankObservation | null = null;
 
-  observations[idx].attributionStatus = 'ATTRIBUTED';
-  observations[idx].attributedUserId = userId;
-  saveObservations(observations);
+  if (cleanUtr.length === 12) {
+    targetObs = await getObservationByUtr(cleanUtr);
+  }
+
+  if (!targetObs) {
+    const all = await getAllObservations();
+    targetObs = all.find(o => o.id === observationIdOrUtr || o.bankReferenceNumber === cleanUtr) || null;
+    if (targetObs) cleanUtr = targetObs.bankReferenceNumber;
+  }
+
+  if (!targetObs || cleanUtr.length !== 12) return false;
+
+  targetObs.attributionStatus = 'ATTRIBUTED';
+  targetObs.attributedUserId = userId;
+
+  // Update memory
+  const idx = memoryCache.findIndex(o => o.bankReferenceNumber === cleanUtr);
+  if (idx !== -1) {
+    memoryCache[idx] = targetObs;
+  } else {
+    memoryCache.unshift(targetObs);
+  }
+  writeLocalDataFile(memoryCache);
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    try {
+      const filePath = `${OBSERVATIONS_FOLDER}/${cleanUtr}.json`;
+      await supabase.storage.from(STORAGE_BUCKET).upload(filePath, Buffer.from(JSON.stringify(targetObs, null, 2)), {
+        contentType: 'application/json',
+        upsert: true,
+      });
+      return true;
+    } catch (err) {
+      console.error('[ObservationStore] Claim upload error:', err);
+      return false;
+    }
+  }
+
   return true;
 }

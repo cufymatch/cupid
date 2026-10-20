@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
 
     // 2. YOUPI-PG ATTRIBUTION CHECK:
     // Check if an authentic bank observation for this exact amount exists in the observation store
-    const observations = getAllObservations();
+    const observations = await getAllObservations();
     const cleanUtr = utr ? String(utr).trim().replace(/\D/g, '') : null;
 
     // Match by exact UTR if provided, or by exact amount credited in the last 15 minutes
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Authentic Bank Observation found -> Claim it
-    claimBankCredit(matchedObs.id, profile.id);
+    await claimBankCredit(matchedObs.id, profile.id);
 
     // 4. Calculate expiration
     const now = new Date();
