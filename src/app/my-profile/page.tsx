@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   Lock,
   MapPin,
+  Heart,
 } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
@@ -37,6 +38,63 @@ const INTERESTS = [
   'Reading', 'Gym', 'Art', 'Photography', 'Dancing', 'Gaming',
   'Yoga', 'Food', 'Cricket', 'Netflix', 'Pets', 'Beaches', 'Mountains', 'Startups'
 ];
+
+export const DATING_PREFERENCE_OPTIONS = [
+  {
+    id: 'Serious relationship',
+    label: 'Serious relationship',
+    tag: 'Serious',
+    icon: '💍',
+    desc: 'Looking for a meaningful, long-term romantic relationship',
+  },
+  {
+    id: 'Casual dating',
+    label: 'Casual dating',
+    tag: 'Casual',
+    icon: '🥂',
+    desc: 'Fun, casual dates and getting to know each other without pressure',
+  },
+  {
+    id: 'Long-term, open to short',
+    label: 'Long-term, open to short',
+    tag: 'Long-term',
+    icon: '💖',
+    desc: 'Prioritizing finding a partner, but open to seeing where it leads',
+  },
+  {
+    id: 'Short-term, open to long',
+    label: 'Short-term, open to long',
+    tag: 'Short-term',
+    icon: '💫',
+    desc: 'Keeping it casual for now, but open if sparks fly',
+  },
+  {
+    id: 'Marriage / Life Partner',
+    label: 'Marriage / Life Partner',
+    tag: 'Marriage',
+    icon: '🕊️',
+    desc: 'Ready to settle down with a committed life partner',
+  },
+  {
+    id: 'Friends first',
+    label: 'Friends first',
+    tag: 'Friends',
+    icon: '☕',
+    desc: 'Starting as friends and letting feelings grow organically',
+  },
+  {
+    id: 'Still figuring it out',
+    label: 'Still figuring it out',
+    tag: 'Exploring',
+    icon: '🌿',
+    desc: 'Open-minded and exploring what feels natural',
+  },
+];
+
+export const parsePreferences = (str?: string): string[] => {
+  if (!str) return [];
+  return str.split(',').map(s => s.trim()).filter(Boolean);
+};
 
 export default function MyProfilePage() {
   const router = useRouter();
@@ -57,6 +115,24 @@ export default function MyProfilePage() {
   const [topPhotoEnabled, setTopPhotoEnabled] = useState(true);
   const [travelModeEnabled, setTravelModeEnabled] = useState(false);
   const [visibilityEnabled, setVisibilityEnabled] = useState(true);
+
+  // Elite likes tracking (checks localStorage immediately)
+  const [eliteLikesRemaining, setEliteLikesRemaining] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        if (localStorage.getItem('cupid_last_elite_date') === today) {
+          return 0;
+        }
+      } catch {}
+    }
+    return 1;
+  });
+
+  // Dating Preferences multiselect modal
+  const [showPreferencesModal, setShowPreferencesModal] = useState(false);
+  const [tempPreferences, setTempPreferences] = useState<string[]>([]);
+  const [savingPreferences, setSavingPreferences] = useState(false);
 
   // Modals & sub-menus
   const [showDataModal, setShowDataModal] = useState(false);
@@ -119,6 +195,38 @@ export default function MyProfilePage() {
         };
         setProfile(enrichedProfile);
         sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
+
+        // Check Elite Like usage for today (local storage + database verification)
+        const todayStr = new Date().toISOString().slice(0, 10);
+        let usedToday = false;
+        try {
+          if (localStorage.getItem('cupid_last_elite_date') === todayStr) {
+            usedToday = true;
+          }
+        } catch {}
+
+        if (!usedToday && user.id) {
+          try {
+            const startOfDay = new Date();
+            startOfDay.setHours(0, 0, 0, 0);
+            const { data: eliteData } = await supabase
+              .from('likes')
+              .select('id')
+              .eq('from_user_id', user.id)
+              .gt('elite_score', 0)
+              .gte('created_at', startOfDay.toISOString())
+              .limit(1);
+
+            if (eliteData && eliteData.length > 0) {
+              usedToday = true;
+              try { localStorage.setItem('cupid_last_elite_date', todayStr); } catch {}
+            }
+          } catch (e) {
+            console.error('Error checking elite likes:', e);
+          }
+        }
+
+        setEliteLikesRemaining(usedToday ? 0 : 1);
       } catch (e) {
         console.error("Error loading profile page:", e);
       }
@@ -182,6 +290,32 @@ export default function MyProfilePage() {
       }));
     }
     setSaving(false);
+  };
+
+  const handleSavePreferences = async () => {
+    if (!profile) return;
+    const joined = tempPreferences.join(', ');
+    setSavingPreferences(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ looking_for: joined })
+        .eq('id', profile.id);
+
+      if (error) {
+        toast.error('Failed to update preferences');
+      } else {
+        const updated = { ...profile, looking_for: joined };
+        setProfile(updated);
+        sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(updated));
+        toast.success('Dating preferences updated! ✨');
+        setShowPreferencesModal(false);
+      }
+    } catch (e) {
+      toast.error('Failed to update preferences');
+    } finally {
+      setSavingPreferences(false);
+    }
   };
 
   const handleDeleteAccount = async () => {
@@ -523,60 +657,7 @@ export default function MyProfilePage() {
         {/* ═════════════════════════════════════════════════════════════════ */}
         {mainTab === 'view' && subView === 'hub' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* 1. My Boosts Feature Card */}
-            <div style={{
-              background: '#FFFFFF',
-              borderRadius: 24,
-              padding: '20px 22px',
-              border: '1px solid rgba(0,0,0,0.06)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: '0 0 4px', letterSpacing: '-0.02em' }}>
-                  My Boosts
-                </h3>
-                <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px', fontWeight: 500 }}>
-                  Your visibility will skyrocket for 24h
-                </p>
-                <button
-                  onClick={() => toast('Boost activated! You are now featured prominently.', { icon: '✨' })}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 999,
-                    background: '#F3F4F6',
-                    color: '#111827',
-                    border: 'none',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'background 0.15s ease',
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#E5E7EB'}
-                  onMouseLeave={e => e.currentTarget.style.background = '#F3F4F6'}
-                >
-                  Get a Boost
-                </button>
-              </div>
-
-              {/* Lightning Artwork */}
-              <div style={{
-                width: 60,
-                height: 60,
-                borderRadius: 20,
-                background: '#FFF5F0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                <Zap size={32} color="#FF6A39" fill="#FF6A39" />
-              </div>
-            </div>
-
-            {/* 2. My Elite Likes Feature Card */}
+            {/* My Elite Likes Feature Card (Accurately dynamic based on today's usage) */}
             <div style={{
               background: '#FFFFFF',
               borderRadius: 24,
@@ -594,31 +675,65 @@ export default function MyProfilePage() {
                 <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 14px', fontWeight: 500 }}>
                   5x more chances of finding a date
                 </p>
-                <span style={{
-                  display: 'inline-block',
-                  padding: '8px 16px',
-                  borderRadius: 999,
-                  background: '#E0F2FE',
-                  color: '#0284C7',
-                  fontSize: 12,
-                  fontWeight: 750,
-                  letterSpacing: '0.01em',
-                }}>
-                  1 Elite Like left today
-                </span>
+                {eliteLikesRemaining > 0 ? (
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 16px',
+                    borderRadius: 999,
+                    background: '#E0F2FE',
+                    color: '#0284C7',
+                    fontSize: 12,
+                    fontWeight: 750,
+                    letterSpacing: '0.01em',
+                  }}>
+                    ✨ 1 Elite Like left today
+                  </span>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 16px',
+                      borderRadius: 999,
+                      background: '#F3F4F6',
+                      color: '#6B7280',
+                      fontSize: 12,
+                      fontWeight: 750,
+                      letterSpacing: '0.01em',
+                    }}>
+                      0 Elite Likes left today
+                    </span>
+                    <span style={{ fontSize: 11, color: '#9CA3AF', fontWeight: 600 }}>
+                      • Resets tomorrow
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Cupid Hugging Heart Artwork */}
-              <div style={{
-                width: 60,
-                height: 60,
-                borderRadius: 20,
-                background: '#FFF4EF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}>
+              <div
+                onClick={() => {
+                  if (eliteLikesRemaining === 0) {
+                    toast('You used your free Elite Like today! ✨ Resets at midnight.', { icon: '⏳' });
+                  } else {
+                    toast('You have 1 free Elite Like available! Hold the Cupid button on any profile to send it.', { icon: '✨' });
+                  }
+                }}
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: 20,
+                  background: '#FFF4EF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
+              >
                 <img
                   src="/cupid-elite-logo.png"
                   alt="Elite Like"
@@ -686,9 +801,12 @@ export default function MyProfilePage() {
                 <ChevronRight size={18} color="#9CA3AF" />
               </div>
 
-              {/* Dating Preferences */}
+              {/* Dating Preferences (Opens In-Place Multiselect Modal) */}
               <div
-                onClick={() => router.push('/preferences')}
+                onClick={() => {
+                  setTempPreferences(parsePreferences(profile?.looking_for));
+                  setShowPreferencesModal(true);
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -696,15 +814,45 @@ export default function MyProfilePage() {
                   padding: '16px 20px',
                   cursor: 'pointer',
                   borderBottom: '1px solid #F3F4F6',
+                  transition: 'background 0.15s ease',
                 }}
+                onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
+                onMouseLeave={e => e.currentTarget.style.background = '#FFFFFF'}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#F9FAFB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <SlidersHorizontal size={18} color="#111827" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: '#FFF5F0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <SlidersHorizontal size={18} color="#FF6A39" />
                   </div>
-                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Dating preferences</h4>
+                  <div style={{ minWidth: 0 }}>
+                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>Dating preferences</h4>
+                    <p style={{
+                      fontSize: 12,
+                      color: profile?.looking_for ? '#FF6A39' : '#9CA3AF',
+                      margin: '2px 0 0',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}>
+                      {profile?.looking_for || 'Set what you are looking for'}
+                    </p>
+                  </div>
                 </div>
-                <ChevronRight size={18} color="#9CA3AF" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  {profile?.looking_for && (
+                    <span style={{
+                      fontSize: 11,
+                      fontWeight: 750,
+                      color: '#FF6A39',
+                      background: 'rgba(255,106,57,0.1)',
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                    }}>
+                      {parsePreferences(profile.looking_for).length} selected
+                    </span>
+                  )}
+                  <ChevronRight size={18} color="#9CA3AF" />
+                </div>
               </div>
 
               {/* Settings */}
@@ -1369,23 +1517,52 @@ export default function MyProfilePage() {
 
               {/* Looking For Chips */}
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
-                  Looking For
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Looking For
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTempPreferences(parsePreferences(profile?.looking_for));
+                      setShowPreferencesModal(true);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#FF6A39',
+                      fontSize: 12,
+                      fontWeight: 750,
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    Manage Preferences ›
+                  </button>
+                </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map((opt) => {
-                    const isSel = profile.looking_for === opt;
+                  {DATING_PREFERENCE_OPTIONS.map((opt) => {
+                    const currentSelected = parsePreferences(profile?.looking_for);
+                    const isSel = currentSelected.includes(opt.label) || (currentSelected.length === 0 && profile?.looking_for === opt.label);
                     return (
                       <button
-                        key={opt}
+                        key={opt.id}
                         type="button"
-                        onClick={() => set('looking_for', opt)}
+                        onClick={() => {
+                          let updated: string[];
+                          if (isSel) {
+                            updated = currentSelected.filter(x => x !== opt.label && x !== opt.id);
+                          } else {
+                            updated = [...currentSelected, opt.label];
+                          }
+                          set('looking_for', updated.join(', '));
+                        }}
                         style={{
-                          padding: '9px 18px',
+                          padding: '8px 16px',
                           borderRadius: 999,
-                          border: isSel ? '1.5px solid #111827' : '1.5px solid rgba(0,0,0,0.08)',
-                          background: isSel ? '#111827' : '#FFFFFF',
-                          color: isSel ? '#FFFFFF' : '#374151',
+                          border: isSel ? '1.5px solid #FF6A39' : '1.5px solid rgba(0,0,0,0.08)',
+                          background: isSel ? '#FFF5F0' : '#FFFFFF',
+                          color: isSel ? '#FF6A39' : '#374151',
                           fontSize: 13,
                           fontWeight: isSel ? 750 : 600,
                           cursor: 'pointer',
@@ -1393,11 +1570,12 @@ export default function MyProfilePage() {
                           alignItems: 'center',
                           gap: 6,
                           transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                          boxShadow: isSel ? '0 4px 14px rgba(17,24,39,0.18)' : '0 1px 3px rgba(0,0,0,0.02)',
+                          boxShadow: isSel ? '0 2px 10px rgba(255,106,57,0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
                         }}
                       >
-                        {isSel && <Check size={14} strokeWidth={3} />}
-                        {opt}
+                        <span>{opt.icon}</span>
+                        <span>{opt.label}</span>
+                        {isSel && <Check size={13} strokeWidth={3} color="#FF6A39" />}
                       </button>
                     );
                   })}
@@ -2032,6 +2210,233 @@ export default function MyProfilePage() {
                 }}
               >
                 {deleting ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Dating Preferences Multiselect Modal ─── */}
+      {showPreferencesModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.65)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            zIndex: 100000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setShowPreferencesModal(false)}
+        >
+          <div
+            style={{
+              background: '#FFFFFF',
+              borderRadius: 28,
+              padding: '24px 22px',
+              maxWidth: 440,
+              width: '100%',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
+              position: 'relative',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE9DE 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#FF6A39',
+                }}>
+                  <SlidersHorizontal size={20} color="#FF6A39" />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 18, fontWeight: 850, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
+                    Dating Preferences
+                  </h3>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', fontWeight: 500 }}>
+                    Select what you're looking for on Cupid
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowPreferencesModal(false)}
+                style={{
+                  background: '#F3F4F6',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: 32,
+                  height: 32,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#6B7280',
+                  transition: 'background 0.15s ease',
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = '#E5E7EB'}
+                onMouseLeave={e => e.currentTarget.style.background = '#F3F4F6'}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Subtitle / Counter */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              borderRadius: 14,
+              background: '#F9FAFB',
+              margin: '12px 0 14px',
+              border: '1px solid #F3F4F6',
+            }}>
+              <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>
+                Multi-select enabled:
+              </span>
+              <span style={{
+                fontSize: 12,
+                fontWeight: 750,
+                color: tempPreferences.length > 0 ? '#FF6A39' : '#9CA3AF',
+              }}>
+                {tempPreferences.length} selected
+              </span>
+            </div>
+
+            {/* Scrollable Options List */}
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              overflowY: 'auto',
+              maxHeight: '48vh',
+              paddingRight: 4,
+              marginBottom: 18,
+            }}>
+              {DATING_PREFERENCE_OPTIONS.map((opt) => {
+                const isSelected = tempPreferences.includes(opt.label) || tempPreferences.includes(opt.id);
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => {
+                      if (isSelected) {
+                        setTempPreferences(prev => prev.filter(x => x !== opt.label && x !== opt.id));
+                      } else {
+                        setTempPreferences(prev => [...prev, opt.label]);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 14px',
+                      borderRadius: 16,
+                      border: isSelected ? '1.5px solid #FF6A39' : '1px solid rgba(0,0,0,0.08)',
+                      background: isSelected ? '#FFF7F4' : '#FFFFFF',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                      <span style={{ fontSize: 22, flexShrink: 0 }}>{opt.icon}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <p style={{
+                          fontSize: 14,
+                          fontWeight: 750,
+                          color: isSelected ? '#111827' : '#374151',
+                          margin: 0,
+                          letterSpacing: '-0.01em',
+                        }}>
+                          {opt.label}
+                        </p>
+                        <p style={{
+                          fontSize: 11.5,
+                          color: isSelected ? '#C2410C' : '#6B7280',
+                          margin: '2px 0 0',
+                          lineHeight: 1.35,
+                          fontWeight: 500,
+                        }}>
+                          {opt.desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Checkbox indicator */}
+                    <div style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 8,
+                      border: isSelected ? 'none' : '2px solid #D1D5DB',
+                      background: isSelected ? '#FF6A39' : 'transparent',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease',
+                    }}>
+                      {isSelected && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Actions */}
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                onClick={() => setTempPreferences([])}
+                style={{
+                  padding: '13px 18px',
+                  borderRadius: 999,
+                  background: '#F3F4F6',
+                  color: '#4B5563',
+                  border: 'none',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'background 0.15s ease',
+                }}
+              >
+                Clear all
+              </button>
+              <button
+                onClick={handleSavePreferences}
+                disabled={savingPreferences}
+                style={{
+                  flex: 1,
+                  padding: '13px 20px',
+                  borderRadius: 999,
+                  background: 'linear-gradient(135deg, #FF5A36 0%, #FF7A50 100%)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontSize: 14,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  boxShadow: '0 4px 16px rgba(255, 90, 54, 0.35)',
+                  transition: 'transform 0.15s ease',
+                }}
+              >
+                <Save size={16} />
+                <span>{savingPreferences ? 'Saving...' : 'Save Preferences'}</span>
               </button>
             </div>
           </div>

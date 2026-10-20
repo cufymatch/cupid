@@ -163,6 +163,9 @@ export default function ProfileViewPage() {
 
   // Lifestyle traits with rich modern icons
   const lifestyleTraits = [
+    profile.looking_for && shouldShow(profile, 'looking_for')
+      ? { label: `Looking for: ${profile.looking_for}`, icon: <Heart size={13} color="#FF6A39" /> }
+      : null,
     profile.occupation && shouldShow(profile, 'occupation')
       ? { label: profile.occupation, icon: <Briefcase size={13} color="#FF6A39" /> }
       : null,
@@ -500,6 +503,57 @@ export default function ProfileViewPage() {
                   </span>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* 1.5 DATING INTENTIONS (LOOKING FOR) EDITORIAL CARD */}
+        {profile.looking_for && shouldShow(profile, 'looking_for') && (
+          <div style={{
+            background: 'linear-gradient(135deg, #FFFFFF 0%, #FFF8F5 100%)',
+            borderRadius: 22,
+            padding: '16px 20px',
+            border: '1.5px solid rgba(255, 106, 57, 0.2)',
+            boxShadow: '0 4px 18px rgba(255, 106, 57, 0.06)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+          }}>
+            <div style={{
+              width: 42,
+              height: 42,
+              borderRadius: 14,
+              background: 'linear-gradient(135deg, #FF5A36 0%, #FF7A50 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              boxShadow: '0 4px 12px rgba(255, 90, 54, 0.25)',
+              color: '#FFFFFF',
+            }}>
+              <Heart size={20} fill="#FFFFFF" />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <span style={{
+                fontSize: 11,
+                fontWeight: 850,
+                color: '#FF6A39',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                display: 'block',
+                marginBottom: 2,
+              }}>
+                Looking For
+              </span>
+              <p style={{
+                fontSize: 14.5,
+                fontWeight: 750,
+                color: '#181716',
+                margin: 0,
+                lineHeight: 1.35,
+              }}>
+                {profile.looking_for}
+              </p>
             </div>
           </div>
         )}
