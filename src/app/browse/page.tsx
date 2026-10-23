@@ -319,26 +319,34 @@ export default function BrowsePage() {
         }
         if (me.status !== 'approved') { router.push('/pending'); return; }
 
-        // Sync today's Elite Like usage with DB (using local midnight)
+        // Sync today's Elite Like usage with user profile metadata & local storage
         if (typeof window !== 'undefined' && user?.id) {
           try {
             const nowTime = new Date();
             const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
-            const startOfLocalDay = new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate(), 0, 0, 0, 0).toISOString();
             const userEliteKey = `cupid_last_elite_date_${user.id}`;
 
-            const { data: eliteLikesToday } = await supabase
-              .from('likes')
-              .select('id')
-              .eq('from_user_id', user.id)
-              .gt('elite_score', 0)
-              .gte('created_at', startOfLocalDay)
-              .limit(1);
+            const eliteDatePrompt = me.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_date');
+            const eliteAtPrompt = me.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_at');
 
-            if (eliteLikesToday && eliteLikesToday.length > 0) {
+            let usedToday = false;
+            if (eliteDatePrompt?.answer === localToday) {
+              usedToday = true;
+            } else if (eliteAtPrompt?.answer) {
+              const lastAt = new Date(eliteAtPrompt.answer);
+              const lastAtStr = `${lastAt.getFullYear()}-${String(lastAt.getMonth() + 1).padStart(2, '0')}-${String(lastAt.getDate()).padStart(2, '0')}`;
+              if (lastAtStr === localToday) {
+                usedToday = true;
+              }
+            } else if (localStorage.getItem(userEliteKey) === localToday || localStorage.getItem('cupid_last_elite_date') === localToday) {
+              usedToday = true;
+            }
+
+            if (usedToday) {
               localStorage.setItem(userEliteKey, localToday);
+              localStorage.setItem('cupid_last_elite_date', localToday);
             } else {
-              // User has NOT used their elite like today! Clear any stale block!
+              // It's a new day or never used; clear previous day's lock
               localStorage.removeItem(userEliteKey);
               localStorage.removeItem('cupid_last_elite_date');
             }
@@ -652,8 +660,22 @@ export default function BrowsePage() {
     const userEliteKey = myId ? `cupid_last_elite_date_${myId}` : 'cupid_last_elite_date';
 
     try {
-      const storedDate = localStorage.getItem(userEliteKey);
-      if (storedDate === localToday) {
+      const storedDate = localStorage.getItem(userEliteKey) || localStorage.getItem('cupid_last_elite_date');
+      const profilePrompt = myProfile?.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_date');
+      const profileAtPrompt = myProfile?.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_at');
+
+      let usedToday = false;
+      if (storedDate === localToday || profilePrompt?.answer === localToday) {
+        usedToday = true;
+      } else if (profileAtPrompt?.answer) {
+        const lastAt = new Date(profileAtPrompt.answer);
+        const lastAtStr = `${lastAt.getFullYear()}-${String(lastAt.getMonth() + 1).padStart(2, '0')}-${String(lastAt.getDate()).padStart(2, '0')}`;
+        if (lastAtStr === localToday) {
+          usedToday = true;
+        }
+      }
+
+      if (usedToday) {
         showCupidAlert({
           id: 'elite-daily-limit',
           title: 'Daily Limit Reached',
@@ -709,14 +731,26 @@ export default function BrowsePage() {
     if (!p || swipeDirection || acting) return;
 
     // Record today's 1 daily elite like (using local midnight)
+    const nowTime = new Date();
+    const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
+    const userEliteKey = myId ? `cupid_last_elite_date_${myId}` : 'cupid_last_elite_date';
+
     try {
-      const nowTime = new Date();
-      const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
       if (myId) {
         localStorage.setItem(`cupid_last_elite_date_${myId}`, localToday);
       }
       localStorage.setItem('cupid_last_elite_date', localToday);
     } catch {}
+
+    // Update in-memory profile prompts immediately
+    if (myProfile) {
+      const existing = (myProfile.prompts || []).filter(
+        (x: any) => x.question !== '_metadata_last_elite_like_date' && x.question !== '_metadata_last_elite_like_at'
+      );
+      existing.push({ question: '_metadata_last_elite_like_date', answer: localToday });
+      existing.push({ question: '_metadata_last_elite_like_at', answer: new Date().toISOString() });
+      setMyProfile({ ...myProfile, prompts: existing });
+    }
 
     setActing(true);
     setEliteBurstScore(finalScore);
@@ -735,9 +769,19 @@ export default function BrowsePage() {
           fromUserId: myId,
           toUserId: p.id,
           score: finalScore,
+          clientDate: localToday,
         }),
       });
       const data = await res.json();
+      if (res.status === 429 || data.alreadyUsed) {
+        showCupidAlert({
+          id: 'elite-daily-limit',
+          title: 'Daily Limit Reached',
+          message: 'You have already used your 1 free Elite Like for today. Resets at midnight.',
+          duration: 3800,
+        });
+        return;
+      }
       if (data.isMatch) {
         setMatchedProfile(p);
         setMatchId(data.matchId || null);

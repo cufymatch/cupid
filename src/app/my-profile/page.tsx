@@ -186,28 +186,33 @@ export default function MyProfilePage() {
         setProfile(enrichedProfile);
         sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
 
-        // Check Elite Like usage for today (local midnight + database verification)
+        // Check Elite Like usage for today (local midnight + database metadata verification)
         const nowTime = new Date();
         const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
-        const startOfLocalDay = new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate(), 0, 0, 0, 0).toISOString();
         const userEliteKey = `cupid_last_elite_date_${user.id}`;
         let usedToday = false;
 
         if (user.id) {
           try {
-            const { data: eliteData } = await supabase
-              .from('likes')
-              .select('id')
-              .eq('from_user_id', user.id)
-              .gt('elite_score', 0)
-              .gte('created_at', startOfLocalDay)
-              .limit(1);
+            const eliteDatePrompt = enrichedProfile.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_date');
+            const eliteAtPrompt = enrichedProfile.prompts?.find((p: any) => p.question === '_metadata_last_elite_like_at');
 
-            if (eliteData && eliteData.length > 0) {
+            if (eliteDatePrompt?.answer === localToday) {
               usedToday = true;
+            } else if (eliteAtPrompt?.answer) {
+              const lastAt = new Date(eliteAtPrompt.answer);
+              const lastAtStr = `${lastAt.getFullYear()}-${String(lastAt.getMonth() + 1).padStart(2, '0')}-${String(lastAt.getDate()).padStart(2, '0')}`;
+              if (lastAtStr === localToday) {
+                usedToday = true;
+              }
+            } else if (localStorage.getItem(userEliteKey) === localToday || localStorage.getItem('cupid_last_elite_date') === localToday) {
+              usedToday = true;
+            }
+
+            if (usedToday) {
               localStorage.setItem(userEliteKey, localToday);
+              localStorage.setItem('cupid_last_elite_date', localToday);
             } else {
-              usedToday = false;
               localStorage.removeItem(userEliteKey);
               localStorage.removeItem('cupid_last_elite_date');
             }

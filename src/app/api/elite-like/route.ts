@@ -7,7 +7,7 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PU
 
 export async function POST(req: NextRequest) {
   try {
-    const { fromUserId, toUserId, score } = await req.json();
+    const { fromUserId, toUserId, score, clientDate } = await req.json();
 
     if (!fromUserId || !toUserId) {
       return NextResponse.json({ error: 'Missing fromUserId or toUserId' }, { status: 400 });
@@ -16,7 +16,62 @@ export async function POST(req: NextRequest) {
     const safeScore = Math.max(1, Math.min(100, Math.round(Number(score) || 50)));
     const admin = createClient(supabaseUrl, supabaseKey);
 
-    // 1. Insert or update the like record
+    // Compute today's calendar date string (YYYY-MM-DD)
+    const todayStr = clientDate || new Date().toISOString().slice(0, 10);
+
+    // 0. Enforce 1-per-day Elite Like limit on Sender
+    const { data: senderProfile } = await admin
+      .from('profiles')
+      .select('id, full_name, prompts')
+      .eq('id', fromUserId)
+      .maybeSingle();
+
+    if (senderProfile) {
+      const senderPrompts = senderProfile.prompts || [];
+      const lastEliteDatePrompt = senderPrompts.find((p: any) => p.question === '_metadata_last_elite_like_date');
+      const lastEliteAtPrompt = senderPrompts.find((p: any) => p.question === '_metadata_last_elite_like_at');
+
+      let alreadyUsed = false;
+      if (lastEliteDatePrompt?.answer === todayStr) {
+        alreadyUsed = true;
+      } else if (lastEliteAtPrompt?.answer) {
+        const lastAt = new Date(lastEliteAtPrompt.answer);
+        const lastAtStr = `${lastAt.getFullYear()}-${String(lastAt.getMonth() + 1).padStart(2, '0')}-${String(lastAt.getDate()).padStart(2, '0')}`;
+        if (lastAtStr === todayStr) {
+          alreadyUsed = true;
+        }
+      }
+
+      if (alreadyUsed) {
+        return NextResponse.json({
+          error: 'Daily limit reached. You can only use 1 Elite Like every 24 hours. Resets at midnight.',
+          alreadyUsed: true,
+        }, { status: 429 });
+      }
+    }
+
+    // 1. Record sender's elite like usage in sender's profile prompts
+    if (senderProfile) {
+      const existingSenderPrompts = senderProfile.prompts || [];
+      const updatedSenderPrompts = existingSenderPrompts.filter(
+        (p: any) => p.question !== '_metadata_last_elite_like_date' && p.question !== '_metadata_last_elite_like_at'
+      );
+      updatedSenderPrompts.push({
+        question: '_metadata_last_elite_like_date',
+        answer: todayStr,
+      });
+      updatedSenderPrompts.push({
+        question: '_metadata_last_elite_like_at',
+        answer: new Date().toISOString(),
+      });
+
+      await admin
+        .from('profiles')
+        .update({ prompts: updatedSenderPrompts })
+        .eq('id', fromUserId);
+    }
+
+    // 2. Insert or update the like record
     // Try inserting with elite_score column, if schema has it
     const { error: insertErr } = await admin
       .from('likes')
@@ -36,7 +91,7 @@ export async function POST(req: NextRequest) {
         }, { onConflict: 'from_user_id,to_user_id' });
     }
 
-    // 2. Also record in recipient's profile prompts metadata for 100% reliable score retrieval
+    // 3. Also record in recipient's profile prompts metadata for 100% reliable score retrieval
     const { data: recipientProfile } = await admin
       .from('profiles')
       .select('prompts')
@@ -112,11 +167,6 @@ export async function POST(req: NextRequest) {
 
     // 4. Send notifications (Web Push + Realtime Broadcast) to recipient
     try {
-      const { data: senderProfile } = await admin
-        .from('profiles')
-        .select('full_name')
-        .eq('id', fromUserId)
-        .maybeSingle();
       const senderName = senderProfile?.full_name || 'Someone';
 
       let notifTitle = '';
