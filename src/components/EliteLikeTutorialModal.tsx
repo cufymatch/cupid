@@ -6,16 +6,21 @@ import { X, Check, Flame } from 'lucide-react';
 interface EliteLikeTutorialModalProps {
   isOpen: boolean;
   onClose: () => void;
+  userId?: string;
 }
 
 export default function EliteLikeTutorialModal({
   isOpen,
   onClose,
+  userId,
 }: EliteLikeTutorialModalProps) {
   if (!isOpen) return null;
 
   const handleGotIt = () => {
     try {
+      if (userId) {
+        localStorage.setItem(`cupid_elite_like_intro_${userId}`, 'seen');
+      }
       localStorage.setItem('cupid_elite_like_intro', 'seen');
     } catch {}
     onClose();

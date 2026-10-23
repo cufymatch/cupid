@@ -413,6 +413,21 @@ export default function BrowsePage() {
     })();
   }, []);
 
+  // Automatically introduce Elite Like to first-time users
+  useEffect(() => {
+    if (!myId) return;
+    const userIntroKey = `cupid_elite_like_intro_${myId}`;
+    try {
+      const seen = localStorage.getItem(userIntroKey) === 'seen' || localStorage.getItem('cupid_elite_like_intro') === 'seen';
+      if (!seen) {
+        const timer = setTimeout(() => {
+          setShowEliteTutorial(true);
+        }, 850);
+        return () => clearTimeout(timer);
+      }
+    } catch {}
+  }, [myId]);
+
   // Persist current profile ID and index changes immediately to sessionStorage
   useEffect(() => {
     const currentProfile = profiles[idx];
@@ -652,7 +667,8 @@ export default function BrowsePage() {
     // Check if user has seen intro
     let hasSeen = false;
     try {
-      hasSeen = localStorage.getItem('cupid_elite_like_intro') === 'seen';
+      const userIntroKey = myId ? `cupid_elite_like_intro_${myId}` : 'cupid_elite_like_intro';
+      hasSeen = localStorage.getItem(userIntroKey) === 'seen' || localStorage.getItem('cupid_elite_like_intro') === 'seen';
     } catch {}
 
     if (!hasSeen) {
@@ -1277,40 +1293,8 @@ export default function BrowsePage() {
             <X size={24} color="#111827" strokeWidth={2.8} />
           </button>
 
-          {/* 2. Elite Like (App logo shape without dots, inline circular border charging + floating live percentage) */}
+          {/* 2. Elite Like (App logo shape without dots, inline circular border charging) */}
           <div style={{ position: 'relative', width: 58, height: 58, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {/* Live Floating Percentage Pill directly above button */}
-            {isHoldingElite && (
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 'calc(100% + 14px)',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  background: '#181716',
-                  color: '#FFFFFF',
-                  padding: '5px 14px',
-                  borderRadius: 999,
-                  border: '1.5px solid #FF6A39',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 8px 24px rgba(255, 106, 57, 0.45)',
-                  whiteSpace: 'nowrap',
-                  pointerEvents: 'none',
-                  zIndex: 1000,
-                  animation: 'scaleIn 0.15s ease-out',
-                }}
-              >
-                <CupidEliteFlameIcon size={14} />
-                <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-0.02em', color: '#FFFFFF', lineHeight: 1 }}>
-                  {eliteScore}%
-                </span>
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#FF9E7D', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  {eliteScore === 100 ? 'MAX' : 'HOLD'}
-                </span>
-              </div>
-            )}
 
             {/* Circular Progress Stroke wrapping the button */}
             <svg
@@ -1452,6 +1436,7 @@ export default function BrowsePage() {
       <EliteLikeTutorialModal
         isOpen={showEliteTutorial}
         onClose={() => setShowEliteTutorial(false)}
+        userId={myId}
       />
 
       {/* Celebratory Mutual Match Modal */}
@@ -1486,26 +1471,27 @@ export default function BrowsePage() {
             inset: 0,
             zIndex: 99998,
             pointerEvents: 'none',
-            background: 'radial-gradient(circle at 50% 50%, rgba(20, 10, 18, 0.88) 0%, rgba(10, 5, 10, 0.94) 100%)',
+            background: 'radial-gradient(circle at 50% 50%, rgba(20, 10, 18, 0.9) 0%, rgba(10, 5, 10, 0.95) 100%)',
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
+            paddingBottom: 64,
             animation: 'fadeIn 0.18s ease-out',
             fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
           }}
         >
-          {/* Animated Ambient Glow */}
+          {/* Animated Ambient Glow - soft blurred backdrop aura */}
           <div
             style={{
               position: 'absolute',
-              width: 340,
-              height: 340,
+              width: 380,
+              height: 380,
               borderRadius: '50%',
-              background: `radial-gradient(circle, rgba(255, 90, 54, ${0.18 + (eliteScore / 100) * 0.35}) 0%, rgba(225, 29, 72, ${0.12 + (eliteScore / 100) * 0.25}) 45%, transparent 70%)`,
-              filter: 'blur(45px)',
+              background: `radial-gradient(circle, rgba(255, 90, 54, ${0.16 + (eliteScore / 100) * 0.32}) 0%, rgba(225, 29, 72, ${0.1 + (eliteScore / 100) * 0.22}) 45%, transparent 70%)`,
+              filter: 'blur(52px)',
               transform: `scale(${0.9 + (eliteScore / 100) * 0.35})`,
               transition: 'transform 0.05s linear, opacity 0.05s linear',
               pointerEvents: 'none',
@@ -1523,6 +1509,21 @@ export default function BrowsePage() {
               justifyContent: 'center',
             }}
           >
+            {/* Soft Feathered Circular Ambient Light behind Logo - Perfectly circular, zero square edges */}
+            <div
+              style={{
+                position: 'absolute',
+                width: 250,
+                height: 250,
+                borderRadius: '50%',
+                background: `radial-gradient(circle at center, rgba(255, 120, 50, ${0.35 + (eliteScore / 100) * 0.45}) 0%, rgba(255, 70, 30, ${0.22 + (eliteScore / 100) * 0.3}) 40%, rgba(225, 29, 72, 0.1) 60%, transparent 75%)`,
+                filter: 'blur(34px)',
+                pointerEvents: 'none',
+                transform: `scale(${0.85 + (eliteScore / 100) * 0.3})`,
+                transition: 'transform 0.05s linear, opacity 0.05s linear',
+              }}
+            />
+
             {/* Base layer: Transparent outline / silhouette */}
             <img
               src="/cupid-elite-logo.png"
@@ -1532,23 +1533,24 @@ export default function BrowsePage() {
                 height: 170,
                 objectFit: 'contain',
                 opacity: 0.2,
-                filter: 'grayscale(100%) brightness(0.6)',
+                filter: 'grayscale(100%) brightness(0.65)',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
               }}
             />
 
             {/* Filled layer: Liquid gradient fills gradually from bottom to top */}
+            {/* Negative offsets on left, right, and bottom prevent drop-shadow clipping into square borders */}
             <div
               style={{
                 position: 'absolute',
-                inset: 0,
-                clipPath: `inset(${100 - eliteScore}% 0 0 0)`,
+                inset: -60,
+                clipPath: `inset(${100 - eliteScore}% -80px -80px -80px)`,
                 transition: 'clip-path 0.03s linear',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                overflow: 'hidden',
+                pointerEvents: 'none',
               }}
             >
               <img
@@ -1558,7 +1560,7 @@ export default function BrowsePage() {
                   width: 170,
                   height: 170,
                   objectFit: 'contain',
-                  filter: 'drop-shadow(0 0 24px rgba(255, 90, 54, 0.9)) drop-shadow(0 0 45px rgba(255, 164, 28, 0.6))',
+                  filter: 'drop-shadow(0 2px 14px rgba(255, 90, 54, 0.65)) drop-shadow(0 0 28px rgba(255, 164, 28, 0.45))',
                   userSelect: 'none',
                   WebkitUserSelect: 'none',
                 }}
@@ -1575,7 +1577,7 @@ export default function BrowsePage() {
                   bottom: `${eliteScore}%`,
                   height: 3,
                   borderRadius: 999,
-                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,164,28,0.8) 25%, #FFFFFF 50%, rgba(255,90,54,0.8) 75%, transparent 100%)',
+                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,164,28,0.85) 25%, #FFFFFF 50%, rgba(255,90,54,0.85) 75%, transparent 100%)',
                   boxShadow: '0 0 14px #FF5A36, 0 0 28px #FFA41C',
                   pointerEvents: 'none',
                   transition: 'bottom 0.03s linear',
@@ -1587,41 +1589,41 @@ export default function BrowsePage() {
           {/* Percentage Counter */}
           <div
             style={{
-              fontSize: 54,
+              fontSize: 58,
               fontWeight: 900,
               color: '#FFFFFF',
               letterSpacing: '-0.03em',
               textShadow: '0 4px 28px rgba(255, 90, 54, 0.7)',
-              marginTop: 20,
+              marginTop: 18,
               lineHeight: 1,
             }}
           >
             {eliteScore}%
           </div>
 
-          {/* Status Label (Clean & Premium without lightning emoji) */}
+          {/* Status Label (Clean, 100% visible, unobstructed, premium glow) */}
           <div
             style={{
-              marginTop: 12,
-              padding: '6px 18px',
+              marginTop: 14,
+              padding: '8px 24px',
               borderRadius: 999,
-              background: eliteScore === 100 ? 'rgba(255, 164, 28, 0.22)' : 'rgba(255, 255, 255, 0.1)',
-              border: eliteScore === 100 ? '1.5px solid #FFA41C' : '1px solid rgba(255, 255, 255, 0.15)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              boxShadow: eliteScore === 100 ? '0 0 20px rgba(255, 164, 28, 0.4)' : 'none',
+              background: eliteScore === 100 ? 'rgba(255, 164, 28, 0.22)' : 'rgba(255, 255, 255, 0.12)',
+              border: eliteScore === 100 ? '1.5px solid #FFA41C' : '1px solid rgba(255, 255, 255, 0.2)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              boxShadow: eliteScore === 100 ? '0 0 24px rgba(255, 164, 28, 0.45)' : 'none',
             }}
           >
             <span
               style={{
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: 800,
                 color: eliteScore === 100 ? '#FFA41C' : '#FFFFFF',
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
               }}
             >
-              {eliteScore === 100 ? 'MAX CHARGE • RELEASE TO SEND' : 'HOLD TO CHARGE INTEREST'}
+              {eliteScore === 100 ? 'MAX INTEREST • RELEASE TO SEND' : 'HOLD TO CHARGE INTEREST'}
             </span>
           </div>
 
