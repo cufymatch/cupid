@@ -40,6 +40,9 @@ export default function PaymentPage() {
   const [utrInput, setUtrInput] = useState('');
   const [highlightUtr, setHighlightUtr] = useState(false);
 
+  // Progressive verification step: 'gateway' -> 'utr' -> 'screenshot'
+  const [verifyStep, setVerifyStep] = useState<'gateway' | 'utr' | 'screenshot'>('gateway');
+
   // Screenshot Upload State
   const [showScreenshotForm, setShowScreenshotForm] = useState(false);
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
@@ -187,8 +190,8 @@ export default function PaymentPage() {
   // ⚡ YOUPI-PG PAYMENT DONE CHECK: Automated Bank Verification (Smart Progressive Verification)
   const handlePaymentDoneCheck = async () => {
     const cleanDigits = utrInput.replace(/\D/g, '');
-    if (cleanDigits && cleanDigits.length !== 12) {
-      toast.error('If providing UPI Ref ID / UTR, it must be exactly 12 digits.');
+    if (verifyStep === 'utr' && cleanDigits.length !== 12) {
+      toast.error('Please enter exactly 12-digit UPI Reference / UTR number.');
       return;
     }
 
@@ -216,24 +219,26 @@ export default function PaymentPage() {
       if (!res.ok || !data.verified) {
         setTimeout(() => {
           setShowProcessingModal(false);
-          setVerificationError(
-            data.message || 'Payment has not been confirmed by the bank yet. Please upload your payment screenshot below so the admin can verify and approve your account.'
-          );
 
-          if (data.fallbackToScreenshot) {
-            // UTR failed or not found in bank SMS -> Open screenshot form immediately
-            setShowScreenshotForm(true);
-            setTimeout(() => {
-              document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
-          } else if (data.requiresUtr) {
-            // Collision or UTR needed
+          if (data.requiresUtr || verifyStep === 'gateway') {
+            // Gateway couldn't auto-verify → show UTR step
+            setVerifyStep('utr');
             setHighlightUtr(true);
+            setVerificationError(
+              data.requiresUtr 
+                ? 'Multiple checkouts detected. Enter your 12-digit UTR to confirm your payment.'
+                : 'Payment not yet detected in bank records. Enter your 12-digit UPI Reference Number (UTR) from your payment receipt.'
+            );
             setTimeout(() => {
               document.getElementById('utr-input-box')?.scrollIntoView({ behavior: 'smooth' });
             }, 100);
           } else {
+            // UTR also failed → show screenshot step
+            setVerifyStep('screenshot');
             setShowScreenshotForm(true);
+            setVerificationError(
+              data.message || 'UTR could not be verified. Please upload your payment screenshot for manual verification.'
+            );
             setTimeout(() => {
               document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
             }, 100);
@@ -255,10 +260,17 @@ export default function PaymentPage() {
     } catch (err: any) {
       setTimeout(() => {
         setShowProcessingModal(false);
-        setVerificationError('Could not verify bank credit automatically. Please upload your payment screenshot below.');
-        setShowScreenshotForm(true);
+        if (verifyStep === 'gateway') {
+          setVerifyStep('utr');
+          setVerificationError('Could not verify automatically. Please enter your 12-digit UTR number.');
+        } else {
+          setVerifyStep('screenshot');
+          setShowScreenshotForm(true);
+          setVerificationError('Verification failed. Please upload your payment screenshot below.');
+        }
         setTimeout(() => {
-          document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
+          const target = verifyStep === 'gateway' ? 'utr-input-box' : 'screenshot-section';
+          document.getElementById(target)?.scrollIntoView({ behavior: 'smooth' });
         }, 150);
       }, 1200);
     } finally {
@@ -314,7 +326,8 @@ export default function PaymentPage() {
     }
   };
 
-  const rawUpiUri = `upi://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`;
+  // Standard upi:// intent URI — works with all UPI apps via system intent chooser
+  const upiIntentUri = `upi://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&tn=Cupid%20${activePlan.name}&cu=INR`;
 
   return (
     <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
@@ -330,10 +343,12 @@ export default function PaymentPage() {
               <RefreshCw size={30} className="animate-spin text-[#FF6A39]" />
             </div>
             <h3 className="font-serif text-xl font-extrabold text-[#1C1917] mb-2">
-              Processing Payment...
+              {verifyStep === 'utr' ? 'Verifying UTR...' : 'Processing Payment...'}
             </h3>
             <p className="text-xs text-[#1C1917]/60 leading-relaxed">
-              Checking your payment with bank credit records. This will only take a few seconds.
+              {verifyStep === 'utr'
+                ? 'Matching your UTR with bank credit records. This will only take a few seconds.'
+                : 'Checking your payment with bank credit records. This will only take a few seconds.'}
             </p>
           </div>
         </div>
@@ -351,7 +366,7 @@ export default function PaymentPage() {
             {isRenewal ? 'Renew Your Membership' : 'Complete Payment'}
           </h1>
           <p className="text-xs sm:text-sm font-medium text-[#1C1917]/60 mt-1 max-w-[400px] mx-auto">
-            Choose a plan, scan QR or tap your UPI app to pay, and verify your account.
+            Choose a plan, pay via UPI, and verify your account.
           </p>
         </div>
 
@@ -427,12 +442,12 @@ export default function PaymentPage() {
                 </div>
               </div>
 
-              {/* Step 2: YouPI Gateway Card */}
+              {/* Step 2: Pay via UPI */}
               <div className="mb-6 bg-gradient-to-b from-white/90 to-white/50 border border-[#FF6A39]/20 rounded-3xl p-5 sm:p-6 shadow-inner text-center">
                 <div className="flex items-center justify-between mb-4 px-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C1917]/70">
                     <ShieldCheck size={16} className="text-emerald-600" />
-                    <span>YouPI-PG Sovereign Gateway</span>
+                    <span>Step 2: Pay via UPI</span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-[#FF6A39] text-xs font-bold">
                     <Clock size={13} />
@@ -498,113 +513,65 @@ export default function PaymentPage() {
                   </button>
                 </div>
 
-                {/* 1-Tap Mobile UPI Launchers */}
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1C1917]/50 mb-2 flex items-center justify-center gap-1.5">
-                    <Smartphone size={13} />
-                    <span>Pay with your UPI App</span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <a
-                      href={`phonepe://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
-                      className="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>PhonePe</span>
-                    </a>
-                    <a
-                      href={`tez://upi/pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
-                      className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>Google Pay</span>
-                    </a>
-                    <a
-                      href={`paytmmp://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&cu=INR`}
-                      className="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>Paytm</span>
-                    </a>
-                    <a
-                      href={rawUpiUri}
-                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#581C3F] to-[#FF6A39] text-white font-bold text-xs shadow transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>Other UPI</span>
-                    </a>
-                  </div>
-                </div>
+                {/* Single UPI Intent Button — opens system UPI app chooser */}
+                <a
+                  href={upiIntentUri}
+                  className="inline-flex items-center justify-center gap-2.5 w-full max-w-sm mx-auto bg-gradient-to-r from-[#581C3F] to-[#FF6A39] hover:brightness-110 text-white rounded-2xl py-3.5 px-6 font-bold text-sm shadow-xl transition-all active:scale-[0.97]"
+                >
+                  <Smartphone size={18} />
+                  <span>Open UPI App to Pay ₹{activePlan.price}</span>
+                </a>
+                <p className="text-[10px] text-[#1C1917]/40 mt-2">
+                  Opens PhonePe, Google Pay, Paytm, or your default UPI app
+                </p>
               </div>
 
-              {/* Step 3: Payment Verification & Resolution */}
+              {/* Step 3: Verify Payment — Progressive Steps */}
               <div className="space-y-4">
-                {/* 12-Digit UTR Input Box */}
-                <div
-                  id="utr-input-box"
-                  className={`bg-white/90 border-2 rounded-2xl p-4 sm:p-5 shadow-sm text-left transition-all duration-300 ${
-                    highlightUtr
-                      ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/70'
-                      : 'border-[#FF6A39]/20'
-                  }`}
-                >
+
+                {/* Step 3A: Gateway Auto-Check (always visible) */}
+                <div className="bg-white/90 border-2 border-[#FF6A39]/20 rounded-2xl p-4 sm:p-5 shadow-sm text-left">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/80">
-                      Step 3: Confirm Payment
+                      Step 3: Verify Payment
                     </label>
-                    <span className="text-[10px] font-bold text-[#FF6A39] bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                      {utrInput ? '12-Digit Ref' : 'Auto-Detection Active'}
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      verifyStep === 'gateway' 
+                        ? 'text-[#FF6A39] bg-orange-50 border-orange-200' 
+                        : verifyStep === 'utr' 
+                          ? 'text-amber-700 bg-amber-50 border-amber-200'
+                          : 'text-blue-700 bg-blue-50 border-blue-200'
+                    }`}>
+                      {verifyStep === 'gateway' ? 'Auto-Detection Active' : verifyStep === 'utr' ? 'Enter UTR' : 'Upload Screenshot'}
                     </span>
                   </div>
-
-                  {highlightUtr && (
-                    <div className="mb-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-950 text-xs font-medium flex items-center gap-2 animate-pulse">
-                      <AlertCircle size={15} className="text-[#FF6A39] flex-shrink-0" />
-                      <span>Multiple checkouts detected. Please enter your 12-digit UPI Reference / UTR number from your payment receipt to confirm.</span>
-                    </div>
-                  )}
-
-                  <div className="relative">
-                    <input
-                      type="text"
-                      maxLength={12}
-                      value={utrInput}
-                      onChange={(e) => {
-                        setUtrInput(e.target.value.replace(/\D/g, ''));
-                        if (highlightUtr) setHighlightUtr(false);
-                      }}
-                      placeholder="e.g. 429381928391 (12-digit UPI Ref ID / UTR)"
-                      className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
-                    />
-                    {utrInput.length === 12 && (
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 flex items-center gap-1 text-xs font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
-                        <CheckCircle size={14} />
-                        <span>12 digits</span>
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#1C1917]/60 mt-2 leading-relaxed">
-                    You can tap <strong>Check Payment Status</strong> directly. For single payments, your profile will be activated automatically without entering the UTR.
+                  <p className="text-[11px] text-[#1C1917]/60 mb-3 leading-relaxed">
+                    After paying, tap the button below. We&apos;ll check your payment automatically.
                   </p>
+
+                  {verifyStep === 'gateway' && (
+                    <button
+                      type="button"
+                      disabled={checkingPayment}
+                      onClick={handlePaymentDoneCheck}
+                      className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 disabled:opacity-50 text-white rounded-2xl py-4 px-6 font-bold text-sm shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    >
+                      {checkingPayment ? (
+                        <>
+                          <RefreshCw size={18} className="animate-spin" />
+                          <span>Checking Bank Records...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 size={18} />
+                          <span>Payment Done — Check Status</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
 
-                {/* Primary Button 1: YouPI-PG Payment Done */}
-                <button
-                  type="button"
-                  disabled={checkingPayment}
-                  onClick={handlePaymentDoneCheck}
-                  className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 disabled:opacity-50 text-white rounded-2xl py-4 px-6 font-bold text-sm shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                >
-                  {checkingPayment ? (
-                    <>
-                      <RefreshCw size={18} className="animate-spin" />
-                      <span>Checking Bank Records...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={18} />
-                      <span>{utrInput ? 'Verify UTR & Activate Membership' : 'Payment Done — Check Payment Status'}</span>
-                    </>
-                  )}
-                </button>
-
-                {/* Error Banner when YouPI-PG cannot verify automatically */}
+                {/* Error Banner */}
                 {verificationError && (
                   <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-start gap-2.5 text-left">
                     <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
@@ -612,35 +579,89 @@ export default function PaymentPage() {
                   </div>
                 )}
 
-                {/* Screenshot Upload Card (Always available / Auto-expanded on check failure) */}
-                <div
-                  id="screenshot-section"
-                  className={`p-5 rounded-3xl bg-white/80 border-2 text-left shadow-md transition-all duration-300 ${
-                    verificationError ? 'border-amber-400 ring-4 ring-amber-100 bg-amber-50/30' : 'border-[#FF6A39]/30'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <Camera size={16} className="text-[#FF6A39]" />
-                      <h3 className="font-serif text-sm font-extrabold text-[#1C1917]">
-                        Upload Payment Screenshot
-                      </h3>
+                {/* Step 3B: UTR Input (only shown when gateway verify fails) */}
+                {(verifyStep === 'utr' || verifyStep === 'screenshot') && (
+                  <div
+                    id="utr-input-box"
+                    className={`bg-white/90 border-2 rounded-2xl p-4 sm:p-5 shadow-sm text-left transition-all duration-300 ${
+                      verifyStep === 'utr'
+                        ? 'border-[#FF6A39] ring-4 ring-[#FF6A39]/20 bg-orange-50/70'
+                        : 'border-gray-200 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-[11px] font-black uppercase tracking-wider text-[#1C1917]/80">
+                        Step 4: Enter UTR Number
+                      </label>
+                      {verifyStep === 'screenshot' && (
+                        <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                          Not Matched
+                        </span>
+                      )}
                     </div>
-                    {!showScreenshotForm && (
+
+                    <div className="relative mb-2">
+                      <input
+                        type="text"
+                        maxLength={12}
+                        value={utrInput}
+                        onChange={(e) => {
+                          setUtrInput(e.target.value.replace(/\D/g, ''));
+                          if (highlightUtr) setHighlightUtr(false);
+                        }}
+                        placeholder="Enter 12-digit UPI Ref ID / UTR"
+                        className="w-full bg-white border border-[#FF6A39]/30 focus:border-[#FF6A39] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#1C1917] tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-gray-400 outline-none transition-all shadow-inner"
+                      />
+                      {utrInput.length === 12 && (
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 flex items-center gap-1 text-xs font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
+                          <CheckCircle size={14} />
+                          <span>12 digits</span>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-[#1C1917]/50 mb-3">
+                      Find this number in your UPI app&apos;s transaction details or payment receipt SMS.
+                    </p>
+
+                    {verifyStep === 'utr' && (
                       <button
                         type="button"
-                        onClick={() => setShowScreenshotForm(true)}
-                        className="text-xs font-bold text-[#FF6A39] hover:underline"
+                        disabled={checkingPayment || utrInput.length !== 12}
+                        onClick={handlePaymentDoneCheck}
+                        className="w-full bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] hover:brightness-110 disabled:opacity-50 text-white rounded-2xl py-3.5 px-6 font-bold text-sm shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                       >
-                        Upload Now
+                        {checkingPayment ? (
+                          <>
+                            <RefreshCw size={18} className="animate-spin" />
+                            <span>Verifying UTR...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 size={18} />
+                            <span>Verify UTR &amp; Activate</span>
+                          </>
+                        )}
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#1C1917]/60 mb-3">
-                    If automated bank verification is delayed, upload your payment receipt screenshot. Our verification team will activate your profile within minutes.
-                  </p>
+                )}
 
-                  {(showScreenshotForm || verificationError) && (
+                {/* Step 3C: Screenshot Upload (only shown when UTR also fails) */}
+                {verifyStep === 'screenshot' && (
+                  <div
+                    id="screenshot-section"
+                    className="p-5 rounded-3xl bg-white/80 border-2 border-amber-400 ring-4 ring-amber-100 bg-amber-50/30 text-left shadow-md transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <Camera size={16} className="text-[#FF6A39]" />
+                      <h3 className="font-serif text-sm font-extrabold text-[#1C1917]">
+                        Step 5: Upload Payment Screenshot
+                      </h3>
+                    </div>
+                    <p className="text-[11px] text-[#1C1917]/60 mb-3">
+                      Upload your payment receipt screenshot. Our team will verify and activate your profile within minutes.
+                    </p>
+
                     <div className="space-y-3 pt-2 border-t border-[#FF6A39]/15">
                       {screenshotPreview ? (
                         <div className="relative rounded-2xl overflow-hidden border-2 border-[#FF6A39]/30 shadow-md bg-white">
@@ -667,7 +688,7 @@ export default function PaymentPage() {
                         >
                           <Upload size={28} className="mx-auto text-[#FF6A39] mb-1.5" />
                           <span className="text-xs font-bold text-[#1C1917]">
-                            Click to select payment screenshot
+                            Tap to select payment screenshot
                           </span>
                           <p className="text-[10px] text-[#1C1917]/40 mt-0.5">
                             Receipt from GPay, PhonePe, Paytm, or Mobile Banking
@@ -708,8 +729,8 @@ export default function PaymentPage() {
                         )}
                       </button>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </>
           )}
