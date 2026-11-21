@@ -4,10 +4,10 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { fetchAppConfig } from '@/lib/config';
-import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban, Zap, Smartphone, RefreshCw, Copy, Check, AlertCircle } from 'lucide-react';
+import { Users, Clock, CheckCircle, XCircle, Heart, LogOut, Eye, ExternalLink, Archive, Mail, Send, Award, Phone, ShieldCheck, ShieldAlert, UserX, Trash2, Ban, Zap, Smartphone, RefreshCw, Copy, Check, AlertCircle, MessageCircle, Filter, Sparkles, MessageSquare } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
 
-type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents' | 'youpi';
+type FilterType = 'overview' | 'all' | 'pending' | 'approved' | 'rejected' | 'archive' | 'verification' | 'settings' | 'reports' | 'agents' | 'whatsapp' | 'youpi';
 
 interface Agent {
   id: string;
@@ -20,6 +20,84 @@ interface Agent {
   total_withdrawn: number;
   created_at: string;
 }
+
+const WA_TEMPLATES = [
+  // --- MALE PAYMENT RECOVERY TEMPLATES ---
+  {
+    id: 'male_payment_fomo',
+    gender: 'male',
+    label: 'Match Alert / FOMO (High Conversion)',
+    desc: 'For males who created profile but stopped before paying',
+    text: (name: string, link: string) =>
+      `Hey ${name}! 👋 We noticed you started setting up your Cupid profile but didn't complete the membership step. Several verified female profiles from your college are waiting to connect with you! Complete your access here: ${link} and get approved instantly. Need any help with UPI?`
+  },
+  {
+    id: 'male_discount_offer',
+    gender: 'male',
+    label: 'Special Deal / 1-Month VIP Access',
+    desc: 'Offers VIP perks & priority visibility',
+    text: (name: string, link: string) =>
+      `Hi ${name}, team Cupid here! 💖 Activate your 1-Month VIP access today and enjoy unlimited likes + priority profile visibility for just ₹249. Tap here to complete payment: ${link}. Let us know once done so we can fast-track your approval!`
+  },
+  {
+    id: 'male_payment_incomplete',
+    gender: 'male',
+    label: 'Payment Proof Missing / Drop-off',
+    desc: 'Direct check-in asking for UTR or screenshot',
+    text: (name: string, link: string) =>
+      `Hey ${name}, your Cupid registration is almost done! We couldn't detect your payment on the portal. If you already paid, reply with your 12-digit UTR or screenshot here. If not, you can complete it here to get your profile approved: ${link}.`
+  },
+  {
+    id: 'male_plan_expired',
+    gender: 'male',
+    label: 'Membership Expired / Renewal',
+    desc: 'For approved males whose plan expired',
+    text: (name: string, link: string) =>
+      `Hey ${name}, your Cupid membership has expired! 🌟 Don't lose touch with your matches and new likes. Renew your plan here: ${link} to continue chatting and matching.`
+  },
+
+  // --- FEMALE RE-ENGAGEMENT & RETENTION TEMPLATES ---
+  {
+    id: 'female_inactive_7d',
+    gender: 'female',
+    label: 'Inactive > 1 Week / We Miss You',
+    desc: 'Tells female that new guys joined her campus',
+    text: (name: string, link: string) =>
+      `Hey ${name}! ✨ We missed you on Cupid! New genuine guys from your college have joined and are eager to connect with you. Hop back onto Cupid here: ${link} to see your latest likes and messages!`
+  },
+  {
+    id: 'female_zero_matches',
+    gender: 'female',
+    label: 'Zero Matches / Start Swiping',
+    desc: 'Encourages female user to send likes & find dates',
+    text: (name: string, link: string) =>
+      `Hi ${name}! 💖 Your Cupid profile is active and verified! Great guys are waiting to match with you. Open Cupid here: ${link}, start swiping and send a few likes to find your perfect match today!`
+  },
+  {
+    id: 'female_deleted_comeback',
+    gender: 'female',
+    label: 'Account Deleted / Welcome Back',
+    desc: 'Reactivation invite for deleted/archived females',
+    text: (name: string, link: string) =>
+      `Hey ${name}, we noticed you stepped away from Cupid! 🌸 We'd love to welcome you back. Verified guys from your campus are on the app every day. You can reactivate anytime by simply logging back in here: ${link}. Hope to see you back soon!`
+  },
+  {
+    id: 'female_pending_photos',
+    gender: 'female',
+    label: 'Complete Profile Photos for Fast Approval',
+    desc: 'For pending females missing good photos/details',
+    text: (name: string, link: string) =>
+      `Hi ${name}! 📸 Your Cupid profile is almost ready for approval. Just open Cupid here: ${link} and make sure your photos and bio are up to date so our team can approve your profile immediately!`
+  },
+  {
+    id: 'female_general_checkin',
+    gender: 'female',
+    label: 'Friendly Check-in / Profiles Online',
+    desc: 'General friendly outreach to boost activity',
+    text: (name: string, link: string) =>
+      `Hi ${name}! Hope you're doing great. Cupid has tons of new verified profiles active around you right now. Check out who's online and find your match today: ${link}!`
+  }
+];
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -80,6 +158,166 @@ export default function AdminDashboard() {
   const [simulating, setSimulating] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+
+  // WhatsApp Outreach Hub states
+  const [waGenderFilter, setWaGenderFilter] = useState<'males' | 'females' | 'all'>('males');
+  const [waSubFilter, setWaSubFilter] = useState<string>('unpaid_dropped');
+  const [waContactFilter, setWaContactFilter] = useState<'all' | 'not_contacted' | 'contacted'>('all');
+  const [waSearchQuery, setWaSearchQuery] = useState('');
+  const [waUserTemplateSelection, setWaUserTemplateSelection] = useState<Record<string, string>>({});
+  
+  // WhatsApp Custom Preview / Edit Modal
+  const [waModalProfile, setWaModalProfile] = useState<any | null>(null);
+  const [waModalTemplateId, setWaModalTemplateId] = useState<string>('male_payment_fomo');
+  const [waModalCustomMessage, setWaModalCustomMessage] = useState<string>('');
+  const [waModalAutoReject, setWaModalAutoReject] = useState<boolean>(true);
+
+  const getWaLinkForUser = (profile: any) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
+    if (isMale(profile?.gender) && profile?.status !== 'approved') {
+      return `${origin}/payment`;
+    }
+    return `${origin}/browse`;
+  };
+
+  const cleanPhoneForWhatsApp = (rawPhone: string) => {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (digits.length === 10) return `91${digits}`;
+    if (digits.length === 12 && digits.startsWith('91')) return digits;
+    return digits;
+  };
+
+  const getEffectiveTemplate = (profile: any, templateIdOverride?: string) => {
+    const isM = isMale(profile?.gender);
+    const chosenId = templateIdOverride || waUserTemplateSelection[profile?.id] || (isM ? 'male_payment_fomo' : 'female_inactive_7d');
+    return WA_TEMPLATES.find(t => t.id === chosenId) || (isM ? WA_TEMPLATES[0] : WA_TEMPLATES[4]);
+  };
+
+  const openWhatsAppOutreach = async (profile: any, templateIdOverride?: string, customText?: string, shouldAutoReject: boolean = false) => {
+    const phone = getProfilePhone(profile);
+    if (!phone) {
+      toast.error(`No phone number available for ${profile.full_name || 'this user'}.`);
+      return;
+    }
+
+    const formattedPhone = cleanPhoneForWhatsApp(phone);
+    if (!formattedPhone || formattedPhone.length < 10) {
+      toast.error(`Invalid phone number: ${phone}`);
+      return;
+    }
+
+    const firstName = profile.full_name ? profile.full_name.trim().split(' ')[0] : 'there';
+    const link = getWaLinkForUser(profile);
+    
+    const template = getEffectiveTemplate(profile, templateIdOverride);
+    const messageText = customText && customText.trim() ? customText.trim() : template.text(firstName, link);
+
+    setActionLoading(profile.id + '_wa');
+    try {
+      const now = new Date().toISOString();
+      const existingPrompts = (profile.prompts || []).filter(
+        (pr: any) => pr.question !== '_metadata_whatsapp_sent' && pr.question !== '_metadata_whatsapp_reason'
+      );
+      const updatedPrompts = [
+        ...existingPrompts,
+        { question: '_metadata_whatsapp_sent', answer: now },
+        { question: '_metadata_whatsapp_reason', answer: template.id }
+      ];
+
+      const updates: Record<string, any> = { prompts: updatedPrompts };
+
+      // If user wants to reject and remove from pending queue
+      const willReject = shouldAutoReject && profile.status === 'pending';
+      if (willReject) {
+        updates.status = 'rejected';
+      }
+
+      await callAdminApi({ userId: profile.id, updates });
+      updateProfileInState(profile.id, updates);
+
+      if (willReject) {
+        toast.success(`Removed from Pending & Rejected! Opening WhatsApp...`);
+      } else {
+        toast.success(`WhatsApp opening for ${firstName}!`);
+      }
+
+      // Open WhatsApp Web or mobile app
+      const encodedMsg = encodeURIComponent(messageText);
+      window.open(`https://wa.me/${formattedPhone}?text=${encodedMsg}`, '_blank');
+
+      if (waModalProfile?.id === profile.id) {
+        setWaModalProfile(null);
+      }
+    } catch (err: any) {
+      toast.error('Failed to update profile: ' + (err.message || 'Error'));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const getFilteredWaProfiles = () => {
+    const now = new Date();
+    return allProfiles.filter(p => {
+      const phone = getProfilePhone(p);
+      const male = isMale(p.gender);
+      const female = isFemale(p.gender);
+
+      // 1. Gender filter
+      if (waGenderFilter === 'males' && !male) return false;
+      if (waGenderFilter === 'females' && !female) return false;
+
+      // 2. Sub-scenario filter
+      if (waGenderFilter === 'males') {
+        if (waSubFilter === 'unpaid_dropped') {
+          // Left at payment: pending and no payment_screenshot
+          if (!(p.status === 'pending' && !p.payment_screenshot)) return false;
+        } else if (waSubFilter === 'invalid_rejected') {
+          // Rejected
+          if (p.status !== 'rejected') return false;
+        } else if (waSubFilter === 'expired') {
+          // Expired plan
+          const isExpired = p.status === 'expired' || (p.expires_at && new Date(p.expires_at) < now);
+          if (!isExpired) return false;
+        }
+      } else if (waGenderFilter === 'females') {
+        const daysInactive = p.created_at ? Math.floor((now.getTime() - new Date(p.created_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+        const matchCount = p.match_count || 0;
+
+        if (waSubFilter === 'inactive_7d') {
+          // Inactive > 7 days
+          if (daysInactive < 7) return false;
+        } else if (waSubFilter === 'zero_matches') {
+          // 0 matches
+          if (matchCount > 0) return false;
+        } else if (waSubFilter === 'pending_female') {
+          // Pending
+          if (p.status !== 'pending') return false;
+        } else if (waSubFilter === 'deleted_archived') {
+          // Archived / deleted
+          if (p.status !== 'archived') return false;
+        }
+      }
+
+      // 3. Contact status filter
+      const isContacted = !!p.prompts?.some((pr: any) => pr.question === '_metadata_whatsapp_sent');
+      if (waContactFilter === 'not_contacted' && isContacted) return false;
+      if (waContactFilter === 'contacted' && !isContacted) return false;
+
+      // 4. Search query
+      if (waSearchQuery.trim()) {
+        const q = waSearchQuery.toLowerCase().trim();
+        const name = (p.full_name || '').toLowerCase();
+        const college = (getProfileCollege(p) || '').toLowerCase();
+        const city = (p.city || '').toLowerCase();
+        const phoneNum = phone.toLowerCase();
+        if (!name.includes(q) && !college.includes(q) && !city.includes(q) && !phoneNum.includes(q)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  };
 
   useEffect(() => {
     const verifyAdminAccess = async () => {
@@ -2756,6 +2994,557 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* ==================== WHATSAPP OUTREACH TAB ==================== */}
+        {filter === 'whatsapp' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            {/* Header Banner */}
+            <div style={{ background: 'linear-gradient(135deg, #064E3B, #047857)', borderRadius: 20, padding: 24, color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#34D399', boxShadow: '0 0 10px #34D399' }} />
+                  <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#A7F3D0' }}>
+                    100% Free • Safe Personal WhatsApp Outreach Hub
+                  </span>
+                </div>
+                <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', fontFamily: 'Georgia, serif' }}>
+                  WhatsApp Follow-ups & Payment Recovery
+                </h2>
+                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', margin: 0, maxWidth: 640 }}>
+                  Convert males who dropped off before paying, re-engage inactive females, and motivate zero-match users with 1-click personalized English messages.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Unpaid Males</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                    {allProfiles.filter(p => isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot).length}
+                  </div>
+                </div>
+                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Inactive Females (7+ Days)</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                    {allProfiles.filter(p => isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000)).length}
+                  </div>
+                </div>
+                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>0-Match Females</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                    {allProfiles.filter(p => isFemale(p.gender) && (!p.match_count || p.match_count === 0)).length}
+                  </div>
+                </div>
+                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Total Contacted</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                    {allProfiles.filter(p => p.prompts?.some((pr: any) => pr.question === '_metadata_whatsapp_sent')).length}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter and Control Card */}
+            <div style={{ background: 'white', borderRadius: 20, padding: 22, border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Row 1: Gender Tabs */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div style={{ display: 'flex', gap: 8, background: '#F3F4F6', padding: 4, borderRadius: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaGenderFilter('males');
+                      setWaSubFilter('unpaid_dropped');
+                    }}
+                    style={{
+                      padding: '8px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                      background: waGenderFilter === 'males' ? '#065F46' : 'transparent',
+                      color: waGenderFilter === 'males' ? 'white' : '#4B5563',
+                      boxShadow: waGenderFilter === 'males' ? '0 2px 8px rgba(6,95,70,0.3)' : 'none',
+                      transition: 'all 0.15s ease',
+                      display: 'flex', alignItems: 'center', gap: 6
+                    }}
+                  >
+                    <span>👨 Males (Payment Recovery)</span>
+                    <span style={{ fontSize: 10, background: waGenderFilter === 'males' ? 'rgba(255,255,255,0.25)' : '#E5E7EB', padding: '1px 7px', borderRadius: 999 }}>
+                      {allProfiles.filter(p => isMale(p.gender)).length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaGenderFilter('females');
+                      setWaSubFilter('inactive_7d');
+                    }}
+                    style={{
+                      padding: '8px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                      background: waGenderFilter === 'females' ? '#BE185D' : 'transparent',
+                      color: waGenderFilter === 'females' ? 'white' : '#4B5563',
+                      boxShadow: waGenderFilter === 'females' ? '0 2px 8px rgba(190,24,93,0.3)' : 'none',
+                      transition: 'all 0.15s ease',
+                      display: 'flex', alignItems: 'center', gap: 6
+                    }}
+                  >
+                    <span>👩 Females (Retention & Matches)</span>
+                    <span style={{ fontSize: 10, background: waGenderFilter === 'females' ? 'rgba(255,255,255,0.25)' : '#E5E7EB', padding: '1px 7px', borderRadius: 999 }}>
+                      {allProfiles.filter(p => isFemale(p.gender)).length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaGenderFilter('all');
+                      setWaSubFilter('all');
+                    }}
+                    style={{
+                      padding: '8px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                      background: waGenderFilter === 'all' ? '#1F2937' : 'transparent',
+                      color: waGenderFilter === 'all' ? 'white' : '#4B5563',
+                      boxShadow: waGenderFilter === 'all' ? '0 2px 8px rgba(31,41,55,0.3)' : 'none',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    👥 All ({allProfiles.length})
+                  </button>
+                </div>
+
+                {/* Contacted Filter Toggle */}
+                <div style={{ display: 'flex', gap: 6, background: '#F8FAFC', padding: 4, borderRadius: 10, border: '1px solid #E2E8F0' }}>
+                  {[
+                    { id: 'all', label: 'All Status' },
+                    { id: 'not_contacted', label: '⏳ Not Contacted' },
+                    { id: 'contacted', label: '✅ Contacted' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setWaContactFilter(opt.id as any)}
+                      style={{
+                        padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                        background: waContactFilter === opt.id ? '#047857' : 'transparent',
+                        color: waContactFilter === opt.id ? 'white' : '#64748B',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Row 2: Sub-filter Scenarios & Live Search */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                {/* Sub-scenarios pills */}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {waGenderFilter === 'males' ? (
+                    <>
+                      {[
+                        { id: 'unpaid_dropped', label: '⚠️ Left at Payment (Pending, No Proof)', count: allProfiles.filter(p => isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot).length },
+                        { id: 'invalid_rejected', label: '❌ Rejected / Invalid Proof', count: allProfiles.filter(p => isMale(p.gender) && p.status === 'rejected').length },
+                        { id: 'expired', label: '⌛ Expired Plan', count: allProfiles.filter(p => isMale(p.gender) && (p.status === 'expired' || (p.expires_at && new Date(p.expires_at) < new Date()))).length },
+                        { id: 'all_males', label: '📋 All Males', count: allProfiles.filter(p => isMale(p.gender)).length },
+                      ].map(sc => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setWaSubFilter(sc.id)}
+                          style={{
+                            padding: '6px 14px', borderRadius: 20, border: `1px solid ${waSubFilter === sc.id ? '#059669' : '#E5E7EB'}`,
+                            cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                            background: waSubFilter === sc.id ? '#ECFDF5' : 'white',
+                            color: waSubFilter === sc.id ? '#065F46' : '#374151',
+                            display: 'flex', alignItems: 'center', gap: 6
+                          }}
+                        >
+                          <span>{sc.label}</span>
+                          <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: waSubFilter === sc.id ? '#059669' : '#F3F4F6', color: waSubFilter === sc.id ? 'white' : '#6B7280' }}>
+                            {sc.count}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  ) : waGenderFilter === 'females' ? (
+                    <>
+                      {[
+                        { id: 'inactive_7d', label: '💤 Inactive (> 7 Days)', count: allProfiles.filter(p => isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000)).length },
+                        { id: 'zero_matches', label: '💔 Zero Matches (Need Motivation)', count: allProfiles.filter(p => isFemale(p.gender) && (!p.match_count || p.match_count === 0)).length },
+                        { id: 'pending_female', label: '⏳ Pending Approval', count: allProfiles.filter(p => isFemale(p.gender) && p.status === 'pending').length },
+                        { id: 'deleted_archived', label: '📦 Deleted / Archived', count: allProfiles.filter(p => isFemale(p.gender) && p.status === 'archived').length },
+                        { id: 'all_females', label: '📋 All Females', count: allProfiles.filter(p => isFemale(p.gender)).length },
+                      ].map(sc => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setWaSubFilter(sc.id)}
+                          style={{
+                            padding: '6px 14px', borderRadius: 20, border: `1px solid ${waSubFilter === sc.id ? '#DB2777' : '#E5E7EB'}`,
+                            cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                            background: waSubFilter === sc.id ? '#FDF2F8' : 'white',
+                            color: waSubFilter === sc.id ? '#9D174D' : '#374151',
+                            display: 'flex', alignItems: 'center', gap: 6
+                          }}
+                        >
+                          <span>{sc.label}</span>
+                          <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: waSubFilter === sc.id ? '#DB2777' : '#F3F4F6', color: waSubFilter === sc.id ? 'white' : '#6B7280' }}>
+                            {sc.count}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    <div style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Showing all profiles across Cupid</div>
+                  )}
+                </div>
+
+                {/* Search Box */}
+                <div style={{ position: 'relative', width: 280 }}>
+                  <input
+                    type="text"
+                    value={waSearchQuery}
+                    onChange={(e) => setWaSearchQuery(e.target.value)}
+                    placeholder="Search name, phone, college..."
+                    style={{
+                      width: '100%', padding: '8px 14px 8px 34px', borderRadius: 10, border: '1px solid #D1D5DB',
+                      fontSize: 12, fontWeight: 600, outline: 'none'
+                    }}
+                  />
+                  <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: 13 }}>
+                    🔍
+                  </span>
+                  {waSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setWaSearchQuery('')}
+                      style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', cursor: 'pointer', color: '#9CA3AF', fontSize: 11, fontWeight: 700 }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* User Cards List */}
+            {(() => {
+              const waList = getFilteredWaProfiles();
+              if (waList.length === 0) {
+                return (
+                  <div style={{ background: 'white', borderRadius: 20, padding: 60, textAlign: 'center', border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)' }}>
+                    <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px', fontSize: 24 }}>
+                      ✓
+                    </div>
+                    <h3 style={{ fontSize: 16, fontWeight: 800, color: '#111827', margin: 0 }}>No Profiles Match This Filter</h3>
+                    <p style={{ fontSize: 13, color: '#6B7280', margin: '6px auto 0', maxWidth: 420 }}>
+                      All users in this category have either completed their actions, been contacted, or there are no drop-offs matching your current selection.
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#4B5563' }}>
+                      Showing {waList.length} user{waList.length !== 1 ? 's' : ''} ready for WhatsApp outreach
+                    </span>
+                    <span style={{ fontSize: 11, color: '#059669', fontWeight: 700 }}>
+                      💡 Tip: Click &quot;Send WhatsApp &amp; Reject&quot; to open chat and clean up the Pending queue simultaneously!
+                    </span>
+                  </div>
+
+                  {waList.map((p) => {
+                    const phone = getProfilePhone(p);
+                    const isM = isMale(p.gender);
+                    const isPending = p.status === 'pending';
+                    const hasScreenshot = !!p.payment_screenshot;
+                    const college = getProfileCollege(p);
+                    const matchCount = p.match_count || 0;
+                    const daysAgo = p.created_at ? Math.floor((Date.now() - new Date(p.created_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+                    
+                    const contactedRecord = p.prompts?.find((pr: any) => pr.question === '_metadata_whatsapp_sent');
+                    
+                    const selectedTemplate = getEffectiveTemplate(p);
+                    const firstName = p.full_name ? p.full_name.trim().split(' ')[0] : 'there';
+                    const previewText = selectedTemplate.text(firstName, getWaLinkForUser(p));
+                    const isActionBusy = actionLoading === (p.id + '_wa');
+
+                    return (
+                      <div
+                        key={p.id}
+                        style={{
+                          background: 'white',
+                          borderRadius: 18,
+                          padding: 20,
+                          border: `1px solid ${contactedRecord ? '#A7F3D0' : '#E5E7EB'}`,
+                          boxShadow: '0 2px 12px rgba(0,0,0,0.03)',
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(280px, 1.2fr) minmax(340px, 1.8fr)',
+                          gap: 20,
+                          alignItems: 'center'
+                        }}
+                      >
+                        {/* Left Side: Profile Details */}
+                        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                          {/* Avatar */}
+                          <div style={{ position: 'relative', flexShrink: 0 }}>
+                            {p.photos && p.photos.length > 0 ? (
+                              <img
+                                src={p.photos[0]}
+                                alt={p.full_name}
+                                style={{ width: 56, height: 56, borderRadius: 14, objectFit: 'cover', border: '2px solid #F3F4F6' }}
+                              />
+                            ) : (
+                              <div style={{ width: 56, height: 56, borderRadius: 14, background: isM ? '#EFF6FF' : '#FDF2F8', color: isM ? '#2563EB' : '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800 }}>
+                                {p.full_name ? p.full_name.charAt(0).toUpperCase() : '?'}
+                              </div>
+                            )}
+                            <span style={{ position: 'absolute', bottom: -4, right: -4, fontSize: 12 }}>
+                              {isM ? '👨' : '👩'}
+                            </span>
+                          </div>
+
+                          {/* Info */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#111827' }}>
+                                {p.full_name || 'Anonymous User'}
+                              </h4>
+                              {p.age && <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>• {p.age} yrs</span>}
+                            </div>
+
+                            {/* Phone with copy */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 800, color: phone ? '#047857' : '#9CA3AF' }}>
+                                📱 {phone || 'No Phone Number'}
+                              </span>
+                              {phone && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(phone);
+                                    toast.success('Phone copied!');
+                                  }}
+                                  title="Copy Phone"
+                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#9CA3AF', padding: 2 }}
+                                >
+                                  <Copy size={12} />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* City & College */}
+                            {(p.city || college) && (
+                              <p style={{ margin: 0, fontSize: 11, color: '#6B7280', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                📍 {[p.city, college].filter(Boolean).join(' • ')}
+                              </p>
+                            )}
+
+                            {/* Badges Bar */}
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                              {/* Status badge */}
+                              <span style={{
+                                fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
+                                background: p.status === 'approved' ? '#DCFCE7' : p.status === 'pending' ? '#FEF3C7' : '#FEE2E2',
+                                color: p.status === 'approved' ? '#15803D' : p.status === 'pending' ? '#B45309' : '#B91C1C'
+                              }}>
+                                {p.status?.toUpperCase()}
+                              </span>
+
+                              {/* Male Payment Proof Badge */}
+                              {isM && (
+                                <span style={{
+                                  fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                                  background: hasScreenshot ? '#E0E7FF' : '#FEE2E2',
+                                  color: hasScreenshot ? '#3730A3' : '#991B1B'
+                                }}>
+                                  {hasScreenshot ? '📸 Screenshot Attached' : '❌ No Payment Proof'}
+                                </span>
+                              )}
+
+                              {/* Female Matches Badge */}
+                              {!isM && (
+                                <span style={{
+                                  fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                                  background: matchCount > 0 ? '#FDF2F8' : '#F3F4F6',
+                                  color: matchCount > 0 ? '#DB2777' : '#6B7280'
+                                }}>
+                                  {matchCount > 0 ? `💕 ${matchCount} Matches` : '💔 0 Matches'}
+                                </span>
+                              )}
+
+                              {/* Activity time */}
+                              {daysAgo > 0 && (
+                                <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>
+                                  {daysAgo}d ago
+                                </span>
+                              )}
+
+                              {/* Contacted status */}
+                              {contactedRecord && (
+                                <span style={{
+                                  fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
+                                  background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0',
+                                  display: 'flex', alignItems: 'center', gap: 4
+                                }}>
+                                  <span>✓ WhatsApp Sent</span>
+                                  <span style={{ fontSize: 9, opacity: 0.8 }}>({new Date(contactedRecord.answer).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Side: Message Template & 1-Click WhatsApp Actions */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 14, padding: 14 }}>
+                          {/* Template Selector Row */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <MessageSquare size={13} color="#059669" />
+                              <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#374151', letterSpacing: '0.04em' }}>
+                                Message Template:
+                              </span>
+                            </div>
+
+                            <select
+                              value={selectedTemplate.id}
+                              onChange={(e) => {
+                                setWaUserTemplateSelection(prev => ({
+                                  ...prev,
+                                  [p.id]: e.target.value
+                                }));
+                              }}
+                              style={{
+                                fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 8,
+                                border: '1px solid #D1D5DB', background: 'white', color: '#111827', outline: 'none', cursor: 'pointer'
+                              }}
+                            >
+                              {WA_TEMPLATES.filter(t => isM ? t.gender === 'male' : t.gender === 'female').map(t => (
+                                <option key={t.id} value={t.id}>
+                                  {t.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {/* Message Preview Box */}
+                          <div style={{
+                            background: 'white', border: '1px solid #E5E7EB', borderRadius: 10, padding: '10px 12px',
+                            fontSize: 12, color: '#374151', lineHeight: 1.5, maxHeight: 78, overflowY: 'auto'
+                          }}>
+                            {previewText}
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
+                            {/* Primary Action Button */}
+                            {isM && isPending ? (
+                              <button
+                                type="button"
+                                disabled={isActionBusy || !phone}
+                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, true)}
+                                style={{
+                                  flex: 1,
+                                  background: 'linear-gradient(135deg, #059669, #047857)',
+                                  color: 'white',
+                                  border: 'none',
+                                  borderRadius: 10,
+                                  padding: '9px 14px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  cursor: phone ? 'pointer' : 'not-allowed',
+                                  opacity: phone ? 1 : 0.6,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 6,
+                                  boxShadow: '0 2px 8px rgba(4,120,87,0.25)',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                <MessageCircle size={15} />
+                                <span>{isActionBusy ? 'Opening...' : 'Send WhatsApp & Reject Unpaid'}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isActionBusy || !phone}
+                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, false)}
+                                style={{
+                                  flex: 1,
+                                  background: 'linear-gradient(135deg, #059669, #047857)',
+                                  color: 'white',
+                                  border: 'none',
+                                  borderRadius: 10,
+                                  padding: '9px 14px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  cursor: phone ? 'pointer' : 'not-allowed',
+                                  opacity: phone ? 1 : 0.6,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 6,
+                                  boxShadow: '0 2px 8px rgba(4,120,87,0.25)'
+                                }}
+                              >
+                                <MessageCircle size={15} />
+                                <span>{isActionBusy ? 'Opening...' : 'Send WhatsApp Message'}</span>
+                              </button>
+                            )}
+
+                            {/* Secondary Action: Send Only (for pending males who just want to remind without rejecting yet) */}
+                            {isM && isPending && (
+                              <button
+                                type="button"
+                                disabled={isActionBusy || !phone}
+                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, false)}
+                                title="Send reminder message without rejecting profile status"
+                                style={{
+                                  background: 'white',
+                                  border: '1px solid #D1D5DB',
+                                  borderRadius: 10,
+                                  padding: '9px 12px',
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  color: '#374151',
+                                  cursor: phone ? 'pointer' : 'not-allowed',
+                                }}
+                              >
+                                Send Only
+                              </button>
+                            )}
+
+                            {/* Customize / Edit modal button */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWaModalProfile(p);
+                                setWaModalTemplateId(selectedTemplate.id);
+                                setWaModalCustomMessage(previewText);
+                                setWaModalAutoReject(isM && isPending);
+                              }}
+                              style={{
+                                background: 'white',
+                                border: '1px solid #CBD5E1',
+                                borderRadius: 10,
+                                padding: '9px 12px',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: '#475569',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              ✏️ Customize
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
     </div>
 
@@ -2826,6 +3615,127 @@ export default function AdminDashboard() {
                 style={{ flex: 1, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', border: 'none', borderRadius: 12, padding: '13px', fontSize: 14, fontWeight: 700, color: 'white', cursor: 'pointer', boxShadow: '0 4px 14px rgba(220,38,38,0.35)' }}
               >
                  Reject & Send Email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========= WHATSAPP CUSTOMIZE / PREVIEW MODAL ========= */}
+      {waModalProfile && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
+        }}>
+          <div style={{
+            background: 'white', borderRadius: 24, padding: 32, maxWidth: 520, width: '100%',
+            boxShadow: '0 24px 80px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 18
+          }}>
+            {/* Modal Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F3F4F6', paddingBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <MessageCircle size={24} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#111827' }}>
+                    Send WhatsApp Message
+                  </h3>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: '#6B7280' }}>
+                    To <strong style={{ color: '#111827' }}>{waModalProfile.full_name}</strong> ({getProfilePhone(waModalProfile) || 'No Phone'})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWaModalProfile(null)}
+                style={{ border: 'none', background: '#F3F4F6', width: 32, height: 32, borderRadius: '50%', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: '#6B7280' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Template Dropdown */}
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#6B7280', marginBottom: 6 }}>
+                Switch Template Preset
+              </label>
+              <select
+                value={waModalTemplateId}
+                onChange={(e) => {
+                  const newTid = e.target.value;
+                  setWaModalTemplateId(newTid);
+                  const t = WA_TEMPLATES.find(x => x.id === newTid);
+                  if (t) {
+                    const firstName = waModalProfile.full_name ? waModalProfile.full_name.trim().split(' ')[0] : 'there';
+                    setWaModalCustomMessage(t.text(firstName, getWaLinkForUser(waModalProfile)));
+                  }
+                }}
+                style={{ width: '100%', padding: '10px 14px', borderRadius: 12, border: '1px solid #D1D5DB', fontSize: 13, fontWeight: 600, outline: 'none' }}
+              >
+                {WA_TEMPLATES.filter(t => isMale(waModalProfile.gender) ? t.gender === 'male' : t.gender === 'female').map(t => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Editable Textarea */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <label style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#6B7280' }}>
+                  English Message (Edit as needed)
+                </label>
+                <span style={{ fontSize: 11, color: '#9CA3AF' }}>{waModalCustomMessage.length} characters</span>
+              </div>
+              <textarea
+                rows={5}
+                value={waModalCustomMessage}
+                onChange={(e) => setWaModalCustomMessage(e.target.value)}
+                style={{
+                  width: '100%', padding: 12, borderRadius: 12, border: '1px solid #D1D5DB', fontSize: 13,
+                  lineHeight: 1.5, fontFamily: 'sans-serif', outline: 'none', resize: 'vertical'
+                }}
+              />
+            </div>
+
+            {/* Checkbox for Reject & Remove from Pending (for males) */}
+            {isMale(waModalProfile.gender) && waModalProfile.status === 'pending' && (
+              <label style={{
+                display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#FEF2F2',
+                border: '1px solid #FCA5A5', borderRadius: 12, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#991B1B'
+              }}>
+                <input
+                  type="checkbox"
+                  checked={waModalAutoReject}
+                  onChange={(e) => setWaModalAutoReject(e.target.checked)}
+                  style={{ width: 16, height: 16, accentColor: '#DC2626', cursor: 'pointer' }}
+                />
+                <span>Also reject profile &amp; remove from Pending queue immediately</span>
+              </label>
+            )}
+
+            {/* Action buttons */}
+            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => setWaModalProfile(null)}
+                style={{ flex: 1, padding: '12px', borderRadius: 12, border: '1px solid #D1D5DB', background: 'white', fontSize: 13, fontWeight: 700, color: '#4B5563', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => openWhatsAppOutreach(waModalProfile, waModalTemplateId, waModalCustomMessage, waModalAutoReject)}
+                style={{
+                  flex: 2, padding: '12px', borderRadius: 12, border: 'none',
+                  background: 'linear-gradient(135deg, #059669, #047857)', color: 'white',
+                  fontSize: 13, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  boxShadow: '0 4px 14px rgba(5,150,105,0.3)'
+                }}
+              >
+                <MessageCircle size={16} />
+                <span>Open in WhatsApp (wa.me)</span>
               </button>
             </div>
           </div>

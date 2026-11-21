@@ -104,7 +104,25 @@ export async function GET(req: NextRequest) {
 
       if (error) throw error;
 
-      return NextResponse.json({ profiles: data || [] });
+      // Fetch match connections to compute match_count per user
+      const { data: matchesData } = await adminClient
+        .from('matches')
+        .select('user1_id, user2_id');
+
+      const matchCounts: Record<string, number> = {};
+      if (matchesData) {
+        matchesData.forEach((m: any) => {
+          if (m.user1_id) matchCounts[m.user1_id] = (matchCounts[m.user1_id] || 0) + 1;
+          if (m.user2_id) matchCounts[m.user2_id] = (matchCounts[m.user2_id] || 0) + 1;
+        });
+      }
+
+      const enrichedProfiles = (data || []).map((p: any) => ({
+        ...p,
+        match_count: matchCounts[p.id] || 0,
+      }));
+
+      return NextResponse.json({ profiles: enrichedProfiles });
     }
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
