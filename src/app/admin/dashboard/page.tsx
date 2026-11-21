@@ -728,7 +728,7 @@ export default function AdminDashboard() {
         const vStatus = p.prompts?.find((x: any) => x.question === '_metadata_verification_status')?.answer;
         return vStatus === 'pending';
       });
-    } else if (filter === 'settings' || filter === 'reports' || filter === 'overview' || filter === 'youpi') {
+    } else if (filter === 'settings' || filter === 'reports' || filter === 'overview' || filter === 'youpi' || filter === 'whatsapp') {
       filtered = [];
     }
 
@@ -1625,17 +1625,17 @@ export default function AdminDashboard() {
 
         {/* Filter tabs */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: '#F3F4F6', borderRadius: 12, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
-          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'reports', 'agents', 'youpi', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
+          {(['overview', 'pending', 'approved', 'rejected', 'verification', 'whatsapp', 'reports', 'agents', 'youpi', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
               style={{
                 padding: '8px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                background: filter === f ? '#09090B' : 'transparent',
+                background: filter === f ? (f === 'whatsapp' ? '#047857' : '#09090B') : 'transparent',
                 color: filter === f ? '#FFFFFF' : '#71717A',
                 boxShadow: filter === f ? '0 4px 12px rgba(0,0,0,0.12)' : 'none',
                 transition: 'all 0.18s ease',
                 display: 'flex', alignItems: 'center', gap: 6
               }}>
-              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f === 'youpi' ? '⚡ UPI Gateway' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'whatsapp' ? '💬 WhatsApp Outreach' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f === 'youpi' ? '⚡ UPI Gateway' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
                 <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.pending}</span>
               )}
@@ -1644,6 +1644,11 @@ export default function AdminDashboard() {
               )}
               {f === 'reports' && stats.reports > 0 && (
                 <span style={{ background: '#DC2626', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.reports}</span>
+              )}
+              {f === 'whatsapp' && (
+                <span style={{ background: '#10B981', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>
+                  {allProfiles.filter(p => (isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot) || (isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000))).length}
+                </span>
               )}
             </button>
           ))}
@@ -2053,6 +2058,45 @@ export default function AdminDashboard() {
                 <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{lifetimeEarnings.toLocaleString('en-IN')}</h2>
                 <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Cumulative earnings to date</p>
               </div>
+            </div>
+
+            {/* WhatsApp Outreach Quick Action Banner */}
+            <div style={{
+              background: 'linear-gradient(135deg, #064E3B, #047857)', borderRadius: 20, padding: '20px 24px',
+              color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16,
+              boxShadow: '0 8px 24px rgba(4,120,87,0.18)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <MessageCircle size={26} color="#A7F3D0" />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'white' }}>
+                      💬 WhatsApp Follow-ups &amp; Payment Recovery
+                    </h3>
+                    <span style={{ fontSize: 10, background: '#34D399', color: '#064E3B', padding: '2px 8px', borderRadius: 999, fontWeight: 800, textTransform: 'uppercase' }}>
+                      1-Click Outreach
+                    </span>
+                  </div>
+                  <p style={{ margin: '4px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+                    {allProfiles.filter(p => isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot).length} unpaid males left at payment • {allProfiles.filter(p => isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000)).length} inactive females
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFilter('whatsapp')}
+                style={{
+                  background: 'white', color: '#064E3B', border: 'none', borderRadius: 12, padding: '12px 22px',
+                  fontSize: 13, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)', transition: 'all 0.15s ease'
+                }}
+              >
+                <span>Open WhatsApp Outreach</span>
+                <span>→</span>
+              </button>
             </div>
 
             {/* Demographics and Churn Cards */}
