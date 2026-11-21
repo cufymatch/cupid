@@ -193,26 +193,19 @@ export default function AdminDashboard() {
     return WA_TEMPLATES.find(t => t.id === chosenId) || (isM ? WA_TEMPLATES[0] : WA_TEMPLATES[4]);
   };
 
-  const openWhatsAppOutreach = async (profile: any, templateIdOverride?: string, customText?: string, shouldAutoReject: boolean = false) => {
+  const getWaUrl = (profile: any, templateIdOverride?: string, customText?: string) => {
     const phone = getProfilePhone(profile);
-    if (!phone) {
-      toast.error(`No phone number available for ${profile.full_name || 'this user'}.`);
-      return;
-    }
-
+    if (!phone) return null;
     const formattedPhone = cleanPhoneForWhatsApp(phone);
-    if (!formattedPhone || formattedPhone.length < 10) {
-      toast.error(`Invalid phone number: ${phone}`);
-      return;
-    }
-
-    const firstName = profile.full_name ? profile.full_name.trim().split(' ')[0] : 'there';
+    if (!formattedPhone || formattedPhone.length < 10) return null;
+    const firstName = profile?.full_name ? profile.full_name.trim().split(' ')[0] : 'there';
     const link = getWaLinkForUser(profile);
-    
     const template = getEffectiveTemplate(profile, templateIdOverride);
     const messageText = customText && customText.trim() ? customText.trim() : template.text(firstName, link);
+    return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(messageText)}`;
+  };
 
-    setActionLoading(profile.id + '_wa');
+  const handleMarkContacted = async (profile: any, templateId: string) => {
     try {
       const now = new Date().toISOString();
       const existingPrompts = (profile.prompts || []).filter(
@@ -221,37 +214,59 @@ export default function AdminDashboard() {
       const updatedPrompts = [
         ...existingPrompts,
         { question: '_metadata_whatsapp_sent', answer: now },
-        { question: '_metadata_whatsapp_reason', answer: template.id }
+        { question: '_metadata_whatsapp_reason', answer: templateId }
       ];
-
-      const updates: Record<string, any> = { prompts: updatedPrompts };
-
-      // If user wants to reject and remove from pending queue
-      const willReject = shouldAutoReject && profile.status === 'pending';
-      if (willReject) {
-        updates.status = 'rejected';
-      }
-
+      const updates = { prompts: updatedPrompts };
       await callAdminApi({ userId: profile.id, updates });
       updateProfileInState(profile.id, updates);
-
-      if (willReject) {
-        toast.success(`Removed from Pending & Rejected! Opening WhatsApp...`);
-      } else {
-        toast.success(`WhatsApp opening for ${firstName}!`);
-      }
-
-      // Open WhatsApp Web or mobile app
-      const encodedMsg = encodeURIComponent(messageText);
-      window.open(`https://wa.me/${formattedPhone}?text=${encodedMsg}`, '_blank');
-
-      if (waModalProfile?.id === profile.id) {
-        setWaModalProfile(null);
-      }
+      toast.success(`WhatsApp opened for ${profile.full_name || 'User'}!`);
     } catch (err: any) {
-      toast.error('Failed to update profile: ' + (err.message || 'Error'));
-    } finally {
-      setActionLoading(null);
+      console.error('Failed to record WhatsApp outreach:', err);
+    }
+  };
+
+  const handleSendAndReject = async (profile: any, templateId: string) => {
+    try {
+      const now = new Date().toISOString();
+      const existingPrompts = (profile.prompts || []).filter(
+        (pr: any) => pr.question !== '_metadata_whatsapp_sent' && pr.question !== '_metadata_whatsapp_reason'
+      );
+      const updatedPrompts = [
+        ...existingPrompts,
+        { question: '_metadata_whatsapp_sent', answer: now },
+        { question: '_metadata_whatsapp_reason', answer: templateId }
+      ];
+      const updates = {
+        status: 'rejected',
+        prompts: updatedPrompts
+      };
+      await callAdminApi({ userId: profile.id, updates });
+      updateProfileInState(profile.id, updates);
+      toast.success(`${profile.full_name || 'User'} rejected & removed from Pending queue!`);
+    } catch (err: any) {
+      toast.error('Failed to update status: ' + (err.message || 'Error'));
+    }
+  };
+
+  const openWhatsAppOutreach = async (profile: any, templateIdOverride?: string, customText?: string, shouldAutoReject: boolean = false) => {
+    const waUrl = getWaUrl(profile, templateIdOverride, customText);
+    if (!waUrl) {
+      toast.error(`No valid phone number for ${profile.full_name || 'this user'}.`);
+      return;
+    }
+
+    // Open WhatsApp immediately synchronously in the user event
+    window.open(waUrl, '_blank');
+
+    const template = getEffectiveTemplate(profile, templateIdOverride);
+    if (shouldAutoReject && profile.status === 'pending') {
+      await handleSendAndReject(profile, template.id);
+    } else {
+      await handleMarkContacted(profile, template.id);
+    }
+
+    if (waModalProfile?.id === profile.id) {
+      setWaModalProfile(null);
     }
   };
 
@@ -2259,7 +2274,7 @@ export default function AdminDashboard() {
         )}
 
         {/* Profile list */}
-        {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && filter !== 'agents' && (
+        {filter !== 'settings' && filter !== 'reports' && filter !== 'overview' && filter !== 'agents' && filter !== 'youpi' && filter !== 'whatsapp' && (
           loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[1, 2, 3].map(i => <div key={i} style={{ height: 100, borderRadius: 20, background: '#F3F4F6', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
@@ -3043,7 +3058,7 @@ export default function AdminDashboard() {
         {filter === 'whatsapp' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
             {/* Header Banner */}
-            <div style={{ background: 'linear-gradient(135deg, #064E3B, #047857)', borderRadius: 20, padding: 24, color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+            <div style={{ background: 'linear-gradient(135deg, #18181B 0%, #1F2937 60%, #064E3B 100%)', borderRadius: 20, padding: 26, color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#34D399', boxShadow: '0 0 10px #34D399' }} />
@@ -3051,36 +3066,36 @@ export default function AdminDashboard() {
                     100% Free • Safe Personal WhatsApp Outreach Hub
                   </span>
                 </div>
-                <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', fontFamily: 'Georgia, serif' }}>
-                  WhatsApp Follow-ups & Payment Recovery
+                <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 6px', fontFamily: 'Georgia, serif' }}>
+                  WhatsApp Follow-ups &amp; Payment Recovery
                 </h2>
-                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', margin: 0, maxWidth: 640 }}>
-                  Convert males who dropped off before paying, re-engage inactive females, and motivate zero-match users with 1-click personalized English messages.
+                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', margin: 0, maxWidth: 640, lineHeight: 1.5 }}>
+                  Direct 1-click WhatsApp messaging for unpaid males, inactive female members, and zero-match users. Direct wa.me links with automatic queue cleanup.
                 </p>
               </div>
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Unpaid Males</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Inactive Females (7+ Days)</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000)).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>0-Match Females</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isFemale(p.gender) && (!p.match_count || p.match_count === 0)).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Total Contacted</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => p.prompts?.some((pr: any) => pr.question === '_metadata_whatsapp_sent')).length}
                   </div>
                 </div>
@@ -3128,7 +3143,7 @@ export default function AdminDashboard() {
                       display: 'flex', alignItems: 'center', gap: 6
                     }}
                   >
-                    <span>👩 Females (Retention & Matches)</span>
+                    <span>👩 Females (Retention &amp; Matches)</span>
                     <span style={{ fontSize: 10, background: waGenderFilter === 'females' ? 'rgba(255,255,255,0.25)' : '#E5E7EB', padding: '1px 7px', borderRadius: 999 }}>
                       {allProfiles.filter(p => isFemale(p.gender)).length}
                     </span>
@@ -3285,18 +3300,19 @@ export default function AdminDashboard() {
               }
 
               return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: '#4B5563' }}>
                       Showing {waList.length} user{waList.length !== 1 ? 's' : ''} ready for WhatsApp outreach
                     </span>
                     <span style={{ fontSize: 11, color: '#059669', fontWeight: 700 }}>
-                      💡 Tip: Click &quot;Send WhatsApp &amp; Reject&quot; to open chat and clean up the Pending queue simultaneously!
+                      💡 Tip: Click &quot;⚡ Open WhatsApp &amp; Reject&quot; to open chat and clean up the Pending queue simultaneously!
                     </span>
                   </div>
 
                   {waList.map((p) => {
                     const phone = getProfilePhone(p);
+                    const formattedPhone = cleanPhoneForWhatsApp(phone);
                     const isM = isMale(p.gender);
                     const isPending = p.status === 'pending';
                     const hasScreenshot = !!p.payment_screenshot;
@@ -3305,146 +3321,187 @@ export default function AdminDashboard() {
                     const daysAgo = p.created_at ? Math.floor((Date.now() - new Date(p.created_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
                     
                     const contactedRecord = p.prompts?.find((pr: any) => pr.question === '_metadata_whatsapp_sent');
-                    
                     const selectedTemplate = getEffectiveTemplate(p);
                     const firstName = p.full_name ? p.full_name.trim().split(' ')[0] : 'there';
-                    const previewText = selectedTemplate.text(firstName, getWaLinkForUser(p));
-                    const isActionBusy = actionLoading === (p.id + '_wa');
+                    const waLink = getWaLinkForUser(p);
+                    const previewText = selectedTemplate.text(firstName, waLink);
+                    const waUrl = phone && formattedPhone ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(previewText)}` : null;
 
                     return (
                       <div
                         key={p.id}
                         style={{
                           background: 'white',
-                          borderRadius: 18,
-                          padding: 20,
                           border: `1px solid ${contactedRecord ? '#A7F3D0' : '#E5E7EB'}`,
-                          boxShadow: '0 2px 12px rgba(0,0,0,0.03)',
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(280px, 1.2fr) minmax(340px, 1.8fr)',
-                          gap: 20,
-                          alignItems: 'center'
+                          borderRadius: 20,
+                          boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          transition: 'border-color 0.2s ease, box-shadow 0.2s ease'
                         }}
                       >
-                        {/* Left Side: Profile Details */}
-                        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                          {/* Avatar */}
-                          <div style={{ position: 'relative', flexShrink: 0 }}>
-                            {p.photos && p.photos.length > 0 ? (
-                              <img
-                                src={p.photos[0]}
-                                alt={p.full_name}
-                                style={{ width: 56, height: 56, borderRadius: 14, objectFit: 'cover', border: '2px solid #F3F4F6' }}
-                              />
-                            ) : (
-                              <div style={{ width: 56, height: 56, borderRadius: 14, background: isM ? '#EFF6FF' : '#FDF2F8', color: isM ? '#2563EB' : '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800 }}>
-                                {p.full_name ? p.full_name.charAt(0).toUpperCase() : '?'}
+                        {/* Card Top: Profile Details Header */}
+                        <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                            {/* Avatar */}
+                            <div style={{ position: 'relative', flexShrink: 0 }}>
+                              {p.photos && p.photos.length > 0 ? (
+                                <img
+                                  src={p.photos[0]}
+                                  alt={p.full_name}
+                                  style={{ width: 62, height: 62, borderRadius: 16, objectFit: 'cover', border: '2px solid #F3F4F6' }}
+                                />
+                              ) : (
+                                <div style={{ width: 62, height: 62, borderRadius: 16, background: isM ? '#EFF6FF' : '#FDF2F8', color: isM ? '#2563EB' : '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800 }}>
+                                  {p.full_name ? p.full_name.charAt(0).toUpperCase() : '?'}
+                                </div>
+                              )}
+                              <span style={{ position: 'absolute', bottom: -2, right: -2, fontSize: 13 }}>
+                                {isM ? '👨' : '👩'}
+                              </span>
+                            </div>
+
+                            {/* Info */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: 16, fontWeight: 800, color: '#111827' }}>
+                                  {p.full_name || 'Anonymous User'}
+                                </span>
+                                {p.age && <span style={{ fontSize: 13, color: '#6B7280', fontWeight: 600 }}>• {p.age} yrs</span>}
+                                {daysAgo > 0 && (
+                                  <span style={{ fontSize: 11, color: '#9CA3AF', fontWeight: 500 }}>
+                                    (Joined {daysAgo}d ago)
+                                  </span>
+                                )}
                               </div>
-                            )}
-                            <span style={{ position: 'absolute', bottom: -4, right: -4, fontSize: 12 }}>
-                              {isM ? '👨' : '👩'}
-                            </span>
+
+                              {/* City & College */}
+                              {(p.city || college) && (
+                                <div style={{ fontSize: 12, color: '#6B7280', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  {p.city && <span>📍 {p.city}</span>}
+                                  {p.city && college && <span style={{ color: '#D1D5DB' }}>•</span>}
+                                  {college && <span>🎓 {college}</span>}
+                                </div>
+                              )}
+
+                              {/* Badges Bar */}
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                                {/* Account Status */}
+                                <span style={{
+                                  fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999, textTransform: 'uppercase', letterSpacing: '0.04em',
+                                  background: p.status === 'approved' ? '#DCFCE7' : p.status === 'pending' ? '#FEF3C7' : '#FEE2E2',
+                                  color: p.status === 'approved' ? '#15803D' : p.status === 'pending' ? '#B45309' : '#B91C1C'
+                                }}>
+                                  {p.status}
+                                </span>
+
+                                {/* Payment Screenshot Badge for Males */}
+                                {isM && (
+                                  <span style={{
+                                    fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                                    background: hasScreenshot ? '#EEF2FF' : '#FEF2F2',
+                                    color: hasScreenshot ? '#4338CA' : '#DC2626',
+                                    border: `1px solid ${hasScreenshot ? '#C7D2FE' : '#FECACA'}`
+                                  }}>
+                                    {hasScreenshot ? '📸 Proof Uploaded' : '❌ No Payment Proof'}
+                                  </span>
+                                )}
+
+                                {/* Matches Badge for Females */}
+                                {!isM && (
+                                  <span style={{
+                                    fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                                    background: matchCount > 0 ? '#FDF2F8' : '#F3F4F6',
+                                    color: matchCount > 0 ? '#DB2777' : '#6B7280',
+                                    border: `1px solid ${matchCount > 0 ? '#FBCFE8' : '#E5E7EB'}`
+                                  }}>
+                                    {matchCount > 0 ? `💕 ${matchCount} Matches` : '💔 0 Matches'}
+                                  </span>
+                                )}
+
+                                {/* Contacted Badge */}
+                                {contactedRecord && (
+                                  <span style={{
+                                    fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
+                                    background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0',
+                                    display: 'inline-flex', alignItems: 'center', gap: 4
+                                  }}>
+                                    ✓ WhatsApp Sent ({new Date(contactedRecord.answer).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Info */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#111827' }}>
-                                {p.full_name || 'Anonymous User'}
-                              </h4>
-                              {p.age && <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>• {p.age} yrs</span>}
-                            </div>
-
-                            {/* Phone with copy */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 800, color: phone ? '#047857' : '#9CA3AF' }}>
-                                📱 {phone || 'No Phone Number'}
+                          {/* Top-Right: Direct WhatsApp Clickable Phone Link */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            {phone && formattedPhone ? (
+                              <a
+                                href={waUrl || `https://wa.me/${formattedPhone}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Click to open direct chat on WhatsApp"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  background: '#ECFDF5',
+                                  color: '#047857',
+                                  border: '1px solid #A7F3D0',
+                                  padding: '6px 14px',
+                                  borderRadius: 999,
+                                  fontSize: 13,
+                                  fontWeight: 800,
+                                  textDecoration: 'none',
+                                  boxShadow: '0 1px 3px rgba(4,120,87,0.1)',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                <MessageCircle size={15} color="#059669" />
+                                <span>+{formattedPhone}</span>
+                                <ExternalLink size={12} color="#059669" />
+                              </a>
+                            ) : (
+                              <span style={{ fontSize: 12, color: '#9CA3AF', fontStyle: 'italic', padding: '6px 10px' }}>
+                                No phone number
                               </span>
-                              {phone && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(phone);
-                                    toast.success('Phone copied!');
-                                  }}
-                                  title="Copy Phone"
-                                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#9CA3AF', padding: 2 }}
-                                >
-                                  <Copy size={12} />
-                                </button>
-                              )}
-                            </div>
-
-                            {/* City & College */}
-                            {(p.city || college) && (
-                              <p style={{ margin: 0, fontSize: 11, color: '#6B7280', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                📍 {[p.city, college].filter(Boolean).join(' • ')}
-                              </p>
                             )}
 
-                            {/* Badges Bar */}
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-                              {/* Status badge */}
-                              <span style={{
-                                fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
-                                background: p.status === 'approved' ? '#DCFCE7' : p.status === 'pending' ? '#FEF3C7' : '#FEE2E2',
-                                color: p.status === 'approved' ? '#15803D' : p.status === 'pending' ? '#B45309' : '#B91C1C'
-                              }}>
-                                {p.status?.toUpperCase()}
-                              </span>
-
-                              {/* Male Payment Proof Badge */}
-                              {isM && (
-                                <span style={{
-                                  fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-                                  background: hasScreenshot ? '#E0E7FF' : '#FEE2E2',
-                                  color: hasScreenshot ? '#3730A3' : '#991B1B'
-                                }}>
-                                  {hasScreenshot ? '📸 Screenshot Attached' : '❌ No Payment Proof'}
-                                </span>
-                              )}
-
-                              {/* Female Matches Badge */}
-                              {!isM && (
-                                <span style={{
-                                  fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-                                  background: matchCount > 0 ? '#FDF2F8' : '#F3F4F6',
-                                  color: matchCount > 0 ? '#DB2777' : '#6B7280'
-                                }}>
-                                  {matchCount > 0 ? `💕 ${matchCount} Matches` : '💔 0 Matches'}
-                                </span>
-                              )}
-
-                              {/* Activity time */}
-                              {daysAgo > 0 && (
-                                <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>
-                                  {daysAgo}d ago
-                                </span>
-                              )}
-
-                              {/* Contacted status */}
-                              {contactedRecord && (
-                                <span style={{
-                                  fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
-                                  background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0',
-                                  display: 'flex', alignItems: 'center', gap: 4
-                                }}>
-                                  <span>✓ WhatsApp Sent</span>
-                                  <span style={{ fontSize: 9, opacity: 0.8 }}>({new Date(contactedRecord.answer).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})</span>
-                                </span>
-                              )}
-                            </div>
+                            {phone && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(phone);
+                                  toast.success('Phone copied to clipboard!');
+                                }}
+                                title="Copy Phone Number"
+                                style={{
+                                  border: '1px solid #E5E7EB',
+                                  background: '#F9FAFB',
+                                  cursor: 'pointer',
+                                  color: '#6B7280',
+                                  borderRadius: 8,
+                                  padding: '6px 8px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center'
+                                }}
+                              >
+                                <Copy size={13} />
+                              </button>
+                            )}
                           </div>
                         </div>
 
-                        {/* Right Side: Message Template & 1-Click WhatsApp Actions */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 14, padding: 14 }}>
-                          {/* Template Selector Row */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        {/* Card Middle: Message Template & Live WhatsApp Chat Bubble Preview */}
+                        <div style={{ padding: '0 24px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {/* Template Dropdown Selector */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <MessageSquare size={13} color="#059669" />
-                              <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#374151', letterSpacing: '0.04em' }}>
-                                Message Template:
+                              <MessageSquare size={14} color="#059669" />
+                              <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#4B5563', letterSpacing: '0.05em' }}>
+                                Outreach Template:
                               </span>
                             </div>
 
@@ -3457,8 +3514,8 @@ export default function AdminDashboard() {
                                 }));
                               }}
                               style={{
-                                fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 8,
-                                border: '1px solid #D1D5DB', background: 'white', color: '#111827', outline: 'none', cursor: 'pointer'
+                                fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 8,
+                                border: '1px solid #D1D5DB', background: '#F9FAFB', color: '#111827', outline: 'none', cursor: 'pointer'
                               }}
                             >
                               {WA_TEMPLATES.filter(t => isM ? t.gender === 'male' : t.gender === 'female').map(t => (
@@ -3469,95 +3526,57 @@ export default function AdminDashboard() {
                             </select>
                           </div>
 
-                          {/* Message Preview Box */}
+                          {/* WhatsApp Bubble Preview */}
                           <div style={{
-                            background: 'white', border: '1px solid #E5E7EB', borderRadius: 10, padding: '10px 12px',
-                            fontSize: 12, color: '#374151', lineHeight: 1.5, maxHeight: 78, overflowY: 'auto'
+                            background: '#F0FDF4',
+                            border: '1px solid #DCFCE7',
+                            borderRadius: 14,
+                            padding: '14px 18px',
+                            position: 'relative'
                           }}>
-                            {previewText}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                              <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981' }} />
+                              <span style={{ fontSize: 11, fontWeight: 800, color: '#065F46', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                Pre-filled WhatsApp Message Preview:
+                              </span>
+                            </div>
+                            <p style={{ margin: 0, fontSize: 13, color: '#1F2937', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                              {previewText}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Card Footer: Stable Action Bar */}
+                        <div style={{
+                          padding: '14px 24px',
+                          borderTop: '1px solid #F3F4F6',
+                          background: '#FAFAFA',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: 12
+                        }}>
+                          {/* Left context note */}
+                          <div style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>
+                            {isM && isPending ? (
+                              <span style={{ color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span>⚠️ Pending Male without verified payment</span>
+                              </span>
+                            ) : !isM && matchCount === 0 ? (
+                              <span style={{ color: '#B45309' }}>
+                                💔 Needs motivation to like profiles and connect
+                              </span>
+                            ) : (
+                              <span style={{ color: '#047857' }}>
+                                💬 Ready for 1-click personal WhatsApp follow-up
+                              </span>
+                            )}
                           </div>
 
-                          {/* Action Buttons */}
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
-                            {/* Primary Action Button */}
-                            {isM && isPending ? (
-                              <button
-                                type="button"
-                                disabled={isActionBusy || !phone}
-                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, true)}
-                                style={{
-                                  flex: 1,
-                                  background: 'linear-gradient(135deg, #059669, #047857)',
-                                  color: 'white',
-                                  border: 'none',
-                                  borderRadius: 10,
-                                  padding: '9px 14px',
-                                  fontSize: 12,
-                                  fontWeight: 800,
-                                  cursor: phone ? 'pointer' : 'not-allowed',
-                                  opacity: phone ? 1 : 0.6,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: 6,
-                                  boxShadow: '0 2px 8px rgba(4,120,87,0.25)',
-                                  transition: 'all 0.15s ease'
-                                }}
-                              >
-                                <MessageCircle size={15} />
-                                <span>{isActionBusy ? 'Opening...' : 'Send WhatsApp & Reject Unpaid'}</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isActionBusy || !phone}
-                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, false)}
-                                style={{
-                                  flex: 1,
-                                  background: 'linear-gradient(135deg, #059669, #047857)',
-                                  color: 'white',
-                                  border: 'none',
-                                  borderRadius: 10,
-                                  padding: '9px 14px',
-                                  fontSize: 12,
-                                  fontWeight: 800,
-                                  cursor: phone ? 'pointer' : 'not-allowed',
-                                  opacity: phone ? 1 : 0.6,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  gap: 6,
-                                  boxShadow: '0 2px 8px rgba(4,120,87,0.25)'
-                                }}
-                              >
-                                <MessageCircle size={15} />
-                                <span>{isActionBusy ? 'Opening...' : 'Send WhatsApp Message'}</span>
-                              </button>
-                            )}
-
-                            {/* Secondary Action: Send Only (for pending males who just want to remind without rejecting yet) */}
-                            {isM && isPending && (
-                              <button
-                                type="button"
-                                disabled={isActionBusy || !phone}
-                                onClick={() => openWhatsAppOutreach(p, selectedTemplate.id, undefined, false)}
-                                title="Send reminder message without rejecting profile status"
-                                style={{
-                                  background: 'white',
-                                  border: '1px solid #D1D5DB',
-                                  borderRadius: 10,
-                                  padding: '9px 12px',
-                                  fontSize: 11,
-                                  fontWeight: 700,
-                                  color: '#374151',
-                                  cursor: phone ? 'pointer' : 'not-allowed',
-                                }}
-                              >
-                                Send Only
-                              </button>
-                            )}
-
-                            {/* Customize / Edit modal button */}
+                          {/* Action Buttons Right */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            {/* Customize message button */}
                             <button
                               type="button"
                               onClick={() => {
@@ -3568,17 +3587,92 @@ export default function AdminDashboard() {
                               }}
                               style={{
                                 background: 'white',
-                                border: '1px solid #CBD5E1',
+                                border: '1px solid #D1D5DB',
                                 borderRadius: 10,
-                                padding: '9px 12px',
-                                fontSize: 11,
+                                padding: '9px 14px',
+                                fontSize: 12,
                                 fontWeight: 700,
-                                color: '#475569',
+                                color: '#374151',
                                 cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                transition: 'all 0.15s ease'
                               }}
                             >
                               ✏️ Customize
                             </button>
+
+                            {/* If Male & Pending: Send & Reject option */}
+                            {isM && isPending && (
+                              <a
+                                href={waUrl || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => {
+                                  if (!waUrl) {
+                                    e.preventDefault();
+                                    toast.error('No valid phone number for this profile.');
+                                    return;
+                                  }
+                                  handleSendAndReject(p, selectedTemplate.id);
+                                }}
+                                style={{
+                                  background: 'linear-gradient(135deg, #DC2626, #991B1B)',
+                                  color: 'white',
+                                  borderRadius: 10,
+                                  padding: '9px 16px',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  textDecoration: 'none',
+                                  cursor: waUrl ? 'pointer' : 'not-allowed',
+                                  opacity: waUrl ? 1 : 0.5,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  boxShadow: '0 2px 8px rgba(220,38,38,0.25)',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                <MessageCircle size={15} />
+                                <span>⚡ Open WhatsApp &amp; Reject (Remove Pending) ↗</span>
+                              </a>
+                            )}
+
+                            {/* Send Message Link (Primary for females / secondary for pending males) */}
+                            <a
+                              href={waUrl || '#'}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                if (!waUrl) {
+                                  e.preventDefault();
+                                  toast.error('No valid phone number for this profile.');
+                                  return;
+                                }
+                                handleMarkContacted(p, selectedTemplate.id);
+                              }}
+                              style={{
+                                background: isM && isPending ? 'white' : 'linear-gradient(135deg, #059669, #047857)',
+                                color: isM && isPending ? '#047857' : 'white',
+                                border: isM && isPending ? '1px solid #10B981' : 'none',
+                                borderRadius: 10,
+                                padding: '9px 16px',
+                                fontSize: 12,
+                                fontWeight: 800,
+                                textDecoration: 'none',
+                                cursor: waUrl ? 'pointer' : 'not-allowed',
+                                opacity: waUrl ? 1 : 0.5,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                boxShadow: isM && isPending ? 'none' : '0 2px 8px rgba(5,150,105,0.25)',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <MessageCircle size={15} />
+                              <span>{isM && isPending ? 'Send Reminder Only ↗' : 'Open in WhatsApp (wa.me) ↗'}</span>
+                            </a>
                           </div>
                         </div>
                       </div>
@@ -3768,19 +3862,39 @@ export default function AdminDashboard() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => openWhatsAppOutreach(waModalProfile, waModalTemplateId, waModalCustomMessage, waModalAutoReject)}
-                style={{
-                  flex: 2, padding: '12px', borderRadius: 12, border: 'none',
-                  background: 'linear-gradient(135deg, #059669, #047857)', color: 'white',
-                  fontSize: 13, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  boxShadow: '0 4px 14px rgba(5,150,105,0.3)'
-                }}
-              >
-                <MessageCircle size={16} />
-                <span>Open in WhatsApp (wa.me)</span>
-              </button>
+              {(() => {
+                const modalPhone = waModalProfile ? cleanPhoneForWhatsApp(getProfilePhone(waModalProfile)) : '';
+                const modalWaUrl = modalPhone ? `https://wa.me/${modalPhone}?text=${encodeURIComponent(waModalCustomMessage)}` : null;
+                return (
+                  <a
+                    href={modalWaUrl || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={async (e) => {
+                      if (!modalWaUrl) {
+                        e.preventDefault();
+                        toast.error('No valid phone number for this profile.');
+                        return;
+                      }
+                      if (waModalAutoReject && waModalProfile.status === 'pending') {
+                        await handleSendAndReject(waModalProfile, waModalTemplateId);
+                      } else {
+                        await handleMarkContacted(waModalProfile, waModalTemplateId);
+                      }
+                      setWaModalProfile(null);
+                    }}
+                    style={{
+                      flex: 2, padding: '12px', borderRadius: 12, border: 'none',
+                      background: 'linear-gradient(135deg, #059669, #047857)', color: 'white',
+                      fontSize: 13, fontWeight: 800, textDecoration: 'none', cursor: modalWaUrl ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      boxShadow: '0 4px 14px rgba(5,150,105,0.3)', opacity: modalWaUrl ? 1 : 0.6
+                    }}
+                  >
+                    <MessageCircle size={16} />
+                    <span>Open in WhatsApp (wa.me) ↗</span>
+                  </a>
+                );
+              })()}
             </div>
           </div>
         </div>
