@@ -85,7 +85,7 @@ export default function PaymentPage() {
           return;
         }
 
-        const isExpired = profile.status === 'expired' || (profile.status === 'approved' && profile.expires_at && new Date(profile.expires_at) < new Date());
+        const isExpired = profile.status === 'expired' || (profile.status === 'approved' && (!profile.expires_at || new Date(profile.expires_at) < new Date()));
         if (isExpired) {
           setIsRenewal(true);
         } else if (profile.status === 'approved') {

@@ -112,7 +112,19 @@ export default function MatchesPage() {
       const me = meRes.data;
       if (!me) { router.push('/signup'); return; }
       setMyProfile(me);
-      if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+
+      const isMaleUser = (g: string) => {
+        if (!g) return false;
+        const lower = g.toLowerCase();
+        return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+      };
+
+      const isExpired = me.status === 'expired' || (
+        isMaleUser(me.gender) && (!me.expires_at || new Date(me.expires_at) < new Date())
+      );
+
+      if (isExpired) {
+        toast.error('Your membership has expired! Renew your plan to view your matches and likes.');
         router.push('/payment');
         return;
       }

@@ -313,7 +313,11 @@ export default function BrowsePage() {
         const me = meRes.data;
         if (!me) { router.push('/signup'); return; }
         setMyProfile(me);
-        if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) {
+        const isMaleUser = isMale(me.gender);
+        const isExpired = me.status === 'expired' || (
+          isMaleUser && (!me.expires_at || new Date(me.expires_at) < new Date())
+        );
+        if (isExpired) {
           router.push('/payment');
           return;
         }
@@ -365,12 +369,6 @@ export default function BrowsePage() {
 
         const filtered = rawProfiles.filter((p: any) => {
           if (s.has(p.id)) return false;
-          
-          // Expiration check: Only males can expire
-          if (isMale(p.gender)) {
-            if (!p.expires_at) return false;
-            if (new Date(p.expires_at) < now) return false;
-          }
 
           // Dating Preference filter
           if (myPref === 'man' || myPref === 'male') {
@@ -504,12 +502,6 @@ export default function BrowsePage() {
     const now = new Date();
     const filtered = (data||[]).filter((p:any)=>{
       if (likedSet.has(p.id)) return false;
-      
-      // Expiration check: Only males can expire
-      if (isMale(p.gender)) {
-        if (!p.expires_at) return false;
-        if (new Date(p.expires_at) < now) return false;
-      }
 
       // Dating Preference filter
       if (myPref === 'man' || myPref === 'male') {

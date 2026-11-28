@@ -2,7 +2,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile, Heart } from 'lucide-react';
+import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile, Heart, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const STICKERS = [
@@ -70,6 +70,7 @@ export default function ChatPage() {
   const [myId, setMyId] = useState('');
   const [otherUser, setOtherUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [isPlanExpired, setIsPlanExpired] = useState(false);
   const [sending, setSending] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [myName, setMyName] = useState('Someone');
@@ -182,14 +183,31 @@ export default function ChatPage() {
 
         // 3. Parallel fetch: my profile + messages
         const [meRes, msgsRes] = await Promise.all([
-          supabase.from('profiles').select('id,full_name,status,expires_at').eq('id', user.id).single(),
+          supabase.from('profiles').select('id,full_name,status,expires_at,gender').eq('id', user.id).single(),
           supabase.from('messages').select('*').eq('match_id', matchId).order('created_at', { ascending: true }),
         ]);
 
         const me = meRes.data;
         if (!me) { router.push('/signup'); return; }
         setMyName(me.full_name || 'Someone');
-        if (me.status === 'expired' || (me.status === 'approved' && me.expires_at && new Date(me.expires_at) < new Date())) { router.push('/payment'); return; }
+
+        const isMaleUser = (g: string) => {
+          if (!g) return false;
+          const lower = g.toLowerCase();
+          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+        };
+
+        const isExpired = me.status === 'expired' || (
+          isMaleUser(me.gender) && (!me.expires_at || new Date(me.expires_at) < new Date())
+        );
+
+        if (isExpired) {
+          setIsPlanExpired(true);
+          toast.error('Your membership has expired! Renew your plan to view messages and chat.');
+          router.push('/payment');
+          return;
+        }
+
         if (me.status !== 'approved') { router.push('/pending'); return; }
 
         setMessages(msgsRes.data || []);
@@ -343,6 +361,11 @@ export default function ChatPage() {
 
   /* ── Send sticker ── */
   const sendSticker = async (stickerUrl: string) => {
+    if (isPlanExpired) {
+      toast.error('Your membership has expired! Renew your plan to send messages.');
+      router.push('/payment');
+      return;
+    }
     if (sending) return;
     setSending(true);
 
@@ -378,6 +401,11 @@ export default function ChatPage() {
 
   /* ── Send message ── */
   const sendMessage = async () => {
+    if (isPlanExpired) {
+      toast.error('Your membership has expired! Renew your plan to send messages.');
+      router.push('/payment');
+      return;
+    }
     const content = newMsg.trim();
     if (!content || sending) return;
     if (content.length > 2000) { toast.error('Message too long (max 2000 chars).'); return; }
@@ -437,6 +465,28 @@ export default function ChatPage() {
 
   const fmt = (ts: string) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   const isOnline = otherUser && onlineUsers.includes(otherUser.id);
+
+  if (isPlanExpired) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#FAF9F6', padding: 24, textAlign: 'center' }}>
+        <div style={{ width: 68, height: 68, borderRadius: 22, background: '#FEE2E2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18, boxShadow: '0 4px 16px rgba(220,38,38,0.15)' }}>
+          <Lock size={32} />
+        </div>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#111827', margin: '0 0 8px', fontFamily: 'Georgia, serif' }}>
+          Membership Expired
+        </h2>
+        <p style={{ fontSize: 14, color: '#6B7280', margin: '0 0 24px', maxWidth: 320, lineHeight: 1.5 }}>
+          You have incoming messages! Renew your Cupid membership to unlock your conversation and reply.
+        </p>
+        <button
+          onClick={() => router.push('/payment')}
+          style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', border: 'none', borderRadius: 14, padding: '14px 32px', fontSize: 14, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 14px rgba(255,90,38,0.3)' }}
+        >
+          Renew Plan to Chat
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>
