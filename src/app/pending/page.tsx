@@ -14,6 +14,7 @@ export default function PendingPage() {
   const router = useRouter();
   const [userId, setUserId] = useState('');
   const [isFree, setIsFree] = useState(false);
+  const [isMaleProfile, setIsMaleProfile] = useState(false);
   const [status, setStatus] = useState<string>('pending');
   const [isSuspended, setIsSuspended] = useState(false);
   const [paymentScreenshot, setPaymentScreenshot] = useState<string | null>(null);
@@ -29,7 +30,6 @@ export default function PendingPage() {
       }
       setUserId(user.id);
 
-      const config = await fetchAppConfig();
       const { data: profile } = await supabase
         .from('profiles')
         .select('gender, status, expires_at, payment_screenshot, prompts, phone')
@@ -39,8 +39,17 @@ export default function PendingPage() {
       if (profile) {
         setPaymentScreenshot(profile.payment_screenshot || null);
 
+        const isMale = (g: string) => {
+          if (!g) return false;
+          const lower = g.toLowerCase();
+          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+        };
+
+        const isMaleUser = isMale(profile.gender);
+        setIsMaleProfile(isMaleUser);
+
         if (profile.status === 'approved') {
-          const isExpired = profile.expires_at && new Date(profile.expires_at) < new Date();
+          const isExpired = isMaleUser && profile.expires_at && new Date(profile.expires_at) < new Date();
           if (isExpired) {
             router.push('/payment');
             return;
@@ -55,19 +64,12 @@ export default function PendingPage() {
           setIsSuspended(suspended);
         }
 
-        const isMale = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
-        const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
-        
-        // If male and no payment proof submitted, send to payment page
-        if (profile.status === 'pending' && price > 0 && !profile.payment_screenshot) {
+        // Only males are required to pay; females are 100% free for lifetime
+        if (profile.status === 'pending' && isMaleUser && !profile.payment_screenshot) {
           router.push('/payment');
           return;
         }
-        setIsFree(price === 0);
+        setIsFree(!isMaleUser);
 
         // Real-time listener: The moment Admin approves from Admin Dashboard, redirect user!
         subChannel = supabase
@@ -186,12 +188,14 @@ export default function PendingPage() {
                       <span>Edit Profile & Resubmit</span>
                       <ArrowRight size={16} />
                     </Link>
-                    <Link
-                      href="/payment"
-                      className="w-full h-[52px] rounded-full bg-white border border-black/10 text-[#1C1917] font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-black/5 transition-all cursor-pointer shadow-xs"
-                    >
-                      <span>Re-upload Payment Proof</span>
-                    </Link>
+                    {isMaleProfile && (
+                      <Link
+                        href="/payment"
+                        className="w-full h-[52px] rounded-full bg-white border border-black/10 text-[#1C1917] font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-black/5 transition-all cursor-pointer shadow-xs"
+                      >
+                        <span>Re-upload Payment Proof</span>
+                      </Link>
+                    )}
                   </div>
                   <Link
                     href="/"

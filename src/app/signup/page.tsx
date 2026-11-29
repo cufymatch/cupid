@@ -668,14 +668,13 @@ export default function SignupPage() {
             return;
           }
           if (profile.status === 'pending') {
-            const config = await fetchAppConfig();
             const isMale = (g: string) => {
               if (!g) return false;
               const lower = g.toLowerCase();
               return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
             };
-            const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
-            if (price > 0 && !profile.payment_screenshot) {
+            // Females are 100% free lifetime; only males pay
+            if (isMale(profile.gender) && !profile.payment_screenshot) {
               router.push('/payment');
               return;
             }
@@ -781,7 +780,8 @@ export default function SignupPage() {
     return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
   };
   const getMyPrice = () => {
-    return isFormMale() ? prices.malePrice : prices.femalePrice;
+    // Females are 100% free for lifetime
+    return isFormMale() ? prices.malePrice : 0;
   };
 
   const [cropQueue, setCropQueue] = useState<File[]>([]);
@@ -931,11 +931,19 @@ export default function SignupPage() {
             });
             if (!logError) {
               uid = logData.user!.id;
-              const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+              const { data: existingProfile } = await supabase.from('profiles').select('id, status, gender').eq('id', uid).maybeSingle();
               if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
                 toast.success('Account already exists! Logging in.');
                 if (existingProfile.status === 'pending') {
-                  router.push('/payment');
+                  const isExistingMale = (g: string) => {
+                    const lower = (g || '').toLowerCase();
+                    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+                  };
+                  if (isExistingMale(existingProfile.gender) || isFormMale()) {
+                    router.push('/payment');
+                  } else {
+                    router.push('/pending');
+                  }
                 } else {
                   router.push('/browse');
                 }
@@ -961,11 +969,19 @@ export default function SignupPage() {
               }
               uid = logData.user!.id;
               
-              const { data: existingProfile } = await supabase.from('profiles').select('id, status').eq('id', uid).maybeSingle();
+              const { data: existingProfile } = await supabase.from('profiles').select('id, status, gender').eq('id', uid).maybeSingle();
               if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
                 toast.success('Account already exists! Logging in.');
                 if (existingProfile.status === 'pending') {
-                  router.push('/payment');
+                  const isExistingMale = (g: string) => {
+                    const lower = (g || '').toLowerCase();
+                    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+                  };
+                  if (isExistingMale(existingProfile.gender) || isFormMale()) {
+                    router.push('/payment');
+                  } else {
+                    router.push('/pending');
+                  }
                 } else {
                   router.push('/browse');
                 }
@@ -1084,7 +1100,7 @@ export default function SignupPage() {
         toast.success('Profile created! Choose a subscription plan.');
         router.push('/payment');
       } else {
-        toast.success('Profile created! Under review.');
+        toast.success('Profile created! Under review (Free for Women ✨).');
         router.push('/pending');
       }
     } catch (err: any) {

@@ -1186,7 +1186,7 @@ export default function AdminDashboard() {
       const updatedPrompts = (adminProfile.prompts || []).filter((p: any) => p.question !== '_metadata_app_config');
       updatedPrompts.push({
         question: '_metadata_app_config',
-        answer: JSON.stringify({ malePrice: Number(malePrice), femalePrice: Number(femalePrice) })
+        answer: JSON.stringify({ malePrice: Number(malePrice), femalePrice: 0 })
       });
       
       await callAdminApi({
@@ -2019,14 +2019,27 @@ export default function AdminDashboard() {
               </div>
               
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Female Verification Fee (₹)</label>
-                <input
-                  type="number"
-                  value={femalePrice}
-                  onChange={e => setFemalePrice(Number(e.target.value))}
-                  style={{ width: '100%', border: '1px solid #D1D5DB', borderRadius: 12, padding: '12px 16px', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
-                />
-                <p style={{ fontSize: 11, color: '#9CA3AF', marginTop: 4 }}>Set to 0 if female registration should be completely free.</p>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>Female Registration Fee</label>
+                <div style={{
+                  width: '100%',
+                  border: '1px solid #A7F3D0',
+                  background: '#ECFDF5',
+                  borderRadius: 12,
+                  padding: '12px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  boxSizing: 'border-box'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 16 }}>✨</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: '#065F46' }}>₹0 • 100% Free Lifetime for Women</span>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#059669', background: 'white', padding: '3px 10px', borderRadius: 999, border: '1px solid #A7F3D0' }}>
+                    Locked Free
+                  </span>
+                </div>
+                <p style={{ fontSize: 11, color: '#059669', marginTop: 4, fontWeight: 600 }}>Female users never pay any fee — their accounts are completely free for lifetime.</p>
               </div>
             </div>
             

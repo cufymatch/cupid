@@ -80,6 +80,7 @@ export default function PaymentPage() {
         };
 
         if (!isMale(profile.gender)) {
+          toast.success('Cupid is 100% Free for Women for Lifetime! 💕');
           if (profile.status === 'approved') router.replace('/browse');
           else router.replace('/pending');
           return;

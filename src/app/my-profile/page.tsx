@@ -173,7 +173,12 @@ export default function MyProfilePage() {
           router.push('/pending');
           return;
         }
-        if (data.status === 'expired' || (data.status === 'approved' && data.expires_at && new Date(data.expires_at) < new Date())) {
+        const isMaleUser = (g: string) => {
+          const lower = (g || '').toLowerCase();
+          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+        };
+        // Females are 100% free lifetime; only males have plans/expiration
+        if (isMaleUser(data.gender) && (data.status === 'expired' || (data.status === 'approved' && data.expires_at && new Date(data.expires_at) < new Date()))) {
           router.push('/payment');
           return;
         }

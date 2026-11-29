@@ -19,7 +19,7 @@ export async function fetchAppConfig(): Promise<AppConfig> {
         const parsed = JSON.parse(p.answer);
         return {
           malePrice: Number(parsed.malePrice ?? 99),
-          femalePrice: Number(parsed.femalePrice ?? 0)
+          femalePrice: 0 // Female registration is always 100% free for lifetime
         };
       }
     }

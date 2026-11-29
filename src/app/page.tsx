@@ -246,9 +246,8 @@ export default function LandingPage() {
           const lower = g.toLowerCase();
           return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
         };
-        const config = await fetchAppConfig();
-        const price = isMale(profile.gender) ? config.malePrice : config.femalePrice;
-        if (price > 0 && !profile.payment_screenshot) {
+        // Females are 100% free lifetime; only males pay
+        if (isMale(profile.gender) && !profile.payment_screenshot) {
           router.push('/payment');
           return;
         }
