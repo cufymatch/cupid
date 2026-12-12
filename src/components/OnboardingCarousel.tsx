@@ -85,30 +85,6 @@ const slideVariants: Variants = {
   }),
 };
 
-// Background crossfade with subtle cinematic scale
-const bgVariants: Variants = {
-  enter: {
-    opacity: 0,
-    scale: 1.06,
-  },
-  center: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      opacity: { duration: 0.5, ease: [0.16, 1, 0.3, 1] as [number, number, number, number] },
-      scale: { duration: 0.7, ease: [0.16, 1, 0.3, 1] as [number, number, number, number] },
-    },
-  },
-  exit: {
-    opacity: 0,
-    scale: 0.98,
-    transition: {
-      opacity: { duration: 0.35, ease: 'easeInOut' },
-      scale: { duration: 0.35 },
-    },
-  },
-};
-
 interface OnboardingCarouselProps {
   onComplete?: () => void;
   onLogin?: () => void;
@@ -117,26 +93,66 @@ interface OnboardingCarouselProps {
 export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCarouselProps) {
   const router = useRouter();
   const [[currentSlide, direction], setSlideState] = useState<[number, number]>([0, 0]);
+  const [layerZ, setLayerZ] = useState<[number, number, number]>([2, 1, 0]);
+  const [quickExitIndex, setQuickExitIndex] = useState<number | null>(null);
+  const layerZRef = useRef<[number, number, number]>([2, 1, 0]);
+  const topZRef = useRef(2);
+  const lastTransitionRef = useRef<{ time: number; from: number; to: number }>({
+    time: 0,
+    from: 0,
+    to: 0,
+  });
   const [isNavigating, setIsNavigating] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
-  // Preload all slide images immediately for zero blank flash
+  // Preload and pre-decode all slide images immediately for zero pop-in or flash
   useEffect(() => {
     SLIDES.forEach((slide) => {
       const img = new Image();
       img.src = slide.image;
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {});
+      }
     });
   }, []);
 
   const slideIndex = ((currentSlide % SLIDES.length) + SLIDES.length) % SLIDES.length;
   const slide = SLIDES[slideIndex];
 
+  const switchSlide = useCallback(
+    (targetIndex: number, newDirection: number) => {
+      const normalizedTarget = ((targetIndex % SLIDES.length) + SLIDES.length) % SLIDES.length;
+      if (normalizedTarget === slideIndex) return;
+
+      const now = Date.now();
+      const last = lastTransitionRef.current;
+      const isQuickReverse =
+        now - last.time < 520 && normalizedTarget === last.from && slideIndex === last.to;
+
+      if (isQuickReverse) {
+        const isCurrentOnTop = layerZRef.current[slideIndex] > layerZRef.current[normalizedTarget];
+        setQuickExitIndex(isCurrentOnTop ? slideIndex : null);
+      } else {
+        setQuickExitIndex(null);
+        topZRef.current += 1;
+        const nextZ = [...layerZRef.current] as [number, number, number];
+        nextZ[normalizedTarget] = topZRef.current;
+        layerZRef.current = nextZ;
+        setLayerZ(nextZ);
+      }
+
+      lastTransitionRef.current = { time: now, from: slideIndex, to: normalizedTarget };
+      setSlideState([normalizedTarget, newDirection]);
+    },
+    [slideIndex]
+  );
+
   const handleNext = useCallback(() => {
     if (isNavigating) return;
 
     if (slideIndex < SLIDES.length - 1) {
-      setSlideState(([prev]) => [prev + 1, 1]);
+      switchSlide(slideIndex + 1, 1);
     } else {
       // Reached final slide — navigate with smooth SaaS exit
       setIsNavigating(true);
@@ -148,22 +164,22 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
         }
       }, 150);
     }
-  }, [slideIndex, isNavigating, onComplete, router]);
+  }, [slideIndex, isNavigating, onComplete, router, switchSlide]);
 
   const handlePrev = useCallback(() => {
     if (isNavigating) return;
     if (slideIndex > 0) {
-      setSlideState(([prev]) => [prev - 1, -1]);
+      switchSlide(slideIndex - 1, -1);
     }
-  }, [slideIndex, isNavigating]);
+  }, [slideIndex, isNavigating, switchSlide]);
 
   const handleDotClick = useCallback(
     (targetIndex: number) => {
       if (isNavigating || targetIndex === slideIndex) return;
       const newDirection = targetIndex > slideIndex ? 1 : -1;
-      setSlideState([targetIndex, newDirection]);
+      switchSlide(targetIndex, newDirection);
     },
-    [slideIndex, isNavigating]
+    [slideIndex, isNavigating, switchSlide]
   );
 
   const handleSkip = useCallback(() => {
@@ -237,27 +253,54 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
       <ThemeColor color="#FCFAF6" />
 
       {/* ───────────────────────────────────────────────────────────────────────
-          BACKGROUND LAYER: Smooth crossfade + subtle parallax zoom
+          BACKGROUND LAYER: Persistent pre-decoded GPU stack with silky crossfade
       ───────────────────────────────────────────────────────────────────────── */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.div
-            key={slide.id}
-            variants={bgVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            className="absolute inset-0 w-full h-full"
-          >
-            <img
-              src={slide.image}
-              alt={slide.imageAlt}
-              fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
-              decoding="async"
-              className={`w-full h-full object-cover ${slide.imagePosition}`}
-            />
-          </motion.div>
-        </AnimatePresence>
+        <div className="relative w-full h-full z-0">
+          {SLIDES.map((s, idx) => {
+            const isActive = idx === slideIndex;
+            const isQuickExit = !isActive && quickExitIndex === idx;
+            return (
+              <motion.div
+                key={s.id}
+                initial={false}
+                animate={{
+                  opacity: isActive ? 1 : 0,
+                  scale: isActive ? 1 : 1.025,
+                }}
+                transition={{
+                  opacity: isActive
+                    ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                    : isQuickExit
+                      ? { duration: 0.25, ease: 'easeOut' }
+                      : { duration: 0.14, delay: 0.42, ease: 'easeOut' },
+                  scale: isActive
+                    ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+                    : isQuickExit
+                      ? { duration: 0.25, ease: 'easeOut' }
+                      : { duration: 0.14, delay: 0.42 },
+                }}
+                style={{
+                  zIndex: layerZ[idx],
+                  willChange: 'opacity, transform',
+                  transformOrigin: 'center center',
+                  backfaceVisibility: 'hidden',
+                }}
+                className="absolute inset-0 w-full h-full"
+              >
+                <img
+                  src={s.image}
+                  alt={s.imageAlt}
+                  loading="eager"
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  decoding="sync"
+                  draggable={false}
+                  className={`w-full h-full object-cover ${s.imagePosition}`}
+                />
+              </motion.div>
+            );
+          })}
+        </div>
 
         {/* Clean, gentle fade: 100% transparent below 46% so the couple is fully visible */}
         <div
