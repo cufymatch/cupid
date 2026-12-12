@@ -172,6 +172,13 @@ export default function AdminDashboard() {
   const [waModalCustomMessage, setWaModalCustomMessage] = useState<string>('');
   const [waModalAutoReject, setWaModalAutoReject] = useState<boolean>(true);
 
+  // Pure UI list windowing so mobile never freezes mounting 400+ heavy profile cards at once
+  const [displayLimit, setDisplayLimit] = useState<number>(25);
+
+  useEffect(() => {
+    setDisplayLimit(25);
+  }, [filter, genderTab, searchQuery, waGenderFilter, waSubFilter, waContactFilter, waSearchQuery]);
+
   const getWaLinkForUser = (profile: any) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
     if (isMale(profile?.gender) && profile?.status !== 'approved') {
@@ -1518,7 +1525,57 @@ export default function AdminDashboard() {
   return (
     <>
       <ThemeColor color="#F8F7F4" />
-      <div style={{ minHeight: '100vh', background: '#F8F7F4', fontFamily: 'Inter, sans-serif' }}>
+      <style>{`
+        .admin-shell { min-height: 100vh; background: #F7F6F2; font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #111827; overflow-x: clip; }
+        .admin-shell *, .admin-modal-card * { box-sizing: border-box; }
+        .admin-topbar { background: rgba(255,255,255,0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(28,25,23,0.08); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+        .admin-main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 64px; }
+        .admin-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .admin-tabs-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 20px; background: #EFECE6; border-radius: 14px; padding: 4px; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+        .admin-tabs-bar::-webkit-scrollbar { display: none; }
+        .admin-tab-btn { flex-shrink: 0; white-space: nowrap; }
+        .admin-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .admin-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+        .admin-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+        .admin-split-wide { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+        .admin-split-email { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; }
+        .admin-expanded-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .admin-wa-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .admin-wa-search { position: relative; width: 280px; }
+        .admin-profile-row { padding: 18px 22px; display: flex; align-items: center; gap: 18px; }
+        .admin-actions-bar { padding: 12px 22px 14px; border-top: 1px solid #F3F4F6; background: #FAFAFA; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .admin-verif-box { background: #FAF9F6; border-top: 1px solid #F3F4F6; padding: 20px; display: flex; gap: 20px; align-items: center; }
+        .admin-modal-card { background: white; border-radius: 22px; padding: 28px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,0.22); }
+        .admin-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .admin-overview-only-header { display: block; }
+        @media (max-width: 768px) {
+          .admin-topbar { padding: 10px 14px; }
+          .admin-brand-sub { display: none !important; }
+          .admin-main { padding: 12px 12px 56px; }
+          .admin-hero-title { font-size: 20px !important; margin-bottom: 2px !important; }
+          .admin-hero-desc { font-size: 12px !important; margin-bottom: 14px !important; }
+          .admin-overview-only-header.hide-on-subtab { display: none !important; }
+          .admin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+          .admin-kpi-grid.hide-on-subtab { display: none !important; }
+          .admin-tabs-bar { position: sticky; top: 57px; z-index: 90; margin: 0 -12px 14px; padding: 6px 12px; border-radius: 0; background: rgba(247,246,242,0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(28,25,23,0.07); }
+          .admin-grid-4 { grid-template-columns: 1fr; }
+          .admin-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+          .admin-grid-3 > :last-child:nth-child(odd) { grid-column: span 2; }
+          .admin-grid-2, .admin-split-wide, .admin-split-email, .admin-expanded-grid { grid-template-columns: 1fr; gap: 12px; }
+          .admin-wa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .admin-wa-search { width: 100%; }
+          .admin-profile-row { padding: 14px; gap: 12px; align-items: flex-start; }
+          .admin-actions-bar { padding: 10px 14px 12px; gap: 6px; }
+          .admin-actions-bar .admin-actions-spacer { display: none; }
+          .admin-verif-box { flex-direction: column; align-items: stretch; padding: 14px; }
+          .admin-verif-video { width: 100% !important; height: 260px !important; }
+          .admin-modal-card { padding: 20px 16px; border-radius: 20px; }
+          .admin-card-pad { padding: 16px !important; border-radius: 16px !important; }
+          .admin-agent-form-grid { grid-template-columns: 1fr !important; }
+          .admin-revenue-val { font-size: 24px !important; }
+        }
+      `}</style>
+      <div className="admin-shell">
 
       {/* Screenshot modal */}
       {screenshotModal && (
@@ -1608,49 +1665,52 @@ export default function AdminDashboard() {
       )}
 
       {/* Top bar */}
-      <div style={{ background: 'white', borderBottom: '1px solid #E5E7EB', padding: '14px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 100, boxShadow: '0 1px 6px rgba(0,0,0,0.04)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img src="/logo.png" alt="Cupid Logo" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain' }} />
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827' }}>Cupid Admin</span>
-          <span style={{ fontSize: 11, background: '#FFF3E0', color: '#E65100', borderRadius: 6, padding: '3px 10px', fontWeight: 700, letterSpacing: '0.05em' }}>DASHBOARD</span>
+      <div className="admin-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <img src="/logo.png" alt="Cupid Logo" style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'contain', flexShrink: 0 }} />
+          <span style={{ fontSize: 17, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>Cupid Admin</span>
+          <span className="admin-brand-sub" style={{ fontSize: 10, background: '#FFF3E0', color: '#E65100', borderRadius: 6, padding: '3px 8px', fontWeight: 800, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>DASHBOARD</span>
         </div>
-        <button onClick={logout} style={{ background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10, padding: '8px 16px', color: '#6B7280', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500 }}>
-          <LogOut size={15} /> Logout
+        <button onClick={logout} style={{ background: '#F4F4F5', border: '1px solid #E4E4E7', borderRadius: 10, padding: '7px 12px', color: '#3F3F46', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <LogOut size={14} /> Logout
         </button>
       </div>
 
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px' }}>
-        <h1 style={{ fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Member Management</h1>
-        <p style={{ fontSize: 14, color: '#6B7280', marginBottom: 32 }}>Review payments, check deleted account archives, and manage user plans</p>
+      <div className="admin-main">
+        <div className={`admin-overview-only-header ${filter !== 'overview' ? 'hide-on-subtab' : ''}`}>
+          <h1 className="admin-hero-title" style={{ fontSize: 24, fontWeight: 800, color: '#111827', margin: '0 0 4px', letterSpacing: '-0.025em' }}>Member Management</h1>
+          <p className="admin-hero-desc" style={{ fontSize: 13, color: '#6B7280', margin: '0 0 18px', fontWeight: 500 }}>Review payments, check deleted account archives, and manage user plans</p>
+        </div>
 
-        {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 32 }}>
+        {/* Stats (shown cleanly on Overview on mobile so action tabs stay clutter-free at the top) */}
+        <div className={`admin-kpi-grid ${filter !== 'overview' ? 'hide-on-subtab' : ''}`}>
           {STAT_CARDS.map(({ label, value, icon: Icon, bg, color }) => (
-            <div key={label} style={{ background: 'white', border: '1px solid #F3F4F6', borderRadius: 16, padding: '20px 22px', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
-                <div style={{ width: 42, height: 42, borderRadius: 12, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon size={20} color={color} />
+            <div key={label} style={{ background: 'white', border: '1px solid rgba(28,25,23,0.06)', borderRadius: 16, padding: '14px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.03)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ width: 34, height: 34, borderRadius: 10, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon size={17} color={color} />
                 </div>
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 32, fontWeight: 700, color: '#111827', lineHeight: 1 }}>{value}</span>
+                <span style={{ fontSize: 24, fontWeight: 800, color: '#111827', lineHeight: 1, letterSpacing: '-0.02em' }}>{value}</span>
               </div>
-              <p style={{ fontSize: 13, color: '#6B7280', fontWeight: 500 }}>{label}</p>
+              <p style={{ fontSize: 12, color: '#6B7280', fontWeight: 600, margin: 0 }}>{label}</p>
             </div>
           ))}
         </div>
 
-        {/* Filter tabs */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: '#F3F4F6', borderRadius: 12, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
+        {/* Filter tabs — sleek single-row sticky horizontal pill bar */}
+        <div className="admin-tabs-bar">
           {(['overview', 'pending', 'approved', 'rejected', 'verification', 'whatsapp', 'reports', 'agents', 'youpi', 'settings', 'archive', 'all'] as FilterType[]).map(f => (
             <button key={f} onClick={() => setFilter(f)}
+              className="admin-tab-btn"
               style={{
-                padding: '8px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                background: filter === f ? (f === 'whatsapp' ? '#047857' : '#09090B') : 'transparent',
-                color: filter === f ? '#FFFFFF' : '#71717A',
-                boxShadow: filter === f ? '0 4px 12px rgba(0,0,0,0.12)' : 'none',
-                transition: 'all 0.18s ease',
-                display: 'flex', alignItems: 'center', gap: 6
+                padding: '7px 14px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
+                background: filter === f ? (f === 'whatsapp' ? '#047857' : '#18181B') : 'transparent',
+                color: filter === f ? '#FFFFFF' : '#52525B',
+                boxShadow: filter === f ? '0 2px 8px rgba(0,0,0,0.12)' : 'none',
+                transition: 'background 0.15s ease, color 0.15s ease',
+                display: 'inline-flex', alignItems: 'center', gap: 6
               }}>
-              {f === 'overview' ? ' Overview' : f === 'archive' ? ' Archive' : f === 'verification' ? ' Verification' : f === 'whatsapp' ? '💬 WhatsApp Outreach' : f === 'settings' ? ' Settings' : f === 'reports' ? ' Reports' : f === 'agents' ? ' Agents' : f === 'youpi' ? '⚡ UPI Gateway' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'overview' ? 'Overview' : f === 'archive' ? 'Archive' : f === 'verification' ? 'Verify' : f === 'whatsapp' ? 'WhatsApp' : f === 'settings' ? 'Settings' : f === 'reports' ? 'Reports' : f === 'agents' ? 'Agents' : f === 'youpi' ? '⚡ UPI' : f.charAt(0).toUpperCase() + f.slice(1)}
               {f === 'pending' && stats.pending > 0 && (
                 <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.pending}</span>
               )}
@@ -1658,7 +1718,7 @@ export default function AdminDashboard() {
                 <span style={{ background: 'linear-gradient(135deg, #FF7E53, #FF5A26)', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.verification}</span>
               )}
               {f === 'reports' && stats.reports > 0 && (
-                <span style={{ background: '#DC2626', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, padding: '0 5px' }}>{stats.reports}</span>
+                <span style={{ background: '#DC2626', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>{stats.reports}</span>
               )}
               {f === 'whatsapp' && (
                 <span style={{ background: '#10B981', color: 'white', borderRadius: 999, minWidth: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, padding: '0 5px' }}>
@@ -1683,7 +1743,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* EmailJS Credentials Input Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16, background: '#FAF9F6', padding: 16, borderRadius: 12, border: '1px solid rgba(28,25,23,0.05)' }}>
+            <div className="admin-grid-4" style={{ marginBottom: 16, background: '#FAF9F6', padding: 16, borderRadius: 12, border: '1px solid rgba(28,25,23,0.05)' }}>
               <div>
                 <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 4 }}>EmailJS Service ID</label>
                 <input value={emailJsServiceId} onChange={e => setEmailJsServiceId(e.target.value)} placeholder="service_xxxx" style={{ width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 10px', fontSize: 12, outline: 'none', background: 'white', boxSizing: 'border-box' }} />
@@ -1701,7 +1761,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 20, marginBottom: 20 }}>
+            <div className="admin-split-email" style={{ marginBottom: 20 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#6B7280', marginBottom: 6 }}>Filter Recipients</label>
@@ -1764,11 +1824,11 @@ export default function AdminDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
             {/* Create New Agent Form */}
-            <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 28, boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
-              <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 20, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Create New Agent</h2>
-              <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 20 }}>Set up an agent account with referral code and commission rate.</p>
+            <div className="admin-card-pad" style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 28, boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}>
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: '#111827', marginBottom: 4 }}>Create New Agent</h2>
+              <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 18 }}>Set up an agent account with referral code and commission rate.</p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 20 }}>
+              <div className="admin-agent-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 18 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: 6 }}>Full Name</label>
                   <input
@@ -1934,7 +1994,8 @@ export default function AdminDashboard() {
                   <p style={{ color: '#9CA3AF', fontSize: 14 }}>No pending withdrawals. All agents are paid up!</p>
                 </div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <div className="admin-table-wrap">
+                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
                   <thead>
                     <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
                       {['Agent', 'Amount', 'Requested On', 'UPI ID', 'Action'].map(h => (
@@ -1995,6 +2056,7 @@ export default function AdminDashboard() {
                     })}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </div>
@@ -2003,7 +2065,7 @@ export default function AdminDashboard() {
 
         {/* Settings view */}
         {filter === 'settings' && (
-          <div style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 32, boxShadow: '0 4px 20px rgba(0,0,0,0.05)', maxWidth: 480, margin: '20px auto' }}>
+          <div className="admin-card-pad" style={{ background: 'white', border: '1px solid rgba(28,25,23,0.07)', borderRadius: 20, padding: 28, boxShadow: '0 4px 20px rgba(0,0,0,0.05)', maxWidth: 480, margin: '8px auto' }}>
             <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 22, fontWeight: 700, color: '#111827', marginBottom: 6 }}>Global App Settings</h2>
             <p style={{ fontSize: 13, color: '#6B7280', marginBottom: 24 }}>Set legacy fallback verification fees. The active subscription plans are: ₹49/day, ₹99/week, ₹149/15 days, and ₹249/month.</p>
             
@@ -2070,21 +2132,21 @@ export default function AdminDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             
             {/* Earnings Stat Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-              <div style={{ background: 'linear-gradient(135deg, #FF6A39, #FF8E66)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(255,106,57,0.2)' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Today's Revenue</span>
-                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{todayEarnings.toLocaleString('en-IN')}</h2>
-                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Real-time earnings from approvals today</p>
+            <div className="admin-grid-3">
+              <div className="admin-card-pad" style={{ background: 'linear-gradient(135deg, #FF6A39, #FF8E66)', borderRadius: 18, padding: 20, color: 'white', boxShadow: '0 8px 24px rgba(255,106,57,0.18)' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9, letterSpacing: '0.04em' }}>Today's Revenue</span>
+                <h2 className="admin-revenue-val" style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px 0', letterSpacing: '-0.03em' }}>₹{todayEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 11.5, opacity: 0.85 }}>Real-time approvals today</p>
               </div>
-              <div style={{ background: 'linear-gradient(135deg, #581C3F, #7E2B5C)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(88,28,63,0.2)' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Monthly Revenue</span>
-                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{monthlyEarnings.toLocaleString('en-IN')}</h2>
-                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Total approved earnings this month</p>
+              <div className="admin-card-pad" style={{ background: 'linear-gradient(135deg, #581C3F, #7E2B5C)', borderRadius: 18, padding: 20, color: 'white', boxShadow: '0 8px 24px rgba(88,28,63,0.18)' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9, letterSpacing: '0.04em' }}>Monthly Revenue</span>
+                <h2 className="admin-revenue-val" style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px 0', letterSpacing: '-0.03em' }}>₹{monthlyEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 11.5, opacity: 0.85 }}>Approved this month</p>
               </div>
-              <div style={{ background: 'linear-gradient(135deg, #1E3A8A, #3B82F6)', borderRadius: 20, padding: 24, color: 'white', boxShadow: '0 8px 24px rgba(30,58,138,0.2)' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9 }}>Lifetime Revenue</span>
-                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px 0', fontFamily: 'Georgia, serif' }}>₹{lifetimeEarnings.toLocaleString('en-IN')}</h2>
-                <p style={{ margin: 0, fontSize: 12, opacity: 0.8 }}>Cumulative earnings to date</p>
+              <div className="admin-card-pad" style={{ background: 'linear-gradient(135deg, #1E3A8A, #3B82F6)', borderRadius: 18, padding: 20, color: 'white', boxShadow: '0 8px 24px rgba(30,58,138,0.18)' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', opacity: 0.9, letterSpacing: '0.04em' }}>Lifetime Revenue</span>
+                <h2 className="admin-revenue-val" style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px 0', letterSpacing: '-0.03em' }}>₹{lifetimeEarnings.toLocaleString('en-IN')}</h2>
+                <p style={{ margin: 0, fontSize: 11.5, opacity: 0.85 }}>Cumulative to date</p>
               </div>
             </div>
 
@@ -2128,12 +2190,12 @@ export default function AdminDashboard() {
             </div>
 
             {/* Demographics and Churn Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 20 }}>
+            <div className="admin-split-wide">
               {/* Demographics Card */}
-              <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
+              <div className="admin-card-pad" style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 18, padding: 22, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
                 <h3 style={{ fontSize: 16, fontWeight: 700, color: '#111827', margin: '0 0 16px 0' }}>User Demographics</h3>
                 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
                   {/* Male count */}
                   <div style={{ borderLeft: '4px solid #3B82F6', paddingLeft: 12 }}>
                     <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>Male Users</span>
@@ -2184,7 +2246,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Graphs Grid (Revenue & User Growth) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div className="admin-grid-2">
               
               {/* Monthly Revenue Chart */}
               <div style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 20, padding: 24, boxShadow: '0 1px 6px rgba(0,0,0,0.03)' }}>
@@ -2316,86 +2378,88 @@ export default function AdminDashboard() {
             return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
               {/* Search input */}
-              <div style={{ marginBottom: 20 }}>
+              <div style={{ marginBottom: 12 }}>
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder=" Search profiles by name, email, college, or Instagram..."
+                  placeholder="Search by name, email, college, @insta..."
                   style={{
                     width: '100%',
-                    padding: '12px 18px',
-                    borderRadius: '14px',
+                    padding: '11px 16px',
+                    borderRadius: 12,
                     border: '1px solid #E5E7EB',
-                    fontSize: '14px',
-                    fontWeight: '600',
+                    fontSize: 13.5,
+                    fontWeight: 600,
                     outline: 'none',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                    transition: 'all 0.2s',
+                    background: 'white',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+                    boxSizing: 'border-box',
                     color: '#1F2937'
                   }}
                 />
               </div>
               {/* Gender section tabs */}
-              <div style={{ display: 'flex', gap: 0, marginBottom: 20, background: 'white', borderRadius: 16, border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', gap: 0, marginBottom: 14, background: 'white', borderRadius: 14, border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 1px 4px rgba(0,0,0,0.03)' }}>
                 {[
-                  { key: 'female', label: 'Female Female', count: femaleProfiles.length, color: '#EC4899', bg: '#FDF2F8' },
-                  { key: 'male', label: 'Male Male', count: maleProfiles.length, color: '#3B82F6', bg: '#EFF6FF' },
-                  { key: 'others', label: 'Other Others', count: otherProfiles.length, color: '#10B981', bg: '#F0FDF4' },
+                  { key: 'female', label: 'Female', count: femaleProfiles.length, color: '#EC4899', bg: '#FDF2F8' },
+                  { key: 'male', label: 'Male', count: maleProfiles.length, color: '#3B82F6', bg: '#EFF6FF' },
+                  { key: 'others', label: 'Others', count: otherProfiles.length, color: '#10B981', bg: '#F0FDF4' },
                 ].map(tab => (
                   <button
                     key={tab.key}
                     onClick={() => setGenderTab(tab.key as any)}
                     style={{
                       flex: 1, border: 'none', cursor: 'pointer',
-                      padding: '14px 20px',
+                      padding: '11px 10px',
                       background: genderTab === tab.key ? tab.bg : 'transparent',
-                      borderBottom: genderTab === tab.key ? `3px solid ${tab.color}` : '3px solid transparent',
-                      transition: 'all 0.2s ease',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
+                      borderBottom: genderTab === tab.key ? `2.5px solid ${tab.color}` : '2.5px solid transparent',
+                      transition: 'background 0.15s ease',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
                     }}
                   >
-                    <span style={{ fontSize: 14, fontWeight: 700, color: genderTab === tab.key ? tab.color : '#6B7280' }}>{tab.label}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: genderTab === tab.key ? tab.color : '#6B7280' }}>{tab.label}</span>
                     <span style={{
                       fontSize: 11, fontWeight: 800,
                       background: genderTab === tab.key ? tab.color : '#E5E7EB',
                       color: genderTab === tab.key ? 'white' : '#6B7280',
-                      borderRadius: 999, padding: '2px 8px', minWidth: 22, textAlign: 'center'
+                      borderRadius: 999, padding: '2px 7px', minWidth: 20, textAlign: 'center'
                     }}>{tab.count}</span>
                   </button>
                 ))}
               </div>
 
               {displayedProfiles.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', borderRadius: 20, border: '1px solid #F3F4F6' }}>
-                  <div style={{ fontSize: 40, marginBottom: 10 }}></div>
-                  <p style={{ color: '#6B7280', fontSize: 15, fontWeight: 500 }}>
+                <div style={{ textAlign: 'center', padding: '52px 20px', background: 'white', borderRadius: 18, border: '1px solid #F3F4F6' }}>
+                  <p style={{ color: '#6B7280', fontSize: 14, fontWeight: 500, margin: 0 }}>
                     {searchQuery.trim() !== ''
                       ? `No matches for "${searchQuery}" in ${genderTab} profiles`
                       : `No ${genderTab} profiles in ${filter}`}
                   </p>
                 </div>
 ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {displayedProfiles.map((p) => {
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {displayedProfiles.slice(0, displayLimit).map((p) => {
                 const now = new Date();
                 const isExpiredMale = isMale(p.gender) && p.expires_at && new Date(p.expires_at) < now;
                 const isArchived = p.status === 'archived';
                 const displayStatus = isArchived ? 'Deleted Account' : isExpiredMale ? 'Plan Expired' : p.status;
 
                 return (
-                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid #EBEBEB', borderRadius: 20, boxShadow: '0 2px 12px rgba(0,0,0,0.05)', overflow: 'hidden', transition: 'box-shadow 0.2s' }}>
+                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', background: 'white', border: '1px solid rgba(28,25,23,0.08)', borderRadius: 18, boxShadow: '0 2px 8px rgba(0,0,0,0.03)', overflow: 'hidden' }}>
                     
                     {/* Main card row */}
-                    <div style={{ padding: '20px 26px', display: 'flex', alignItems: 'center', gap: 20 }}>
+                    <div className="admin-profile-row">
                       {/* Avatar */}
                       <div style={{ position: 'relative', flexShrink: 0 }}>
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={p.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
                           alt=""
-                          style={{ width: 70, height: 70, borderRadius: '50%', objectFit: 'cover', border: '3px solid #F3F4F6', display: 'block' }}
+                          style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #F3F4F6', display: 'block' }}
                         />
-                        <span style={{ position: 'absolute', bottom: 0, right: 0, width: 18, height: 18, borderRadius: '50%', background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] || '#D1D5DB', border: '2px solid white' }} />
+                        <span style={{ position: 'absolute', bottom: 0, right: 0, width: 15, height: 15, borderRadius: '50%', background: STATUS_COLORS[isArchived ? 'archived' : isExpiredMale ? 'expired' : p.status] || '#D1D5DB', border: '2px solid white' }} />
                       </div>
 
                       {/* Info */}
@@ -2461,7 +2525,7 @@ export default function AdminDashboard() {
                     </div>
 
                     {/* Action buttons — dedicated footer bar */}
-                    <div style={{ padding: '12px 26px 16px', borderTop: '1px solid #F3F4F6', background: '#FAFAFA', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div className="admin-actions-bar">
                         {/* Archive / Approved Details Toggle */}
                         {(filter === 'archive' || filter === 'approved') && (
                           <button
@@ -2500,7 +2564,7 @@ export default function AdminDashboard() {
                         </button>
 
                         {/* spacer to push right-side buttons to the end */}
-                        <div style={{ flex: 1 }} />
+                        <div className="admin-actions-spacer" style={{ flex: 1 }} />
 
                         {/* Plan Duration Selector (For boys) */}
                         {isMale(p.gender) && (p.status === 'pending' || isExpiredMale) && (
@@ -2603,10 +2667,11 @@ export default function AdminDashboard() {
 
                     {/* Verification Video Preview Section */}
                     {filter === 'verification' && (
-                      <div style={{ background: '#FAF9F6', borderTop: '1px solid #F3F4F6', padding: 22, display: 'flex', gap: 20, alignItems: 'center' }}>
+                      <div className="admin-verif-box">
                         <div style={{ flexShrink: 0 }}>
                           <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>Verification Selfie Video</span>
                           <video
+                            className="admin-verif-video"
                             src={p.prompts?.find((x: any) => x.question === '_metadata_verification_video')?.answer || ''}
                             controls
                             style={{ width: 220, height: 220, borderRadius: 16, objectFit: 'cover', background: 'black', border: '2px solid rgba(255,106,57,0.1)' }}
@@ -2628,8 +2693,8 @@ export default function AdminDashboard() {
 
                     {/* Expanded details section */}
                     {expandedProfileId === p.id && (
-                      <div style={{ background: '#FAF9F6', borderTop: '1px solid #F3F4F6', padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+                      <div style={{ background: '#FAF9F6', borderTop: '1px solid #F3F4F6', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div className="admin-expanded-grid">
                           <div style={{ background: 'white', borderRadius: 12, padding: '12px 14px', border: '1px solid #E5E7EB' }}>
                             <span style={{ display: 'block', fontSize: 11, color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', marginBottom: 4 }}>Email Address</span>
                             <span style={{ fontSize: 13, color: '#374151', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -2686,6 +2751,19 @@ export default function AdminDashboard() {
                   </div>
                 );
               })}
+              {displayedProfiles.length > displayLimit && (
+                <button
+                  type="button"
+                  onClick={() => setDisplayLimit(prev => prev + 25)}
+                  style={{
+                    width: '100%', padding: '12px 16px', borderRadius: 14, border: '1px solid #E5E7EB',
+                    background: 'white', color: '#111827', fontSize: 13, fontWeight: 800, cursor: 'pointer',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+                  }}
+                >
+                  Load 25 More ({displayedProfiles.length - displayLimit} remaining)
+                </button>
+              )}
               </div>
               )}
             </div>
@@ -3087,28 +3165,28 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
+              <div className="admin-wa-stats">
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 14px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Unpaid Males</div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isMale(p.gender) && p.status === 'pending' && !p.payment_screenshot).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
-                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Inactive Females (7+ Days)</div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 14px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
+                  <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Inactive Females (7+)</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isFemale(p.gender) && p.created_at && (Date.now() - new Date(p.created_at).getTime() > 7 * 24 * 60 * 60 * 1000)).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 14px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>0-Match Females</div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => isFemale(p.gender) && (!p.match_count || p.match_count === 0)).length}
                   </div>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 18px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
+                <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', borderRadius: 14, padding: '10px 14px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)' }}>
                   <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#A7F3D0', fontWeight: 700 }}>Total Contacted</div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: 'white', marginTop: 2 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'white', marginTop: 2 }}>
                     {allProfiles.filter(p => p.prompts?.some((pr: any) => pr.question === '_metadata_whatsapp_sent')).length}
                   </div>
                 </div>
@@ -3116,10 +3194,10 @@ export default function AdminDashboard() {
             </div>
 
             {/* Filter and Control Card */}
-            <div style={{ background: 'white', borderRadius: 20, padding: 22, border: '1px solid #E5E7EB', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="admin-card-pad" style={{ background: 'white', borderRadius: 18, padding: 18, border: '1px solid #E5E7EB', boxShadow: '0 2px 10px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* Row 1: Gender Tabs */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                <div style={{ display: 'flex', gap: 8, background: '#F3F4F6', padding: 4, borderRadius: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 6, background: '#F3F4F6', padding: 4, borderRadius: 12, overflowX: 'auto', maxWidth: '100%' }}>
                   <button
                     type="button"
                     onClick={() => {
@@ -3268,15 +3346,15 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Search Box */}
-                <div style={{ position: 'relative', width: 280 }}>
+                <div className="admin-wa-search">
                   <input
                     type="text"
                     value={waSearchQuery}
                     onChange={(e) => setWaSearchQuery(e.target.value)}
                     placeholder="Search name, phone, college..."
                     style={{
-                      width: '100%', padding: '8px 14px 8px 34px', borderRadius: 10, border: '1px solid #D1D5DB',
-                      fontSize: 12, fontWeight: 600, outline: 'none'
+                      width: '100%', padding: '9px 14px 9px 34px', borderRadius: 10, border: '1px solid #D1D5DB',
+                      fontSize: 13, fontWeight: 600, outline: 'none', boxSizing: 'border-box'
                     }}
                   />
                   <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: 13 }}>
@@ -3314,16 +3392,16 @@ export default function AdminDashboard() {
 
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', flexWrap: 'wrap', gap: 6 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: '#4B5563' }}>
-                      Showing {waList.length} user{waList.length !== 1 ? 's' : ''} ready for WhatsApp outreach
+                      Showing {Math.min(waList.length, displayLimit)} of {waList.length} user{waList.length !== 1 ? 's' : ''}
                     </span>
                     <span style={{ fontSize: 11, color: '#059669', fontWeight: 700 }}>
                       💡 Tip: Click &quot;⚡ Open WhatsApp &amp; Reject&quot; to open chat and clean up the Pending queue simultaneously!
                     </span>
                   </div>
 
-                  {waList.map((p) => {
+                  {waList.slice(0, displayLimit).map((p) => {
                     const phone = getProfilePhone(p);
                     const formattedPhone = cleanPhoneForWhatsApp(phone);
                     const isM = isMale(p.gender);
@@ -3361,12 +3439,14 @@ export default function AdminDashboard() {
                             <div style={{ position: 'relative', flexShrink: 0 }}>
                               {p.photos && p.photos.length > 0 ? (
                                 <img
+                                  loading="lazy"
+                                  decoding="async"
                                   src={p.photos[0]}
                                   alt={p.full_name}
-                                  style={{ width: 62, height: 62, borderRadius: 16, objectFit: 'cover', border: '2px solid #F3F4F6' }}
+                                  style={{ width: 52, height: 52, borderRadius: 14, objectFit: 'cover', border: '2px solid #F3F4F6' }}
                                 />
                               ) : (
-                                <div style={{ width: 62, height: 62, borderRadius: 16, background: isM ? '#EFF6FF' : '#FDF2F8', color: isM ? '#2563EB' : '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800 }}>
+                                <div style={{ width: 52, height: 52, borderRadius: 14, background: isM ? '#EFF6FF' : '#FDF2F8', color: isM ? '#2563EB' : '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800 }}>
                                   {p.full_name ? p.full_name.charAt(0).toUpperCase() : '?'}
                                 </div>
                               )}
@@ -3691,6 +3771,19 @@ export default function AdminDashboard() {
                       </div>
                     );
                   })}
+                  {waList.length > displayLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setDisplayLimit(prev => prev + 25)}
+                      style={{
+                        width: '100%', padding: '12px 16px', borderRadius: 14, border: '1px solid #D1FAE5',
+                        background: 'white', color: '#065F46', fontSize: 13, fontWeight: 800, cursor: 'pointer',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+                      }}
+                    >
+                      Load 25 More ({waList.length - displayLimit} remaining)
+                    </button>
+                  )}
                 </div>
               );
             })()}
@@ -3704,12 +3797,9 @@ export default function AdminDashboard() {
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
         }}>
-          <div style={{
-            background: 'white', borderRadius: 24, padding: 36, maxWidth: 480, width: '100%',
-            boxShadow: '0 24px 80px rgba(0,0,0,0.2)'
-          }}>
+          <div className="admin-modal-card" style={{ maxWidth: 460 }}>
             <div style={{ textAlign: 'center', marginBottom: 28 }}>
               <div style={{ width: 52, height: 52, borderRadius: 16, background: 'linear-gradient(135deg, #7F1D1D, #DC2626)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
                 <span style={{ fontSize: 24 }}></span>
@@ -3777,12 +3867,9 @@ export default function AdminDashboard() {
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
         }}>
-          <div style={{
-            background: 'white', borderRadius: 24, padding: 32, maxWidth: 520, width: '100%',
-            boxShadow: '0 24px 80px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 18
-          }}>
+          <div className="admin-modal-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F3F4F6', paddingBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -3845,7 +3932,7 @@ export default function AdminDashboard() {
                 onChange={(e) => setWaModalCustomMessage(e.target.value)}
                 style={{
                   width: '100%', padding: 12, borderRadius: 12, border: '1px solid #D1D5DB', fontSize: 13,
-                  lineHeight: 1.5, fontFamily: 'sans-serif', outline: 'none', resize: 'vertical'
+                  lineHeight: 1.5, fontFamily: 'sans-serif', outline: 'none', resize: 'vertical', boxSizing: 'border-box'
                 }}
               />
             </div>
