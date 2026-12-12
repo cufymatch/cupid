@@ -284,7 +284,7 @@ export default function LoginPage() {
       </div>
 
       {/* Screen container: min-h-full keeps bottom footer anchored normally, while flex-col without center-overflow prevents top logo clipping when keyboard opens */}
-      <div className="min-h-full w-full flex flex-col relative z-10 step-fade-in">
+      <div className="min-h-full w-full flex flex-col relative z-10">
         <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
           {/* Top Header with Back button and Centered Transparent Logo */}
           <div>

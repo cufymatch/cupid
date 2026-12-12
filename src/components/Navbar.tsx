@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { supabase, clearClientSessionCache } from '@/lib/supabase';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 
@@ -185,13 +185,9 @@ export default function Navbar({ active }: NavProps) {
   };
 
   const signOut = async () => {
-    try {
-      if (typeof window !== 'undefined' && (window as any)?.CupidNativeBridge?.onLogout) {
-        (window as any).CupidNativeBridge.onLogout();
-      }
-    } catch (e) {}
+    clearClientSessionCache();
     await supabase.auth.signOut();
-    router.push('/');
+    router.replace('/');
   };
 
   const NAV_ITEMS = [

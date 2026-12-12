@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
@@ -71,6 +71,7 @@ export default function MatchesPage() {
     return true;
   });
   const [myId, setMyId] = useState('');
+  const [authVerified, setAuthVerified] = useState(false);
   const [myProfile, setMyProfile] = useState<any>(null);
   const [showMatchModal, setShowMatchModal] = useState(false);
   const [matchedProfile, setMatchedProfile] = useState<any>(null);
@@ -95,12 +96,14 @@ export default function MatchesPage() {
       }
 
       if (!sessionUser) {
-        router.push('/login');
+        clearClientSessionCache();
+        router.replace('/login');
         return;
       }
 
       const user = sessionUser;
       setMyId(user.id);
+      setAuthVerified(true);
 
       // Run independent user profile & initial checks in parallel with core matches/likes data
       const [meRes, matchesRes, likesRes] = await Promise.all([
@@ -256,6 +259,13 @@ export default function MatchesPage() {
   };
 
   useEffect(() => {
+    if (!hasStoredSession()) {
+      clearClientSessionCache();
+      router.replace('/login');
+      return;
+    }
+    setAuthVerified(true);
+
     // 1. Instantly load from cache if available to prevent blank screens/blocking skeletons
     const cached = sessionStorage.getItem('cupid_matches_data');
     if (cached) {
@@ -535,6 +545,10 @@ export default function MatchesPage() {
   };
 
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
+
+  if (!authVerified) {
+    return <div style={{ minHeight: '100vh', background: '#FCFBF7' }} />;
+  }
 
   return (
     <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>

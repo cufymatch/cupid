@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
@@ -193,6 +193,7 @@ export default function BrowsePage() {
     return true;
   });
   const [myId, setMyId] = useState('');
+  const [authVerified, setAuthVerified] = useState(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>(DF);
   const [showFilter, setShowFilter] = useState(false);
@@ -253,6 +254,13 @@ export default function BrowsePage() {
   };
 
   useEffect(() => {
+    if (!hasStoredSession()) {
+      clearClientSessionCache();
+      router.replace('/login');
+      return;
+    }
+    setAuthVerified(true);
+
     // 1. Instantly load browse profiles from sessionStorage cache if available
     const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
     if (cachedProfiles) {
@@ -284,12 +292,14 @@ export default function BrowsePage() {
         }
 
         if (!sessionUser) {
-          router.push('/login');
+          clearClientSessionCache();
+          router.replace('/login');
           return;
         }
 
         const user = sessionUser;
         setMyId(user.id);
+        setAuthVerified(true);
 
         const cachedFilters = sessionStorage.getItem('cupid_browse_filters');
         const activeFilters = cachedFilters ? JSON.parse(cachedFilters) : DF;
@@ -810,6 +820,10 @@ export default function BrowsePage() {
 
   const afCount = Object.values(filters).filter(v=>v!=='').length;
   const p = profiles[idx];
+
+  if (!authVerified) return (
+    <div style={{ minHeight:'100vh', background: '#FCFBF7' }} />
+  );
 
   if (loading) return (
     <div className="mesh-bg" style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center' }}>

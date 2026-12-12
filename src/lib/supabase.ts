@@ -76,3 +76,41 @@ export type Like = {
   to_user_id: string;
   created_at: string;
 };
+
+/** Synchronously checks whether a Supabase auth cookie or storage token exists on client. */
+export function hasStoredSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (document.cookie && /(?:^|;\s*)sb-[^=]*-auth-token(?:\.\d+)?=/.test(document.cookie)) {
+      return true;
+    }
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token') && window.localStorage.getItem(key)) {
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
+
+/** Clears cached authenticated view state and resets native Android last-visited route. */
+export function clearClientSessionCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    [
+      'cupid_matches_data',
+      'cupid_browse_profiles',
+      'cupid_browse_idx',
+      'cupid_browse_current_id',
+      'cupid_browse_filters',
+      'cupid_my_profile_data',
+      'cupid_nav_profile',
+      'cupid_unread_likes',
+      'cupid_unread_msgs',
+    ].forEach((k) => window.sessionStorage.removeItem(k));
+  } catch {}
+  try {
+    (window as any)?.CupidNativeBridge?.onLogout?.();
+  } catch {}
+}

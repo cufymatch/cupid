@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import toast from 'react-hot-toast';
 import {
@@ -109,6 +109,7 @@ export default function MyProfilePage() {
   });
 
   const [saving, setSaving] = useState(false);
+  const [authVerified, setAuthVerified] = useState(false);
   const [mainTab, setMainTab] = useState<'edit' | 'view'>('edit');
   const [subView, setSubView] = useState<'hub' | 'settings'>('hub');
   const [showNoticeBanner, setShowNoticeBanner] = useState(true);
@@ -153,6 +154,13 @@ export default function MyProfilePage() {
   const [submittingVerification, setSubmittingVerification] = useState(false);
 
   useEffect(() => {
+    if (!hasStoredSession()) {
+      clearClientSessionCache();
+      router.replace('/login');
+      return;
+    }
+    setAuthVerified(true);
+
     // 1. Instantly load from cache
     const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
     if (cachedProfile) {
@@ -166,7 +174,11 @@ export default function MyProfilePage() {
     const init = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { router.push('/login'); return; }
+        if (!user) {
+          clearClientSessionCache();
+          router.replace('/login');
+          return;
+        }
         const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
         if (!data) { router.push('/signup'); return; }
         if (data.status === 'rejected') {
@@ -345,8 +357,9 @@ export default function MyProfilePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete account.');
 
+      clearClientSessionCache();
       await supabase.auth.signOut();
-      router.push('/');
+      router.replace('/');
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete account. Contact support.');
       setDeleting(false);
@@ -523,6 +536,10 @@ export default function MyProfilePage() {
       : profile.interests;
     set('interests', arr);
   };
+
+  if (!authVerified) {
+    return <div style={{ minHeight: '100vh', background: '#FCFBF7' }} />;
+  }
 
   if (!profile) {
     return (
@@ -1088,8 +1105,9 @@ export default function MyProfilePage() {
             {/* Big Black Log Out Pill Button */}
             <button
               onClick={async () => {
+                clearClientSessionCache();
                 await supabase.auth.signOut();
-                router.push('/login');
+                router.replace('/login');
               }}
               style={{
                 width: '100%',
