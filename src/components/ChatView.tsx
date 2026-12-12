@@ -955,7 +955,7 @@ export default function ChatView({
 
   if (isPlanExpired) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 3000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#FAF9F6', padding: 24, textAlign: 'center' }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 1000001, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#FAF9F6', padding: 24, textAlign: 'center' }}>
         <div style={{ width: 68, height: 68, borderRadius: 22, background: '#FEE2E2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18, boxShadow: '0 4px 16px rgba(220,38,38,0.15)' }}>
           <Lock size={32} />
         </div>
@@ -1002,7 +1002,7 @@ export default function ChatView({
         #chat-container {
           position: fixed;
           inset: 0;
-          z-index: 3000;
+          z-index: 1000001;
           width: 100%;
           height: 100%;
           display: flex;
