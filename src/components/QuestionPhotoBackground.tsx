@@ -38,7 +38,7 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
       <div className="absolute -bottom-32 -left-32 w-[600px] h-[600px] bg-gradient-to-tr from-[#581C3F]/14 via-[#FF5A26]/8 to-transparent blur-3xl" />
 
       {/* 3. The User's Uploaded Background Photo with Smooth Crossfade & Ken Burns Scale */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence initial={false} mode="wait">
         <motion.div
           key={currentPhoto}
           initial={{ opacity: 0, scale: 1.05 }}
@@ -56,7 +56,7 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
       </AnimatePresence>
 
       {/* 4. Elegant Soft Frosted Overlay ("halka sa fade kardena") for pristine text readability */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#FCFBF7]/75 via-[#FCFBF7]/55 to-[#FCFBF7]/85 backdrop-blur-[1.5px]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#FCFBF7]/75 via-[#FCFBF7]/55 to-[#FCFBF7]/85" />
     </div>
   );
 }

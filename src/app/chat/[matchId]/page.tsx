@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile, Heart, Lock } from 'lucide-react';
@@ -71,6 +71,7 @@ export default function ChatPage() {
   const [otherUser, setOtherUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isPlanExpired, setIsPlanExpired] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const [sending, setSending] = useState(false);
   const [isOtherOnline, setIsOtherOnline] = useState(false);
   const [myName, setMyName] = useState('Someone');
@@ -124,15 +125,14 @@ export default function ChatPage() {
 
 
 
-  /* scrollToBottom — MUST be before any useEffect that uses it */
+  /* scrollToBottom — with flex-direction: column-reverse, scrollTop = 0 IS the bottom! */
   const scrollToBottom = useCallback((instant = false) => {
     const el = msgAreaRef.current;
     if (!el) return;
     if (instant) {
-      el.scrollTop = el.scrollHeight;
-    } else {
-      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-      if (dist < 400) el.scrollTop = el.scrollHeight;
+      el.scrollTop = 0;
+    } else if (Math.abs(el.scrollTop) < 400) {
+      el.scrollTop = 0;
     }
   }, []);
 
@@ -160,46 +160,43 @@ export default function ChatPage() {
     } catch (err: any) { toast.error('Failed: ' + err.message); }
   };
 
-  /* ── Init: load from cache instantly, then fetch in background ── */
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  /* ── Synchronous pre-paint cache hydration: zero skeleton flash, starts natively at bottom ── */
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const cachedNav = sessionStorage.getItem('cupid_nav_profile');
+      if (cachedNav) {
+        const navProf = JSON.parse(cachedNav);
+        if (navProf?.id) setMyId(navProf.id);
+        if (navProf?.full_name) setMyName(navProf.full_name);
+      }
+      const cachedMatchesRaw = sessionStorage.getItem('cupid_matches_data');
+      if (cachedMatchesRaw) {
+        const parsedMatches = JSON.parse(cachedMatchesRaw);
+        if (parsedMatches?.myId) setMyId(parsedMatches.myId);
+        const found = parsedMatches?.matches?.find((m: any) => m.id === matchId);
+        if (found?.other) setOtherUser(found.other);
+      }
+      const cachedMsgsRaw = sessionStorage.getItem(`cupid_chat_msgs_${matchId}`);
+      if (cachedMsgsRaw) {
+        const parsedMsgs = JSON.parse(cachedMsgsRaw);
+        if (Array.isArray(parsedMsgs)) {
+          setMessages(parsedMsgs);
+          setLoading(false);
+          didInitialScrollRef.current = true;
+          isNearBottomRef.current = true;
+        }
+      }
+    } catch {}
+  }, [matchId]);
+
+  /* ── Init: fetch fresh profile & messages in background ── */
   useEffect(() => {
     const init = async () => {
       try {
-        // 1. Instantly paint cached profile, myId, and cached messages (zero skeleton flash!)
-        if (typeof window !== 'undefined') {
-          try {
-            const cachedNav = sessionStorage.getItem('cupid_nav_profile');
-            if (cachedNav) {
-              const navProf = JSON.parse(cachedNav);
-              if (navProf?.id) setMyId(navProf.id);
-              if (navProf?.full_name) setMyName(navProf.full_name);
-            }
-            const cachedMatchesRaw = sessionStorage.getItem('cupid_matches_data');
-            if (cachedMatchesRaw) {
-              const parsedMatches = JSON.parse(cachedMatchesRaw);
-              if (parsedMatches?.myId) setMyId(parsedMatches.myId);
-              const found = parsedMatches?.matches?.find((m: any) => m.id === matchId);
-              if (found?.other) setOtherUser(found.other);
-            }
-            const cachedMsgsRaw = sessionStorage.getItem(`cupid_chat_msgs_${matchId}`);
-            if (cachedMsgsRaw) {
-              const parsedMsgs = JSON.parse(cachedMsgsRaw);
-              if (Array.isArray(parsedMsgs)) {
-                setMessages(parsedMsgs);
-                setLoading(false);
-                requestAnimationFrame(() => {
-                  const el = msgAreaRef.current;
-                  if (el) {
-                    el.scrollTop = el.scrollHeight;
-                    didInitialScrollRef.current = true;
-                    isNearBottomRef.current = true;
-                  }
-                });
-              }
-            }
-          } catch {}
-        }
-
-        // 2. Auth check (fast — supabase caches session in memory)
+        // 1. Auth check (fast — supabase caches session in memory)
         const { data: { session } } = await supabase.auth.getSession();
         let user = session?.user;
         if (!user) {
@@ -209,7 +206,7 @@ export default function ChatPage() {
         if (!user) { router.replace('/login'); return; }
         setMyId(user.id);
 
-        // 3. Parallel fetch: my profile + messages
+        // 2. Parallel fetch: my profile + messages
         const [meRes, msgsRes] = await Promise.all([
           supabase.from('profiles').select('id,full_name,status,expires_at,gender').eq('id', user.id).single(),
           supabase.from('messages').select('*').eq('match_id', matchId).order('created_at', { ascending: true }),
@@ -244,14 +241,12 @@ export default function ChatPage() {
         try {
           sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(freshMsgs.slice(-120)));
         } catch {}
-        requestAnimationFrame(() => {
+        if (!didInitialScrollRef.current || isNearBottomRef.current) {
           const el = msgAreaRef.current;
-          if (el && (!didInitialScrollRef.current || isNearBottomRef.current)) {
-            el.scrollTop = el.scrollHeight;
-            didInitialScrollRef.current = true;
-            isNearBottomRef.current = true;
-          }
-        });
+          if (el) el.scrollTop = 0;
+          didInitialScrollRef.current = true;
+          isNearBottomRef.current = true;
+        }
 
         // 4. If otherUser not cached or loaded, fetch from database (guaranteed)
         if (!otherUserRef.current) {
@@ -400,16 +395,16 @@ export default function ChatPage() {
         container.style.top = '';
       }
       if (isNearBottomRef.current) {
-        msgEl.scrollTop = msgEl.scrollHeight;
+        msgEl.scrollTop = 0;
       }
     };
 
-    // ResizeObserver runs synchronously before paint when #chat-msgs height changes (keyboard, reply bar, multiline input)
+    // ResizeObserver keeps column-reverse bottom locked when keyboard, reply bar, or multiline input changes height
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => {
         if (isNearBottomRef.current && msgAreaRef.current) {
-          msgAreaRef.current.scrollTop = msgAreaRef.current.scrollHeight;
+          msgAreaRef.current.scrollTop = 0;
         }
       });
       ro.observe(msgEl);
@@ -560,12 +555,19 @@ export default function ChatPage() {
   };
 
   const handleBackToMatches = useCallback(() => {
-    if (typeof window !== 'undefined' && window.history.length > 1 && sessionStorage.getItem('cupid_matches_data')) {
-      router.back();
-    } else {
-      router.replace('/matches');
+    if (isClosing) return;
+    if (inputRef.current && document.activeElement === inputRef.current) {
+      inputRef.current.blur();
     }
-  }, [router]);
+    setIsClosing(true);
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.history.length > 1 && sessionStorage.getItem('cupid_matches_data')) {
+        router.back();
+      } else {
+        router.replace('/matches');
+      }
+    }, 130);
+  }, [isClosing, router]);
 
   const fmt = (ts: string) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   const isOnline = isOtherOnline;
@@ -786,8 +788,8 @@ export default function ChatPage() {
           to   { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         @keyframes chatEnter {
-          from { opacity: 0.88; }
-          to   { opacity: 1; }
+          from { opacity: 0.88; transform: translate3d(20px, 0, 0); }
+          to   { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         .msg-bubble-new { animation: msgIn 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
         #chat-msgs { 
@@ -811,7 +813,14 @@ export default function ChatPage() {
           background-color: #F8F5F1;
           overflow: hidden;
           overscroll-behavior: none;
-          animation: chatEnter 0.12s ease-out;
+          animation: chatEnter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: transform 0.14s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.13s ease-out;
+          will-change: transform, opacity;
+        }
+        #chat-container.chat-closing {
+          transform: translate3d(28px, 0, 0);
+          opacity: 0;
+          pointer-events: none;
         }
         .send-btn { transition: background 0.18s, box-shadow 0.18s, transform 0.1s; }
         .send-btn:active { transform: scale(0.92); }
@@ -821,8 +830,8 @@ export default function ChatPage() {
       {/* Scroll runway behind fixed chat container so WebView canScrollVertically(-1) stays true and disables native pull-to-refresh */}
       <div style={{ height: 'calc(100vh + 100px)', width: '1px', pointerEvents: 'none', opacity: 0 }} aria-hidden="true" />
 
-      <div id="chat-container">
-        {/* ── Authentic Chat Wallpaper Layer ── */}
+      <div id="chat-container" className={isClosing ? 'chat-closing' : undefined}>
+        {/* ── Authentic Chat Wallpaper Layer (GPU-promoted so scrolling/keyboard doesn't repaint wallpaper) ── */}
         <div style={{
           position: 'absolute',
           inset: 0,
@@ -831,6 +840,7 @@ export default function ChatPage() {
           backgroundSize: '390px auto',
           opacity: 0.45,
           pointerEvents: 'none',
+          transform: 'translate3d(0,0,0)',
           zIndex: 0,
         }} />
 
@@ -970,7 +980,7 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* ── Messages Area ── */}
+        {/* ── Messages Area (column-reverse natively pins scrollTop = 0 at the bottom before first paint!) ── */}
         <div
           id="chat-msgs"
           ref={msgAreaRef}
@@ -981,7 +991,7 @@ export default function ChatPage() {
           }}
           onScroll={(e) => {
             const el = e.currentTarget;
-            isNearBottomRef.current = (el.scrollHeight - el.scrollTop - el.clientHeight) < 160;
+            isNearBottomRef.current = Math.abs(el.scrollTop) < 160;
           }}
           style={{ 
             position: 'relative',
@@ -991,8 +1001,7 @@ export default function ChatPage() {
             width: '100%',
             padding: '16px 14px 10px', 
             display: 'flex', 
-            flexDirection: 'column', 
-            gap: 4, 
+            flexDirection: 'column-reverse', 
             overflowY: 'auto',
             overflowX: 'hidden',
             WebkitOverflowScrolling: 'touch',
@@ -1000,12 +1009,21 @@ export default function ChatPage() {
             overscrollBehavior: 'contain',
           }}
         >
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            width: '100%',
+            minHeight: 'min-content',
+            marginBottom: 'auto',
+            marginTop: messages.length === 0 && !loading ? 'auto' : 0,
+          }}>
 
           {/* Loading skeleton */}
           {loading && (
             <div style={{ display:'flex', flexDirection:'column', gap:10, padding:'8px 0' }}>
               {[1,2,3].map(i => (
-                <div key={i} style={{ alignSelf: i%2===0 ? 'flex-end' : 'flex-start', width: i===2?'55%':'70%', height:38, borderRadius:20, background:'rgba(0,0,0,0.05)', animation:'msgIn 0.3s ease both' }} />
+                <div key={i} style={{ alignSelf: i%2===0 ? 'flex-end' : 'flex-start', width: i===2?'55%':'70%', height:38, borderRadius:20, background:'rgba(0,0,0,0.05)' }} />
               ))}
             </div>
           )}
@@ -1103,6 +1121,7 @@ export default function ChatPage() {
           {/* Messages */}
           {renderedMessages}
           <div style={{ height:4, flexShrink:0 }} />
+          </div>
         </div>
 
         {/* Reply Preview Bar */}

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
@@ -259,7 +259,9 @@ export default function MatchesPage() {
     }
   };
 
-  useEffect(() => {
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     if (!hasStoredSession()) {
       clearClientSessionCache();
       router.replace('/login');
@@ -267,7 +269,7 @@ export default function MatchesPage() {
     }
     setAuthVerified(true);
 
-    // 1. Instantly load from cache if available to prevent blank screens/blocking skeletons
+    // 1. Instantly load from cache synchronously before paint to prevent blank flash
     const cached = sessionStorage.getItem('cupid_matches_data');
     if (cached) {
       try {
@@ -281,6 +283,10 @@ export default function MatchesPage() {
         console.error("Failed to parse cached matches data", e);
       }
     }
+  }, [router]);
+
+  useEffect(() => {
+    if (!hasStoredSession()) return;
 
     // Sync activeTab with URL search param
     const syncTabFromUrl = () => {
