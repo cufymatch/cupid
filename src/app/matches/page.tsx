@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
+import ChatView from '@/components/ChatView';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
@@ -81,6 +82,16 @@ export default function MatchesPage() {
   const [matchingProfileId, setMatchingProfileId] = useState<string | null>(null);
   const [matchAnimPhase, setMatchAnimPhase] = useState<'idle' | 'orange_down' | 'white_up'>('idle');
   const [passingProfileIds, setPassingProfileIds] = useState<string[]>([]);
+  const [activeChatMatch, setActiveChatMatch] = useState<any | null>(null);
+  const [isClosingChat, setIsClosingChat] = useState(false);
+
+  const activeChatMatchRef = useRef<any | null>(null);
+  const isClosingChatRef = useRef<boolean>(false);
+  const savedScrollYRef = useRef<number>(0);
+  const ignoreNextPopstateRef = useRef<boolean>(false);
+  const loadThrottleTimerRef = useRef<any>(null);
+  const lastLoadTimeRef = useRef<number>(0);
+  const prefetchedMessagesMapRef = useRef<{ [matchId: string]: any[] }>({});
 
   const loadData = async () => {
     try {
@@ -143,9 +154,10 @@ export default function MatchesPage() {
       const matchIds = rawMatches.map((m: any) => m.id);
 
       // Fetch latest messages, unread counts accurately per match, and profiles in parallel
+      const msgFetchLimit = Math.max(120, matchIds.length * 20);
       const [latestMsgsRes, unreadRes, profilesRes] = await Promise.all([
         matchIds.length > 0
-          ? supabase.from('messages').select('id, match_id, created_at, content, sender_id').in('match_id', matchIds).order('created_at', { ascending: false })
+          ? supabase.from('messages').select('*').in('match_id', matchIds).order('created_at', { ascending: false }).limit(msgFetchLimit)
           : Promise.resolve({ data: [] }),
         matchIds.length > 0
           ? supabase.from('messages').select('match_id, id').in('match_id', matchIds).neq('sender_id', user.id).eq('read', false)
@@ -165,17 +177,29 @@ export default function MatchesPage() {
       const profilesData = profilesRes.data || [];
 
       const latestMessagesMap: { [key: string]: any } = {};
+      const byMatchDesc: { [key: string]: any[] } = {};
       latestMsgs.forEach((msg: any) => {
         if (!latestMessagesMap[msg.match_id]) {
           latestMessagesMap[msg.match_id] = msg;
         }
+        if (!byMatchDesc[msg.match_id]) {
+          byMatchDesc[msg.match_id] = [];
+        }
+        if (byMatchDesc[msg.match_id].length < 40) {
+          byMatchDesc[msg.match_id].push(msg);
+        }
       });
+      Object.keys(byMatchDesc).forEach((id) => {
+        byMatchDesc[id].reverse();
+      });
+      prefetchedMessagesMapRef.current = byMatchDesc;
 
       const profilesMap: { [key: string]: any } = {};
       profilesData.forEach((p: any) => {
         profilesMap[p.id] = p;
       });
 
+      const openChatId = activeChatMatchRef.current?.id;
       const enrichedMatches = rawMatches.map((m: any) => {
         const otherId = m.user1_id === user.id ? m.user2_id : m.user1_id;
         const latestMsg = latestMessagesMap[m.id] || null;
@@ -190,7 +214,7 @@ export default function MatchesPage() {
         return {
           ...m,
           other: otherProf,
-          unreadCount: unreadCounts[m.id] || 0,
+          unreadCount: openChatId === m.id ? 0 : (unreadCounts[m.id] || 0),
           latestMessage: latestMsg,
           sortTime: latestMsg ? new Date(latestMsg.created_at).getTime() : new Date(m.created_at).getTime(),
         };
@@ -201,8 +225,8 @@ export default function MatchesPage() {
 
       setMatches(enrichedMatches);
 
-      // Prefetch all chat routes in the background for instant navigation
-      enrichedMatches.forEach((m: any) => {
+      // Keep top chat routes prefetched as fallback for deep links / external triggers
+      enrichedMatches.slice(0, 5).forEach((m: any) => {
         router.prefetch(`/chat/${m.id}`);
       });
 
@@ -285,10 +309,112 @@ export default function MatchesPage() {
     }
   }, [router]);
 
+  const openChatOverlay = useCallback((match: any) => {
+    if (activeChatMatchRef.current || isClosingChatRef.current) return;
+    savedScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+
+    setMatches(prev => prev.map(m => m.id === match.id ? { ...m, unreadCount: 0 } : m));
+
+    const prefetchedMsgs = prefetchedMessagesMapRef.current[match.id] || [];
+    const chatObj = { ...match, prefetchedMessages: prefetchedMsgs };
+
+    activeChatMatchRef.current = chatObj;
+    isClosingChatRef.current = false;
+    setIsClosingChat(false);
+    setActiveChatMatch(chatObj);
+
+    if (typeof window !== 'undefined') {
+      const currentHash = window.location.hash || '';
+      if (!currentHash.startsWith('#chat=')) {
+        window.history.pushState(
+          { ...(window.history.state || {}), cupidChatId: match.id },
+          '',
+          window.location.pathname + window.location.search + `#chat=${match.id}`
+        );
+      }
+    }
+  }, []);
+
+  const closeChatOverlay = useCallback((fromPopstate = false) => {
+    if (!activeChatMatchRef.current || isClosingChatRef.current) return;
+    isClosingChatRef.current = true;
+
+    // Restore original /matches scrollY behind the opaque sheet BEFORE sliding out
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, savedScrollYRef.current);
+    }
+
+    setIsClosingChat(true);
+
+    setTimeout(() => {
+      activeChatMatchRef.current = null;
+      isClosingChatRef.current = false;
+      setActiveChatMatch(null);
+      setIsClosingChat(false);
+
+      if (!fromPopstate && typeof window !== 'undefined' && window.location.hash.startsWith('#chat=')) {
+        ignoreNextPopstateRef.current = true;
+        window.history.back();
+        setTimeout(() => { ignoreNextPopstateRef.current = false; }, 220);
+      }
+    }, 210);
+  }, []);
+
+  const handleChatMessageActivity = useCallback((chatId: string, latestMsg: any) => {
+    if (!latestMsg) return;
+    const prevList = prefetchedMessagesMapRef.current[chatId] || [];
+    if (!prevList.some((m: any) => m.id === latestMsg.id)) {
+      prefetchedMessagesMapRef.current[chatId] = [...prevList, latestMsg].slice(-40);
+    }
+    setMatches(prev => {
+      let found = false;
+      const updated = prev.map(m => {
+        if (m.id !== chatId) return m;
+        found = true;
+        return {
+          ...m,
+          latestMessage: latestMsg,
+          unreadCount: 0,
+          sortTime: new Date(latestMsg.created_at || Date.now()).getTime(),
+        };
+      });
+      return found ? updated.sort((a, b) => b.sortTime - a.sortTime) : prev;
+    });
+  }, []);
+
+  const handleChatMatchRemoved = useCallback((chatId: string) => {
+    setMatches(prev => prev.filter(m => m.id !== chatId));
+  }, []);
+
   useEffect(() => {
     if (!hasStoredSession()) return;
 
-    // Sync activeTab with URL search param
+    if (typeof window !== 'undefined') {
+      const bgImg = new window.Image();
+      bgImg.src = '/chat-bg.png';
+      if (window.location.hash.startsWith('#chat=')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+
+    const scheduleLoadData = () => {
+      const now = Date.now();
+      const elapsed = now - lastLoadTimeRef.current;
+      if (elapsed >= 1500 && !loadThrottleTimerRef.current) {
+        lastLoadTimeRef.current = now;
+        loadData();
+        return;
+      }
+      if (!loadThrottleTimerRef.current) {
+        loadThrottleTimerRef.current = setTimeout(() => {
+          loadThrottleTimerRef.current = null;
+          lastLoadTimeRef.current = Date.now();
+          loadData();
+        }, Math.max(250, 1500 - elapsed));
+      }
+    };
+
+    // Sync activeTab with URL search param & handle hardware Back on chat overlay
     const syncTabFromUrl = () => {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
@@ -301,8 +427,19 @@ export default function MatchesPage() {
         }
       }
     };
+    const handlePopState = () => {
+      if (ignoreNextPopstateRef.current) {
+        ignoreNextPopstateRef.current = false;
+        return;
+      }
+      if (activeChatMatchRef.current && (!window.location.hash || !window.location.hash.startsWith('#chat='))) {
+        closeChatOverlay(true);
+        return;
+      }
+      syncTabFromUrl();
+    };
     syncTabFromUrl();
-    window.addEventListener('popstate', syncTabFromUrl);
+    window.addEventListener('popstate', handlePopState);
 
     // Instant internal tab switch listener (from bottom navbar)
     const handleTabSwitchEvent = (e: any) => {
@@ -317,7 +454,7 @@ export default function MatchesPage() {
 
     // Live refresh event from push notifications & global broadcasts
     const handleRefreshEvent = () => {
-      loadData();
+      scheduleLoadData();
     };
     window.addEventListener('cupid-refresh-matches', handleRefreshEvent);
 
@@ -332,6 +469,7 @@ export default function MatchesPage() {
                             (payload.senderId && (m.user1_id === payload.senderId || m.user2_id === payload.senderId));
             if (isMatch) {
               matched = true;
+              const isOpen = activeChatMatchRef.current?.id === m.id;
               return {
                 ...m,
                 latestMessage: {
@@ -340,7 +478,7 @@ export default function MatchesPage() {
                   sender_id: payload.senderId,
                   created_at: new Date().toISOString()
                 },
-                unreadCount: (m.unreadCount || 0) + 1,
+                unreadCount: isOpen ? 0 : (m.unreadCount || 0) + 1,
                 sortTime: Date.now()
               };
             }
@@ -352,31 +490,32 @@ export default function MatchesPage() {
           return prevMatches;
         });
       }
-      loadData();
+      scheduleLoadData();
     };
     window.addEventListener('cupid-new-message-received', handleNewMessageEvent);
 
     // Re-sync when user returns to app/tab
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        loadData();
+        scheduleLoadData();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Periodic gentle refresh every 10 seconds to keep chats live
+    // Periodic gentle refresh every 12 seconds to keep chats live
     const intervalTimer = setInterval(() => {
-      loadData();
-    }, 10000);
+      scheduleLoadData();
+    }, 12000);
 
     // 2. Fetch fresh data in the background
+    lastLoadTimeRef.current = Date.now();
     loadData();
 
     const dbSub = supabase
       .channel('matches-db-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => scheduleLoadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => scheduleLoadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => scheduleLoadData())
       .subscribe();
 
     let presenceChannel: any;
@@ -396,16 +535,17 @@ export default function MatchesPage() {
     setupPresence();
 
     return () => {
-      window.removeEventListener('popstate', syncTabFromUrl);
+      window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('cupid-switch-match-tab', handleTabSwitchEvent);
       window.removeEventListener('cupid-refresh-matches', handleRefreshEvent);
       window.removeEventListener('cupid-new-message-received', handleNewMessageEvent);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(intervalTimer);
+      if (loadThrottleTimerRef.current) clearTimeout(loadThrottleTimerRef.current);
       supabase.removeChannel(dbSub);
       if (presenceChannel) supabase.removeChannel(presenceChannel);
     };
-  }, []);
+  }, [closeChatOverlay]);
 
   const handleLikeBack = async (profile: any) => {
     if (matchingProfileId) return;
@@ -558,7 +698,7 @@ export default function MatchesPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+    <div style={{ minHeight: activeChatMatch ? 'calc(100vh + 80px)' : '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
       <QuestionPhotoBackground currentStep={1} />
       <Navbar active={activeTab === 'likes' ? 'likes' : 'chats'} />
       <style>{`
@@ -754,7 +894,7 @@ export default function MatchesPage() {
                     return (
                       <div
                         key={match.id}
-                        onClick={() => router.push(`/chat/${match.id}`)}
+                        onClick={() => openChatOverlay(match)}
                         className="active:scale-[0.985]"
                         style={{
                           display: 'flex',
@@ -1550,6 +1690,25 @@ export default function MatchesPage() {
         currentUserProfile={myProfile}
         matchId={matchId}
       />
+
+      {/* Persistent GPU-accelerated Slide-Over Chat Sheet */}
+      {activeChatMatch && (
+        <ChatView
+          key={activeChatMatch.id}
+          matchId={activeChatMatch.id}
+          initialMyId={myId}
+          initialMyName={myProfile?.full_name}
+          initialOtherUser={activeChatMatch.other}
+          initialMessages={activeChatMatch.prefetchedMessages}
+          initialHasZeroMessages={!activeChatMatch.latestMessage}
+          initialOnlineIds={onlineUsers}
+          isOverlay={true}
+          forceClosing={isClosingChat}
+          onClose={() => closeChatOverlay(false)}
+          onMatchRemoved={handleChatMatchRemoved}
+          onMessageActivity={handleChatMessageActivity}
+        />
+      )}
     </div>
   );
 }
