@@ -227,7 +227,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 if (url != null) {
-                    swipeRefresh.setEnabled(!url.contains("/browse"));
+                    swipeRefresh.setEnabled(!url.contains("/browse") && !url.contains("/chat/"));
                 }
             }
 

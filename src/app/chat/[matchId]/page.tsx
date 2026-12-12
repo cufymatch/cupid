@@ -83,6 +83,8 @@ export default function ChatPage() {
 
   const msgAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const isNearBottomRef = useRef<boolean>(true);
+  const didInitialScrollRef = useRef<boolean>(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -212,10 +214,14 @@ export default function ChatPage() {
 
         setMessages(msgsRes.data || []);
         setLoading(false);
-        // Scroll to bottom after DOM paints — double rAF ensures layout is complete
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          setTimeout(() => scrollToBottom(true), 50);
-        }));
+        requestAnimationFrame(() => {
+          const el = msgAreaRef.current;
+          if (el) {
+            el.scrollTop = el.scrollHeight;
+            didInitialScrollRef.current = true;
+            isNearBottomRef.current = true;
+          }
+        });
 
         // 4. If otherUser not cached or loaded, fetch from database (guaranteed)
         if (!otherUserRef.current) {
@@ -324,30 +330,69 @@ export default function ChatPage() {
     return () => { if (presenceChannel) supabase.removeChannel(presenceChannel); };
   }, []);
 
-  /* ── Visual Viewport — keyboard open/close: NO layout shift ── */
+  /* ── Prevent Android WebView SwipeRefreshLayout from hijacking chat scroll ── */
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return;
+    if (typeof window === 'undefined') return;
+    // Keeping document.scrollingElement slightly scrolled (>0) makes webView.canScrollVertically(-1) return true
+    // so the native SwipeRefreshLayout wrapper in installed APKs never intercepts downward drags in chat.
+    const keepScrollBuffer = () => {
+      if (window.scrollY < 10) {
+        window.scrollTo(0, 40);
+      }
+    };
+    const timer = setTimeout(keepScrollBuffer, 30);
+    window.addEventListener('touchend', keepScrollBuffer, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('touchend', keepScrollBuffer);
+      window.scrollTo(0, 0);
+    };
+  }, []);
+
+  /* ── Keyboard open/close — smooth without fighting Android adjustResize ── */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
     const container = document.getElementById('chat-container');
     if (!container) return;
+
     const handleResize = () => {
-      const vv = window.visualViewport!;
-      // Directly set the container height — no state update = no re-render flash
-      container.style.height = `${vv.height}px`;
-      container.style.top = `${vv.offsetTop}px`;
-      scrollToBottom(true);
+      const vv = window.visualViewport;
+      if (vv && (Math.abs(vv.height - window.innerHeight) > 12 || vv.offsetTop > 0)) {
+        // Non-adjustResize browsers (e.g. iOS Safari): match visual viewport
+        container.style.height = `${vv.height}px`;
+        container.style.top = `${vv.offsetTop}px`;
+      } else {
+        // Android WebView adjustResize already resizes layout viewport cleanly via inset: 0
+        container.style.height = '';
+        container.style.top = '';
+      }
+
+      if (isNearBottomRef.current) {
+        requestAnimationFrame(() => {
+          const el = msgAreaRef.current;
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
     };
-    window.visualViewport.addEventListener('resize', handleResize);
-    window.visualViewport.addEventListener('scroll', handleResize);
-    handleResize();
+
+    window.visualViewport?.addEventListener('resize', handleResize);
+    window.addEventListener('resize', handleResize);
     return () => {
       window.visualViewport?.removeEventListener('resize', handleResize);
-      window.visualViewport?.removeEventListener('scroll', handleResize);
+      window.removeEventListener('resize', handleResize);
     };
-  }, [scrollToBottom]);
+  }, []);
 
   /* ── Scroll on new messages ── */
   useEffect(() => {
-    if (!loading) scrollToBottom(messages.length <= 1);
+    if (!loading) {
+      if (!didInitialScrollRef.current && messages.length > 0) {
+        didInitialScrollRef.current = true;
+        scrollToBottom(true);
+      } else {
+        scrollToBottom(messages.length <= 1);
+      }
+    }
   }, [messages, loading, scrollToBottom]);
 
 
@@ -491,36 +536,39 @@ export default function ChatPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         @keyframes msgIn {
-          from { opacity: 0; transform: translateY(6px) scale(0.98); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
+          from { opacity: 0.7; transform: translate3d(0, 4px, 0); }
+          to   { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .msg-bubble { animation: msgIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
+        .msg-bubble { animation: msgIn 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
         #chat-msgs { 
           overflow-y: auto !important; 
+          overflow-x: hidden !important;
           -webkit-overflow-scrolling: touch !important; 
-          overscroll-behavior-y: contain; 
+          overscroll-behavior: contain; 
           touch-action: pan-y;
           min-height: 0;
         }
         #chat-msgs::-webkit-scrollbar { display: none; }
         #chat-container { 
           position: fixed; 
-          top: 0; 
-          left: 0; 
+          inset: 0;
           width: 100%; 
-          height: 100dvh; 
+          height: 100%;
           display: flex; 
           flex-direction: column; 
           font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           background-color: #F8F5F1;
           overflow: hidden;
+          overscroll-behavior: none;
         }
         .send-btn { transition: background 0.2s, box-shadow 0.2s, transform 0.1s; }
         .send-btn:active { transform: scale(0.92); }
         #chat-input:focus { outline: none; }
       `}</style>
+
+      {/* Scroll runway behind fixed chat container so WebView canScrollVertically(-1) stays true and disables native pull-to-refresh */}
+      <div style={{ height: 'calc(100vh + 100px)', width: '1px', pointerEvents: 'none', opacity: 0 }} aria-hidden="true" />
 
       <div id="chat-container">
         {/* ── Authentic Chat Wallpaper Layer ── */}
@@ -540,14 +588,13 @@ export default function ChatPage() {
           position: 'relative',
           zIndex: 10,
           flexShrink: 0, 
-          background: 'rgba(255, 255, 255, 0.94)', 
-          backdropFilter: 'blur(20px)', 
-          WebkitBackdropFilter: 'blur(20px)', 
+          background: '#FFFFFF',
+          borderBottom: '1px solid rgba(0,0,0,0.06)',
           padding: '10px 14px', 
           display: 'flex', 
           alignItems: 'center', 
           gap: 12, 
-          boxShadow: '0 2px 14px rgba(0,0,0,0.03)' 
+          boxShadow: '0 2px 10px rgba(0,0,0,0.025)' 
         }}>
           <button 
             onClick={() => router.push('/matches')} 
@@ -673,20 +720,35 @@ export default function ChatPage() {
         </div>
 
         {/* ── Messages Area ── */}
-        <div id="chat-msgs" ref={msgAreaRef} style={{ 
-          position: 'relative',
-          zIndex: 1,
-          flex: 1, 
-          minHeight: 0,
-          padding: '16px 14px 10px', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          gap: 4, 
-          overflowY: 'auto',
-          WebkitOverflowScrolling: 'touch',
-          touchAction: 'pan-y',
-          overscrollBehavior: 'contain',
-        }}>
+        <div
+          id="chat-msgs"
+          ref={msgAreaRef}
+          onTouchStart={() => {
+            if (typeof window !== 'undefined' && window.scrollY < 10) {
+              window.scrollTo(0, 40);
+            }
+          }}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            isNearBottomRef.current = (el.scrollHeight - el.scrollTop - el.clientHeight) < 160;
+          }}
+          style={{ 
+            position: 'relative',
+            zIndex: 1,
+            flex: 1, 
+            minHeight: 0,
+            width: '100%',
+            padding: '16px 14px 10px', 
+            display: 'flex', 
+            flexDirection: 'column', 
+            gap: 4, 
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-y',
+            overscrollBehavior: 'contain',
+          }}
+        >
 
           {/* Loading skeleton */}
           {loading && (
@@ -809,7 +871,8 @@ export default function ChatPage() {
                   flexDirection:'column', 
                   alignItems: isMe ? 'flex-end' : 'flex-start', 
                   alignSelf: isMe ? 'flex-end' : 'flex-start', 
-                  maxWidth:'78%', 
+                  maxWidth:'80%', 
+                  minWidth: 0,
                   marginTop: grouped ? 2 : 10,
                   position: 'relative',
                   transform: swipedMessageId === msg.id ? `translate3d(${swipeOffset}px, 0, 0)` : 'none',
@@ -870,6 +933,9 @@ export default function ChatPage() {
                   padding: isSticker ? '0px' : '9.5px 14.5px',
                   fontSize: 15,
                   lineHeight: 1.45,
+                  maxWidth: '100%',
+                  minWidth: 0,
+                  overflow: 'hidden',
                   borderRadius: isMe
                     ? (grouped ? '18px 6px 6px 18px' : '20px 20px 6px 20px')
                     : (grouped ? '6px 18px 18px 6px' : '20px 20px 20px 6px'),
@@ -885,6 +951,7 @@ export default function ChatPage() {
                       ? '0 2px 10px rgba(255, 90, 54, 0.22)' 
                       : '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
                   border: 'none',
+                  overflowWrap: 'anywhere',
                   wordBreak: 'break-word',
                   opacity: isTemp ? 0.75 : 1,
                   transition: 'opacity 0.2s',
@@ -909,7 +976,7 @@ export default function ChatPage() {
                         }
                       }}
                       style={{
-                        background: isMe ? 'rgba(0,0,0,0.12)' : '#F4F4F5',
+                        background: isMe ? 'rgba(0,0,0,0.14)' : '#F4F4F5',
                         borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF5A36'}`,
                         borderRadius: 8,
                         padding: '6px 10px',
@@ -918,20 +985,28 @@ export default function ChatPage() {
                         cursor: 'pointer',
                         marginBottom: 4,
                         maxWidth: '100%',
+                        minWidth: 0,
+                        overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 2
                       }}
                     >
-                      <span style={{ fontWeight: 800, fontSize: 10.5, color: isMe ? '#FFF2EB' : '#FF5A36' }}>
+                      <span style={{ fontWeight: 800, fontSize: 10.5, color: isMe ? '#FFF2EB' : '#FF5A36', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                         {parsed.replyTo.senderName}
                       </span>
                       <span style={{ 
-                        whiteSpace: 'nowrap', 
-                        overflow: 'hidden', 
-                        textOverflow: 'ellipsis', 
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                        maxWidth: '100%',
                         fontSize: 11.5,
-                        fontWeight: 600 
+                        fontWeight: 600,
+                        lineHeight: 1.35
                       }}>
                         {parsed.replyTo.content}
                       </span>
@@ -946,7 +1021,9 @@ export default function ChatPage() {
                       style={{ width: 100, height: 100, objectFit: 'contain', display: 'block' }} 
                     />
                   ) : (
-                    parsed.text
+                    <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', maxWidth: '100%' }}>
+                      {parsed.text}
+                    </span>
                   )}
                 </div>
                 <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:3, paddingInline:2 }}>
@@ -967,15 +1044,16 @@ export default function ChatPage() {
               position: 'relative',
               zIndex: 10,
               flexShrink: 0,
-              background: 'rgba(255, 255, 255, 0.96)',
-              backdropFilter: 'blur(20px)',
+              background: '#FFFFFF',
+              borderTop: '1px solid rgba(0,0,0,0.06)',
               boxShadow: '0 -2px 10px rgba(0,0,0,0.03)',
               padding: '10px 16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 12,
-              animation: 'msgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+              overflow: 'hidden',
+              animation: 'msgIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
             }}>
               <div style={{ borderLeft: '3px solid #FF5A36', paddingLeft: 12, minWidth: 0, flex: 1 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: '#FF5A36', marginBottom: 2 }}>
@@ -1068,10 +1146,9 @@ export default function ChatPage() {
           zIndex: 10,
           flexShrink: 0,
           padding: '10px 14px 16px',
-          background: 'rgba(255,255,255,0.96)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          boxShadow: '0 -2px 16px rgba(0,0,0,0.03)',
+          background: '#FFFFFF',
+          borderTop: '1px solid rgba(0,0,0,0.06)',
+          boxShadow: '0 -2px 14px rgba(0,0,0,0.025)',
           display: 'flex',
           gap: 10,
           alignItems: 'flex-end',
@@ -1124,7 +1201,11 @@ export default function ChatPage() {
               overflowY: inputRows >= 4 ? 'auto' : 'hidden',
               boxShadow: 'none',
             }}
-            onFocus={() => { setTimeout(() => scrollToBottom(true), 200); }}
+            onFocus={() => {
+              if (isNearBottomRef.current) {
+                setTimeout(() => scrollToBottom(true), 120);
+              }
+            }}
           />
           <button
             className="send-btn"
