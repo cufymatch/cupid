@@ -1,12 +1,11 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
-import { motion } from 'framer-motion';
 import ThemeColor from '@/components/ThemeColor';
 
 function GoogleIcon({ size = 20 }: { size?: number }) {
@@ -40,6 +39,51 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [logoClicks, setLogoClicks] = useState(0);
+  const [lockedBgHeight, setLockedBgHeight] = useState<number | null>(null);
+  const [bgReady, setBgReady] = useState(false);
+  const bgImgRef = useRef<HTMLImageElement | null>(null);
+  const lastWidthRef = useRef<number>(0);
+
+  // Lock background height so Android keyboard open/close (adjustResize) never rescales or wobbles the background photo
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastWidthRef.current = window.innerWidth;
+    setLockedBgHeight(window.innerHeight);
+
+    const handleResize = () => {
+      const currentWidth = window.innerWidth;
+      const currentHeight = window.innerHeight;
+      if (currentWidth !== lastWidthRef.current) {
+        lastWidthRef.current = currentWidth;
+        setLockedBgHeight(currentHeight);
+      } else {
+        setLockedBgHeight((prev) => (prev === null || currentHeight > prev ? currentHeight : prev));
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, []);
+
+  // Pre-decode login images if already cached for zero abrupt pop-in
+  useEffect(() => {
+    if (bgImgRef.current?.complete) {
+      setBgReady(true);
+    }
+    if (typeof window !== 'undefined') {
+      ['/photos/back2_opt.jpg', '/photos/logo.png'].forEach((src) => {
+        const img = new Image();
+        img.src = src;
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {});
+        }
+      });
+    }
+  }, []);
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -206,159 +250,180 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="fixed inset-0 w-full h-full h-[100dvh] overflow-y-auto select-none flex items-center justify-center bg-[#FCFAF6]">
+    <div className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]">
       <ThemeColor color="#FAF5EE" />
 
-      {/* Soft blurred background artwork layer (gentle, dreamy, not harsh) */}
+      {/* Height-locked, GPU-composited blurred background artwork (immune to keyboard resize wobble) */}
       <div className="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
-        <img
-          src="/photos/back2_opt.jpg"
-          alt=""
-          className="w-full h-full object-cover object-center filter blur-[5px] scale-105 opacity-80"
-        />
-        {/* Soft frosted warm overlay for pristine contrast & modern dating app feel */}
-        <div className="absolute inset-0 bg-[#FCFAF6]/45 backdrop-blur-[1.5px]" />
+        <div
+          className="absolute top-0 left-0 w-full overflow-hidden"
+          style={{
+            height: lockedBgHeight ? `${lockedBgHeight}px` : '100%',
+            transform: 'translate3d(0,0,0)',
+          }}
+        >
+          <img
+            ref={bgImgRef}
+            src="/photos/back2_opt.jpg"
+            alt=""
+            loading="eager"
+            decoding="sync"
+            onLoad={() => setBgReady(true)}
+            className={`w-full h-full object-cover object-center transition-opacity duration-300 ease-out ${
+              bgReady ? 'opacity-80' : 'opacity-0'
+            }`}
+            style={{
+              filter: 'blur(5px)',
+              transform: 'translate3d(0,0,0) scale(1.06)',
+              willChange: 'opacity',
+            }}
+          />
+          {/* Soft frosted warm overlay for pristine contrast without extra GPU backdrop-blur flicker */}
+          <div className="absolute inset-0 bg-[#FCFAF6]/50" />
+        </div>
       </div>
 
-      {/* Screen container */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 relative z-10"
-      >
-        {/* Top Header with Back button and Centered Transparent Logo */}
-        <div>
-          <div className="relative flex items-center justify-center w-full pt-1 pb-4">
-            <button
-              onClick={() => router.push('/')}
-              className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
-              aria-label="Back"
-            >
-              <ArrowLeft size={24} className="stroke-[2.8]" />
-            </button>
+      {/* Screen container: min-h-full keeps bottom footer anchored normally, while flex-col without center-overflow prevents top logo clipping when keyboard opens */}
+      <div className="min-h-full w-full flex flex-col relative z-10 step-fade-in">
+        <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
+          {/* Top Header with Back button and Centered Transparent Logo */}
+          <div>
+            <div className="relative flex items-center justify-center w-full pt-1 pb-4">
+              <button
+                onClick={() => router.push('/')}
+                className="absolute left-0 top-1 p-2 rounded-full text-[#1C1917] hover:bg-black/5 active:scale-90 transition-all cursor-pointer"
+                aria-label="Back"
+              >
+                <ArrowLeft size={24} className="stroke-[2.8]" />
+              </button>
 
-            <div onClick={handleLogoClick} className="cursor-pointer">
-              <img
-                src="/photos/logo.png"
-                alt="Cupid"
-                className="w-16 h-16 object-contain active:scale-95 transition-transform drop-shadow-sm"
-              />
+              <div onClick={handleLogoClick} className="cursor-pointer">
+                <img
+                  src="/photos/logo.png"
+                  alt="Cupid"
+                  width={64}
+                  height={64}
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className="w-16 h-16 object-contain active:scale-95 transition-transform drop-shadow-sm"
+                />
+              </div>
             </div>
+
+            {/* Dating App Heavy Bold Headline & Subhead */}
+            <div className="text-center mt-3 mb-6">
+              <h1 className="text-[38px] sm:text-[42px] font-black text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
+                Welcome back
+              </h1>
+              <p className="text-sm sm:text-base font-semibold text-[#6B7280] mt-1.5 tracking-[-0.01em]">
+                Good to see you again.
+              </p>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleLogin} className="space-y-3.5 w-full">
+              {/* Email or phone number */}
+              <div className="relative">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
+                  <Mail size={19} className="stroke-[2.2]" />
+                </div>
+                <input
+                  type="text"
+                  value={emailOrPhone}
+                  onChange={e => setEmailOrPhone(e.target.value)}
+                  placeholder="Email or phone number"
+                  required
+                  className="w-full h-[54px] pl-12 pr-4 bg-white/90 border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-colors shadow-xs"
+                />
+              </div>
+
+              {/* Password */}
+              <div className="relative">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
+                  <Lock size={19} className="stroke-[2.2]" />
+                </div>
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Password"
+                  required
+                  className="w-full h-[54px] pl-12 pr-12 bg-white/90 border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-colors shadow-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
+                </button>
+              </div>
+
+              {/* Forgot Password */}
+              <div className="text-right pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  className="text-xs sm:text-sm font-bold text-[#FF5A26] hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              </div>
+
+              {/* Log In Button (Heavy Bold Pill) */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-[54px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-[0_10px_28px_rgba(255,90,38,0.4)] mt-5 disabled:opacity-60 cursor-pointer"
+                style={{
+                  background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
+                }}
+              >
+                {loading ? (
+                  <span>Logging in...</span>
+                ) : (
+                  <>
+                    <span>Log In</span>
+                    <ArrowRight size={21} className="stroke-[2.8]" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Divider */}
+            <div className="relative my-5 flex items-center justify-center">
+              <div className="border-t border-black/10 w-full" />
+              <span className="bg-transparent px-3 text-xs font-bold text-[#9CA3AF] tracking-widest uppercase">
+                OR
+              </span>
+              <div className="border-t border-black/10 w-full" />
+            </div>
+
+            {/* Google Sign In */}
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading}
+              className="w-full h-[54px] rounded-full bg-white/95 border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
+            >
+              <GoogleIcon size={20} />
+              <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
+            </button>
           </div>
 
-          {/* Dating App Heavy Bold Headline & Subhead */}
-          <div className="text-center mt-3 mb-6">
-            <h1 className="text-[38px] sm:text-[42px] font-black text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
-              Welcome back
-            </h1>
-            <p className="text-sm sm:text-base font-semibold text-[#6B7280] mt-1.5 tracking-[-0.01em]">
-              Good to see you again.
+          {/* Footer */}
+          <div className="text-center pt-6 pb-2">
+            <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
+              Don't have an account?{' '}
+              <Link href="/signup" className="text-[#FF5A26] font-extrabold hover:underline">
+                Sign Up
+              </Link>
             </p>
           </div>
-
-          {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-3.5 w-full">
-            {/* Email or phone number */}
-            <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                <Mail size={19} className="stroke-[2.2]" />
-              </div>
-              <input
-                type="text"
-                value={emailOrPhone}
-                onChange={e => setEmailOrPhone(e.target.value)}
-                placeholder="Email or phone number"
-                required
-                className="w-full h-[54px] pl-12 pr-4 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
-              />
-            </div>
-
-            {/* Password */}
-            <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none">
-                <Lock size={19} className="stroke-[2.2]" />
-              </div>
-              <input
-                type={showPass ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Password"
-                required
-                className="w-full h-[54px] pl-12 pr-12 bg-white/80 backdrop-blur-md border border-black/10 rounded-2xl text-base font-semibold text-[#1C1917] placeholder:text-[#9CA3AF] placeholder:font-medium focus:outline-none focus:bg-white focus:border-[#FF5A26] focus:ring-2 focus:ring-[#FF5A26]/20 transition-all shadow-xs"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass(!showPass)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1"
-                aria-label="Toggle password visibility"
-              >
-                {showPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
-              </button>
-            </div>
-
-            {/* Forgot Password */}
-            <div className="text-right pt-0.5">
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                className="text-xs sm:text-sm font-bold text-[#FF5A26] hover:underline cursor-pointer"
-              >
-                Forgot password?
-              </button>
-            </div>
-
-            {/* Log In Button (Heavy Bold Pill) */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-[54px] rounded-full text-white font-extrabold text-base tracking-wide flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_10px_28px_rgba(255,90,38,0.4)] mt-5 disabled:opacity-60 cursor-pointer"
-              style={{
-                background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
-              }}
-            >
-              {loading ? (
-                <span>Logging in...</span>
-              ) : (
-                <>
-                  <span>Log In</span>
-                  <ArrowRight size={21} className="stroke-[2.8]" />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div className="relative my-5 flex items-center justify-center">
-            <div className="border-t border-black/10 w-full" />
-            <span className="bg-transparent px-3 text-xs font-bold text-[#9CA3AF] tracking-widest uppercase">
-              OR
-            </span>
-            <div className="border-t border-black/10 w-full" />
-          </div>
-
-          {/* Google Sign In */}
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={googleLoading}
-            className="w-full h-[54px] rounded-full bg-white/95 backdrop-blur-md border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
-          >
-            <GoogleIcon size={20} />
-            <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
-          </button>
         </div>
-
-        {/* Footer */}
-        <div className="text-center pt-6 pb-2">
-          <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
-            Don't have an account?{' '}
-            <Link href="/signup" className="text-[#FF5A26] font-extrabold hover:underline">
-              Sign Up
-            </Link>
-          </p>
-        </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
