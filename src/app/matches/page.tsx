@@ -247,6 +247,7 @@ export default function MatchesPage() {
       
       // Persist in cache for instant sub-sequent loads
       sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+        myId: user.id,
         matches: enrichedMatches,
         likesYou: incomingLikesList,
         timestamp: Date.now()
@@ -748,29 +749,18 @@ export default function MatchesPage() {
                       <div
                         key={match.id}
                         onClick={() => router.push(`/chat/${match.id}`)}
+                        className="active:scale-[0.985]"
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           gap: 14,
                           padding: '12px 14px',
                           borderRadius: 20,
-                          background: hasUnread ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)',
-                          backdropFilter: 'blur(12px)',
-                          WebkitBackdropFilter: 'blur(12px)',
+                          background: hasUnread ? '#FFFFFF' : 'rgba(255, 255, 255, 0.94)',
                           border: hasUnread ? '1.5px solid rgba(255, 106, 57, 0.25)' : '1px solid rgba(28, 25, 23, 0.06)',
-                          boxShadow: hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.02)',
+                          boxShadow: hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.025)',
                           cursor: 'pointer',
-                          transition: 'all 0.18s ease',
-                        }}
-                        onMouseEnter={e => {
-                          e.currentTarget.style.background = '#FFFFFF';
-                          e.currentTarget.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.06)';
-                          e.currentTarget.style.transform = 'translateY(-1px)';
-                        }}
-                        onMouseLeave={e => {
-                          e.currentTarget.style.background = hasUnread ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)';
-                          e.currentTarget.style.boxShadow = hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.02)';
-                          e.currentTarget.style.transform = 'translateY(0)';
+                          transition: 'transform 0.12s ease',
                         }}
                       >
                         {/* Circular Avatar with Online Badge */}

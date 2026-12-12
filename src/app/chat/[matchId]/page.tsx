@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Send, MapPin, Sparkles, MoreVertical, ShieldAlert, UserX, Reply, Smile, Heart, Lock } from 'lucide-react';
@@ -72,13 +72,17 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [isPlanExpired, setIsPlanExpired] = useState(false);
   const [sending, setSending] = useState(false);
-  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
+  const [isOtherOnline, setIsOtherOnline] = useState(false);
   const [myName, setMyName] = useState('Someone');
   const [isOtherUserInChat, setIsOtherUserInChat] = useState(false);
   const otherUserRef = useRef<any>(null);
+  const onlineIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     otherUserRef.current = otherUser;
+    if (otherUser?.id) {
+      setIsOtherOnline(onlineIdsRef.current.has(otherUser.id));
+    }
   }, [otherUser]);
 
   const msgAreaRef = useRef<HTMLDivElement>(null);
@@ -89,8 +93,7 @@ export default function ChatPage() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportDetails, setReportDetails] = useState('');
-  // inputHeight tracks textarea rows — avoids layout shift on content change
-  const [inputRows, setInputRows] = useState(1);
+  const [isInputScrollable, setIsInputScrollable] = useState(false);
 
   // Sticker & Swipe to Reply States
   const [showStickerPicker, setShowStickerPicker] = useState(false);
@@ -161,14 +164,37 @@ export default function ChatPage() {
   useEffect(() => {
     const init = async () => {
       try {
-        // 1. Instantly paint cached profile (from matches page sessionStorage)
+        // 1. Instantly paint cached profile, myId, and cached messages (zero skeleton flash!)
         if (typeof window !== 'undefined') {
           try {
-            const cached = sessionStorage.getItem('cupid_matches_data');
-            if (cached) {
-              const { matches: cachedMatches } = JSON.parse(cached);
-              const found = cachedMatches?.find((m: any) => m.id === matchId);
+            const cachedNav = sessionStorage.getItem('cupid_nav_profile');
+            if (cachedNav) {
+              const navProf = JSON.parse(cachedNav);
+              if (navProf?.id) setMyId(navProf.id);
+              if (navProf?.full_name) setMyName(navProf.full_name);
+            }
+            const cachedMatchesRaw = sessionStorage.getItem('cupid_matches_data');
+            if (cachedMatchesRaw) {
+              const parsedMatches = JSON.parse(cachedMatchesRaw);
+              if (parsedMatches?.myId) setMyId(parsedMatches.myId);
+              const found = parsedMatches?.matches?.find((m: any) => m.id === matchId);
               if (found?.other) setOtherUser(found.other);
+            }
+            const cachedMsgsRaw = sessionStorage.getItem(`cupid_chat_msgs_${matchId}`);
+            if (cachedMsgsRaw) {
+              const parsedMsgs = JSON.parse(cachedMsgsRaw);
+              if (Array.isArray(parsedMsgs)) {
+                setMessages(parsedMsgs);
+                setLoading(false);
+                requestAnimationFrame(() => {
+                  const el = msgAreaRef.current;
+                  if (el) {
+                    el.scrollTop = el.scrollHeight;
+                    didInitialScrollRef.current = true;
+                    isNearBottomRef.current = true;
+                  }
+                });
+              }
             }
           } catch {}
         }
@@ -180,7 +206,7 @@ export default function ChatPage() {
           const { data: { user: u } } = await supabase.auth.getUser();
           user = u ?? undefined;
         }
-        if (!user) { router.push('/login'); return; }
+        if (!user) { router.replace('/login'); return; }
         setMyId(user.id);
 
         // 3. Parallel fetch: my profile + messages
@@ -190,7 +216,7 @@ export default function ChatPage() {
         ]);
 
         const me = meRes.data;
-        if (!me) { router.push('/signup'); return; }
+        if (!me) { router.replace('/signup'); return; }
         setMyName(me.full_name || 'Someone');
 
         const isMaleUser = (g: string) => {
@@ -206,17 +232,21 @@ export default function ChatPage() {
         if (isExpired) {
           setIsPlanExpired(true);
           toast.error('Your membership has expired! Renew your plan to view messages and chat.');
-          router.push('/payment');
+          router.replace('/payment');
           return;
         }
 
-        if (me.status !== 'approved') { router.push('/pending'); return; }
+        if (me.status !== 'approved') { router.replace('/pending'); return; }
 
-        setMessages(msgsRes.data || []);
+        const freshMsgs = msgsRes.data || [];
+        setMessages(freshMsgs);
         setLoading(false);
+        try {
+          sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(freshMsgs.slice(-120)));
+        } catch {}
         requestAnimationFrame(() => {
           const el = msgAreaRef.current;
-          if (el) {
+          if (el && (!didInitialScrollRef.current || isNearBottomRef.current)) {
             el.scrollTop = el.scrollHeight;
             didInitialScrollRef.current = true;
             isNearBottomRef.current = true;
@@ -315,7 +345,7 @@ export default function ChatPage() {
     };
   }, [matchId, scrollToBottom, router, myId]);
 
-  /* ── Online presence ── */
+  /* ── Online presence (only update when THIS chat partner's online status flips) ── */
   useEffect(() => {
     let presenceChannel: any;
     const setup = async () => {
@@ -323,7 +353,14 @@ export default function ChatPage() {
       const user = session?.user;
       if (!user) return;
       presenceChannel = supabase.channel('online-users', { config: { presence: { key: user.id } } });
-      presenceChannel.on('presence', { event: 'sync' }, () => setOnlineUsers(Object.keys(presenceChannel.presenceState())));
+      presenceChannel.on('presence', { event: 'sync' }, () => {
+        const state = presenceChannel.presenceState();
+        onlineIdsRef.current = new Set(Object.keys(state || {}));
+        const partnerId = otherUserRef.current?.id;
+        if (partnerId) {
+          setIsOtherOnline(onlineIdsRef.current.has(partnerId));
+        }
+      });
       presenceChannel.subscribe(async (s: string) => { if (s === 'SUBSCRIBED') await presenceChannel.track({ online_at: new Date().toISOString() }); });
     };
     setup();
@@ -335,57 +372,64 @@ export default function ChatPage() {
     if (typeof window === 'undefined') return;
     // Keeping document.scrollingElement slightly scrolled (>0) makes webView.canScrollVertically(-1) return true
     // so the native SwipeRefreshLayout wrapper in installed APKs never intercepts downward drags in chat.
-    const keepScrollBuffer = () => {
+    const timer = setTimeout(() => {
       if (window.scrollY < 10) {
         window.scrollTo(0, 40);
       }
-    };
-    const timer = setTimeout(keepScrollBuffer, 30);
-    window.addEventListener('touchend', keepScrollBuffer, { passive: true });
+    }, 20);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('touchend', keepScrollBuffer);
       window.scrollTo(0, 0);
     };
   }, []);
 
-  /* ── Keyboard open/close — smooth without fighting Android adjustResize ── */
+  /* ── Smooth bottom pinning on keyboard open / reply bar / viewport resize ── */
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const container = document.getElementById('chat-container');
-    if (!container) return;
+    const msgEl = msgAreaRef.current;
+    if (!container || !msgEl) return;
 
-    const handleResize = () => {
+    const syncViewportAndPin = () => {
       const vv = window.visualViewport;
       if (vv && (Math.abs(vv.height - window.innerHeight) > 12 || vv.offsetTop > 0)) {
-        // Non-adjustResize browsers (e.g. iOS Safari): match visual viewport
         container.style.height = `${vv.height}px`;
         container.style.top = `${vv.offsetTop}px`;
       } else {
-        // Android WebView adjustResize already resizes layout viewport cleanly via inset: 0
         container.style.height = '';
         container.style.top = '';
       }
-
       if (isNearBottomRef.current) {
-        requestAnimationFrame(() => {
-          const el = msgAreaRef.current;
-          if (el) el.scrollTop = el.scrollHeight;
-        });
+        msgEl.scrollTop = msgEl.scrollHeight;
       }
     };
 
-    window.visualViewport?.addEventListener('resize', handleResize);
-    window.addEventListener('resize', handleResize);
+    // ResizeObserver runs synchronously before paint when #chat-msgs height changes (keyboard, reply bar, multiline input)
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        if (isNearBottomRef.current && msgAreaRef.current) {
+          msgAreaRef.current.scrollTop = msgAreaRef.current.scrollHeight;
+        }
+      });
+      ro.observe(msgEl);
+    }
+
+    window.visualViewport?.addEventListener('resize', syncViewportAndPin);
+    window.addEventListener('resize', syncViewportAndPin);
     return () => {
-      window.visualViewport?.removeEventListener('resize', handleResize);
-      window.removeEventListener('resize', handleResize);
+      ro?.disconnect();
+      window.visualViewport?.removeEventListener('resize', syncViewportAndPin);
+      window.removeEventListener('resize', syncViewportAndPin);
     };
   }, []);
 
-  /* ── Scroll on new messages ── */
+  /* ── Keep cached messages synced & scroll on new messages ── */
   useEffect(() => {
     if (!loading) {
+      try {
+        sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(messages.slice(-120)));
+      } catch {}
       if (!didInitialScrollRef.current && messages.length > 0) {
         didInitialScrollRef.current = true;
         scrollToBottom(true);
@@ -393,15 +437,19 @@ export default function ChatPage() {
         scrollToBottom(messages.length <= 1);
       }
     }
-  }, [messages, loading, scrollToBottom]);
+  }, [messages, loading, matchId, scrollToBottom]);
 
-
-
-  /* ── Auto-resize textarea ── */
+  /* ── Smooth textarea auto-resize without line-jump stutter ── */
   const handleMsgChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setNewMsg(e.target.value);
-    const rows = Math.min(4, Math.max(1, Math.floor(e.target.scrollHeight / 24)));
-    setInputRows(rows);
+    const el = e.target;
+    setNewMsg(el.value);
+    el.style.height = 'auto';
+    const nextH = Math.min(96, Math.max(42, el.scrollHeight));
+    el.style.height = `${nextH}px`;
+    const shouldScroll = el.scrollHeight > 96;
+    if (shouldScroll !== isInputScrollable) {
+      setIsInputScrollable(shouldScroll);
+    }
   };
 
   /* ── Send sticker ── */
@@ -456,7 +504,10 @@ export default function ChatPage() {
     if (content.length > 2000) { toast.error('Message too long (max 2000 chars).'); return; }
     setSending(true);
     setNewMsg('');
-    setInputRows(1);
+    setIsInputScrollable(false);
+    if (inputRef.current) {
+      inputRef.current.style.height = '42px';
+    }
 
     const parsedParent = replyingTo ? parseMessageContent(replyingTo.content) : null;
     const parentText = replyingTo ? (isStickerMsg(parsedParent!.text) ? 'Sticker' : parsedParent!.text) : '';
@@ -508,8 +559,202 @@ export default function ChatPage() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
+  const handleBackToMatches = useCallback(() => {
+    if (typeof window !== 'undefined' && window.history.length > 1 && sessionStorage.getItem('cupid_matches_data')) {
+      router.back();
+    } else {
+      router.replace('/matches');
+    }
+  }, [router]);
+
   const fmt = (ts: string) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-  const isOnline = otherUser && onlineUsers.includes(otherUser.id);
+  const isOnline = isOtherOnline;
+
+  // Memoize rendered message list so typing in textarea never re-renders message history
+  const renderedMessages = useMemo(() => {
+    return messages.map((msg, i) => {
+      const isMe = msg.sender_id === myId;
+      const isTemp = typeof msg.id === 'string' && msg.id.startsWith('temp-');
+      const prevMsg = messages[i - 1];
+      const grouped = prevMsg && prevMsg.sender_id === msg.sender_id &&
+        (new Date(msg.created_at).getTime() - new Date(prevMsg.created_at).getTime()) < 60000;
+
+      const parsed = parseMessageContent(msg.content);
+      const isSticker = isStickerMsg(parsed.text);
+      const stickerUrl = isSticker ? parsed.text.replace('sticker:', '') : '';
+
+      return (
+        <div
+          key={(msg as any).clientKey || msg.id}
+          id={`msg-${msg.id}`}
+          className={isTemp ? 'msg-bubble-new' : undefined}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: isMe ? 'flex-end' : 'flex-start',
+            alignSelf: isMe ? 'flex-end' : 'flex-start',
+            maxWidth: '80%',
+            minWidth: 0,
+            marginTop: grouped ? 2 : 10,
+            position: 'relative',
+            transform: swipedMessageId === msg.id ? `translate3d(${swipeOffset}px, 0, 0)` : 'none',
+            transition: swipedMessageId === msg.id ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+            touchAction: 'pan-y'
+          }}
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0].clientX;
+            touchStartY.current = e.touches[0].clientY;
+            isSwiping.current = false;
+          }}
+          onTouchMove={(e) => {
+            const deltaX = e.touches[0].clientX - touchStartX.current;
+            const deltaY = e.touches[0].clientY - touchStartY.current;
+
+            if (!isSwiping.current) {
+              if (Math.abs(deltaY) > 8 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+                return;
+              }
+              if (deltaX > 22 && Math.abs(deltaX) > Math.abs(deltaY) * 1.6) {
+                isSwiping.current = true;
+                setSwipedMessageId(msg.id);
+              }
+            }
+
+            if (isSwiping.current && swipedMessageId === msg.id && deltaX > 0) {
+              setSwipeOffset(Math.min(deltaX, 75));
+            }
+          }}
+          onTouchEnd={() => {
+            if (isSwiping.current && swipedMessageId === msg.id && swipeOffset > 50) {
+              setReplyingTo(msg);
+            }
+            isSwiping.current = false;
+            setSwipeOffset(0);
+            setSwipedMessageId(null);
+          }}
+        >
+          {/* Swipe to reply helper icon */}
+          {swipedMessageId === msg.id && swipeOffset > 15 && (
+            <div style={{
+              position: 'absolute',
+              left: -35,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              opacity: Math.min(1, swipeOffset / 50),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#FF5A36'
+            }}>
+              <Reply size={16} />
+            </div>
+          )}
+
+          <div style={{
+            padding: isSticker ? '0px' : '9.5px 14.5px',
+            fontSize: 15,
+            lineHeight: 1.45,
+            maxWidth: '100%',
+            minWidth: 0,
+            overflow: 'hidden',
+            borderRadius: isMe
+              ? (grouped ? '18px 6px 6px 18px' : '20px 20px 6px 20px')
+              : (grouped ? '6px 18px 18px 6px' : '20px 20px 20px 6px'),
+            background: isSticker
+              ? 'transparent'
+              : isMe
+                ? '#FF5A36'
+                : '#FFFFFF',
+            color: isMe ? '#FFFFFF' : '#111827',
+            boxShadow: isSticker
+              ? 'none'
+              : isMe
+                ? '0 2px 10px rgba(255, 90, 54, 0.22)'
+                : '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
+            border: 'none',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            opacity: isTemp ? 0.78 : 1,
+            transition: 'opacity 0.15s',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            fontWeight: 600,
+            letterSpacing: '-0.01em'
+          }}>
+            {/* Reply Quote Block inside bubble */}
+            {parsed.isReply && parsed.replyTo && (
+              <div
+                onClick={() => {
+                  const el = document.getElementById(`msg-${parsed.replyTo.id}`);
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    const originalBg = el.style.backgroundColor;
+                    el.style.backgroundColor = 'rgba(255, 90, 54, 0.25)';
+                    setTimeout(() => {
+                      el.style.backgroundColor = originalBg;
+                    }, 800);
+                  }
+                }}
+                style={{
+                  background: isMe ? 'rgba(0,0,0,0.14)' : '#F4F4F5',
+                  borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF5A36'}`,
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  fontSize: 11,
+                  color: isMe ? '#F4F4F5' : '#4B5563',
+                  cursor: 'pointer',
+                  marginBottom: 4,
+                  maxWidth: '100%',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2
+                }}
+              >
+                <span style={{ fontWeight: 800, fontSize: 10.5, color: isMe ? '#FFF2EB' : '#FF5A36', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                  {parsed.replyTo.senderName}
+                </span>
+                <span style={{
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  overflowWrap: 'anywhere',
+                  wordBreak: 'break-word',
+                  maxWidth: '100%',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  lineHeight: 1.35
+                }}>
+                  {parsed.replyTo.content}
+                </span>
+              </div>
+            )}
+
+            {/* Sticker or Message Text */}
+            {isSticker ? (
+              <img
+                src={stickerUrl}
+                alt="sticker"
+                style={{ width: 100, height: 100, objectFit: 'contain', display: 'block' }}
+              />
+            ) : (
+              <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', maxWidth: '100%' }}>
+                {parsed.text}
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, paddingInline: 2 }}>
+            <span style={{ fontSize: 10.5, color: '#8E8E93', fontWeight: 600 }}>{fmt(msg.created_at)}</span>
+            {isMe && <MessageTicks isTemp={isTemp} isRead={!!msg.read} />}
+          </div>
+        </div>
+      );
+    });
+  }, [messages, myId, swipedMessageId, swipeOffset]);
 
   if (isPlanExpired) {
     return (
@@ -537,10 +782,14 @@ export default function ChatPage() {
     <>
       <style>{`
         @keyframes msgIn {
-          from { opacity: 0.7; transform: translate3d(0, 4px, 0); }
+          from { opacity: 0.75; transform: translate3d(0, 4px, 0); }
           to   { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .msg-bubble { animation: msgIn 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes chatEnter {
+          from { opacity: 0.88; }
+          to   { opacity: 1; }
+        }
+        .msg-bubble-new { animation: msgIn 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
         #chat-msgs { 
           overflow-y: auto !important; 
           overflow-x: hidden !important;
@@ -548,6 +797,7 @@ export default function ChatPage() {
           overscroll-behavior: contain; 
           touch-action: pan-y;
           min-height: 0;
+          will-change: scroll-position;
         }
         #chat-msgs::-webkit-scrollbar { display: none; }
         #chat-container { 
@@ -561,8 +811,9 @@ export default function ChatPage() {
           background-color: #F8F5F1;
           overflow: hidden;
           overscroll-behavior: none;
+          animation: chatEnter 0.12s ease-out;
         }
-        .send-btn { transition: background 0.2s, box-shadow 0.2s, transform 0.1s; }
+        .send-btn { transition: background 0.18s, box-shadow 0.18s, transform 0.1s; }
         .send-btn:active { transform: scale(0.92); }
         #chat-input:focus { outline: none; }
       `}</style>
@@ -597,7 +848,7 @@ export default function ChatPage() {
           boxShadow: '0 2px 10px rgba(0,0,0,0.025)' 
         }}>
           <button 
-            onClick={() => router.push('/matches')} 
+            onClick={handleBackToMatches} 
             style={{ 
               flexShrink: 0, 
               background: 'transparent', 
@@ -850,189 +1101,7 @@ export default function ChatPage() {
           )}
 
           {/* Messages */}
-          {messages.map((msg, i) => {
-            const isMe = msg.sender_id === myId;
-            const isTemp = typeof msg.id === 'string' && msg.id.startsWith('temp-');
-            const prevMsg = messages[i - 1];
-            const grouped = prevMsg && prevMsg.sender_id === msg.sender_id &&
-              (new Date(msg.created_at).getTime() - new Date(prevMsg.created_at).getTime()) < 60000;
-
-            const parsed = parseMessageContent(msg.content);
-            const isSticker = isStickerMsg(parsed.text);
-            const stickerUrl = isSticker ? parsed.text.replace('sticker:', '') : '';
-
-            return (
-              <div 
-                key={(msg as any).clientKey || msg.id} 
-                id={`msg-${msg.id}`} 
-                className="msg-bubble"
-                style={{ 
-                  display:'flex', 
-                  flexDirection:'column', 
-                  alignItems: isMe ? 'flex-end' : 'flex-start', 
-                  alignSelf: isMe ? 'flex-end' : 'flex-start', 
-                  maxWidth:'80%', 
-                  minWidth: 0,
-                  marginTop: grouped ? 2 : 10,
-                  position: 'relative',
-                  transform: swipedMessageId === msg.id ? `translate3d(${swipeOffset}px, 0, 0)` : 'none',
-                  transition: swipedMessageId === msg.id ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                  touchAction: 'pan-y'
-                }}
-                onTouchStart={(e) => {
-                  touchStartX.current = e.touches[0].clientX;
-                  touchStartY.current = e.touches[0].clientY;
-                  isSwiping.current = false;
-                }}
-                onTouchMove={(e) => {
-                  const deltaX = e.touches[0].clientX - touchStartX.current;
-                  const deltaY = e.touches[0].clientY - touchStartY.current;
-
-                  // If vertical scroll gesture, do not hijack or re-render!
-                  if (!isSwiping.current) {
-                    if (Math.abs(deltaY) > 8 && Math.abs(deltaY) >= Math.abs(deltaX)) {
-                      return;
-                    }
-                    if (deltaX > 20 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-                      isSwiping.current = true;
-                      setSwipedMessageId(msg.id);
-                    }
-                  }
-
-                  if (isSwiping.current && swipedMessageId === msg.id && deltaX > 0) {
-                    setSwipeOffset(Math.min(deltaX, 75));
-                  }
-                }}
-                onTouchEnd={() => {
-                  if (isSwiping.current && swipedMessageId === msg.id && swipeOffset > 50) {
-                    setReplyingTo(msg);
-                  }
-                  isSwiping.current = false;
-                  setSwipeOffset(0);
-                  setSwipedMessageId(null);
-                }}
-              >
-                {/* Swipe to reply helper icon */}
-                {swipedMessageId === msg.id && swipeOffset > 15 && (
-                  <div style={{
-                    position: 'absolute',
-                    left: -35,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    opacity: Math.min(1, swipeOffset / 50),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#FF5A36'
-                  }}>
-                    <Reply size={16} />
-                  </div>
-                )}
-
-                <div style={{
-                  padding: isSticker ? '0px' : '9.5px 14.5px',
-                  fontSize: 15,
-                  lineHeight: 1.45,
-                  maxWidth: '100%',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  borderRadius: isMe
-                    ? (grouped ? '18px 6px 6px 18px' : '20px 20px 6px 20px')
-                    : (grouped ? '6px 18px 18px 6px' : '20px 20px 20px 6px'),
-                  background: isSticker
-                    ? 'transparent'
-                    : isMe 
-                      ? '#FF5A36' 
-                      : '#FFFFFF',
-                  color: isMe ? '#FFFFFF' : '#111827',
-                  boxShadow: isSticker 
-                    ? 'none' 
-                    : isMe 
-                      ? '0 2px 10px rgba(255, 90, 54, 0.22)' 
-                      : '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)',
-                  border: 'none',
-                  overflowWrap: 'anywhere',
-                  wordBreak: 'break-word',
-                  opacity: isTemp ? 0.75 : 1,
-                  transition: 'opacity 0.2s',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}>
-                  {/* Reply Quote Block inside bubble */}
-                  {parsed.isReply && parsed.replyTo && (
-                    <div 
-                      onClick={() => {
-                        const el = document.getElementById(`msg-${parsed.replyTo.id}`);
-                        if (el) {
-                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          const originalBg = el.style.backgroundColor;
-                          el.style.backgroundColor = 'rgba(255, 90, 54, 0.25)';
-                          setTimeout(() => {
-                            el.style.backgroundColor = originalBg;
-                          }, 800);
-                        }
-                      }}
-                      style={{
-                        background: isMe ? 'rgba(0,0,0,0.14)' : '#F4F4F5',
-                        borderLeft: `3px solid ${isMe ? '#FFFFFF' : '#FF5A36'}`,
-                        borderRadius: 8,
-                        padding: '6px 10px',
-                        fontSize: 11,
-                        color: isMe ? '#F4F4F5' : '#4B5563',
-                        cursor: 'pointer',
-                        marginBottom: 4,
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 2
-                      }}
-                    >
-                      <span style={{ fontWeight: 800, fontSize: 10.5, color: isMe ? '#FFF2EB' : '#FF5A36', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
-                        {parsed.replyTo.senderName}
-                      </span>
-                      <span style={{ 
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        overflowWrap: 'anywhere',
-                        wordBreak: 'break-word',
-                        maxWidth: '100%',
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        lineHeight: 1.35
-                      }}>
-                        {parsed.replyTo.content}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Sticker or Message Text */}
-                  {isSticker ? (
-                    <img 
-                      src={stickerUrl} 
-                      alt="sticker" 
-                      style={{ width: 100, height: 100, objectFit: 'contain', display: 'block' }} 
-                    />
-                  ) : (
-                    <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', maxWidth: '100%' }}>
-                      {parsed.text}
-                    </span>
-                  )}
-                </div>
-                <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:3, paddingInline:2 }}>
-                  <span style={{ fontSize:10.5, color:'#8E8E93', fontWeight:600 }}>{fmt(msg.created_at)}</span>
-                  {isMe && <MessageTicks isTemp={isTemp} isRead={!!msg.read} />}
-                </div>
-              </div>
-            );
-          })}
+          {renderedMessages}
           <div style={{ height:4, flexShrink:0 }} />
         </div>
 
@@ -1182,9 +1251,11 @@ export default function ChatPage() {
             onChange={handleMsgChange}
             onKeyDown={handleKeyDown}
             placeholder="Write something sweet..."
-            rows={inputRows}
+            rows={1}
             style={{
               flex: 1,
+              height: 42,
+              minHeight: 42,
               background: '#F4F4F5',
               border: 'none',
               borderRadius: 22,
@@ -1196,15 +1267,10 @@ export default function ChatPage() {
               outline: 'none',
               resize: 'none',
               fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-              lineHeight: '1.45',
+              lineHeight: '22px',
               maxHeight: 96,
-              overflowY: inputRows >= 4 ? 'auto' : 'hidden',
+              overflowY: isInputScrollable ? 'auto' : 'hidden',
               boxShadow: 'none',
-            }}
-            onFocus={() => {
-              if (isNearBottomRef.current) {
-                setTimeout(() => scrollToBottom(true), 120);
-              }
             }}
           />
           <button
