@@ -86,16 +86,39 @@ export async function GET(req: NextRequest) {
       if (matchesError) throw matchesError;
 
       if (matchesData && matchesData.length > 0) {
+        const matchByPartnerId: Record<string, string> = {};
+        matchesData.forEach((m: any) => {
+          const pid = m.user1_id === userId ? m.user2_id : m.user1_id;
+          matchByPartnerId[pid] = m.id;
+        });
+
         const partnerIds = matchesData.map((m: any) => m.user1_id === userId ? m.user2_id : m.user1_id);
         const { data: partners, error: partnersError } = await adminClient
           .from('profiles')
-          .select('id, full_name, age, city, gender, prompts')
+          .select('id, full_name, age, city, gender, photos, prompts')
           .in('id', partnerIds);
 
         if (partnersError) throw partnersError;
-        return NextResponse.json({ matches: partners || [] });
+        const enrichedPartners = (partners || []).map((p: any) => ({
+          ...p,
+          match_id: matchByPartnerId[p.id] || null,
+        }));
+        return NextResponse.json({ matches: enrichedPartners });
       }
       return NextResponse.json({ matches: [] });
+    } else if (type === 'chat') {
+      const matchId = req.nextUrl.searchParams.get('matchId');
+      if (!matchId) return NextResponse.json({ error: 'Missing matchId' }, { status: 400 });
+
+      // Strictly read-only SELECT — never updates read status or touches user presence
+      const { data: messagesData, error: messagesError } = await adminClient
+        .from('messages')
+        .select('id, match_id, sender_id, content, read, created_at')
+        .eq('match_id', matchId)
+        .order('created_at', { ascending: true });
+
+      if (messagesError) throw messagesError;
+      return NextResponse.json({ messages: messagesData || [] });
     } else {
       const { data, error } = await adminClient
         .from('profiles')

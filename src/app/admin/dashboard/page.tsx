@@ -121,6 +121,15 @@ export default function AdminDashboard() {
   const [loadingMatches, setLoadingMatches] = useState(false);
   const [matches, setMatches] = useState<any[]>([]);
 
+  // Silent Read-Only Match Chat Inspector modal state
+  const [chatInspectModal, setChatInspectModal] = useState<{
+    matchId: string;
+    userA: any;
+    userB: any;
+  } | null>(null);
+  const [chatInspectMessages, setChatInspectMessages] = useState<any[]>([]);
+  const [loadingChatInspect, setLoadingChatInspect] = useState(false);
+
   // Bulk Email states
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
@@ -1237,6 +1246,41 @@ export default function AdminDashboard() {
     } finally {
       setLoadingMatches(false);
     }
+  };
+
+  const openSilentChatViewer = async (userA: any, partnerMatch: any) => {
+    if (!partnerMatch?.match_id) {
+      toast.error('Match ID not available for this conversation.');
+      return;
+    }
+    setChatInspectModal({ matchId: partnerMatch.match_id, userA, userB: partnerMatch });
+    setChatInspectMessages([]);
+    setLoadingChatInspect(true);
+    try {
+      const token = await getAdminToken();
+      const res = await fetch(`/api/admin-profiles?type=chat&matchId=${encodeURIComponent(partnerMatch.match_id)}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch chat');
+      setChatInspectMessages(data.messages || []);
+    } catch (err: any) {
+      toast.error('Could not load conversation: ' + (err.message || 'Error'));
+    } finally {
+      setLoadingChatInspect(false);
+    }
+  };
+
+  const parseInspectMessage = (content: string) => {
+    if (content && content.startsWith('{"replyTo":')) {
+      try {
+        const parsed = JSON.parse(content);
+        return { isReply: true, replyTo: parsed.replyTo, text: parsed.text || '' };
+      } catch {}
+    }
+    return { isReply: false, replyTo: null, text: content || '' };
   };
 
   const getFilteredArchiveRecipients = () => {
@@ -2734,13 +2778,49 @@ export default function AdminDashboard() {
                             <div>
                               <p style={{ fontSize: 13, color: '#374151', fontWeight: 600, marginBottom: 10 }}>
                                 Total Matches: <span style={{ color: '#FF6A39', fontSize: 14, fontWeight: 800 }}>{matches.length}</span>
+                                <span style={{ marginLeft: 8, fontSize: 11, color: '#6B7280', fontWeight: 500 }}>· Tap any match to view chats silently</span>
                               </p>
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                 {matches.map(m => (
-                                  <div key={m.id} style={{ background: '#FFF7F5', border: '1px solid rgba(255,106,57,0.15)', borderRadius: 10, padding: '6px 12px', fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#FF6A39' }} />
-                                    <span style={{ fontWeight: 700, color: '#111827' }}>{m.full_name}</span> ({m.gender}, {m.age}) · {m.city}
-                                  </div>
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => openSilentChatViewer(p, m)}
+                                    style={{
+                                      background: '#FFF7F5',
+                                      border: '1px solid rgba(255,106,57,0.22)',
+                                      borderRadius: 12,
+                                      padding: '7px 12px',
+                                      fontSize: 12,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 8,
+                                      cursor: 'pointer',
+                                      textAlign: 'left',
+                                      transition: 'all 0.15s ease'
+                                    }}
+                                  >
+                                    {m.photos?.[0] ? (
+                                      <img src={m.photos[0]} alt="" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                                    ) : (
+                                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#FF6A39', flexShrink: 0 }} />
+                                    )}
+                                    <span>
+                                      <span style={{ fontWeight: 700, color: '#111827' }}>{m.full_name}</span> ({m.gender}, {m.age}) · {m.city}
+                                    </span>
+                                    <span style={{
+                                      marginLeft: 2,
+                                      background: '#FF6A39',
+                                      color: 'white',
+                                      borderRadius: 999,
+                                      padding: '2px 8px',
+                                      fontSize: 10,
+                                      fontWeight: 800,
+                                      whiteSpace: 'nowrap'
+                                    }}>
+                                      View Chat
+                                    </span>
+                                  </button>
                                 ))}
                               </div>
                             </div>
@@ -3995,6 +4075,175 @@ export default function AdminDashboard() {
                   </a>
                 );
               })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========= SILENT READ-ONLY MATCH CHAT INSPECTOR MODAL ========= */}
+      {chatInspectModal && (
+        <div
+          onClick={() => setChatInspectModal(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999,
+            background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: '#F8F5F1',
+              borderRadius: 22,
+              maxWidth: 540,
+              width: '100%',
+              maxHeight: '88vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 24px 80px rgba(0,0,0,0.28)'
+            }}
+          >
+            {/* Header */}
+            <div style={{
+              background: 'white',
+              borderBottom: '1px solid #E5E7EB',
+              padding: '14px 18px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexShrink: 0
+            }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 800, color: '#111827' }}>
+                    {chatInspectModal.userA?.full_name || 'User'}
+                  </span>
+                  <span style={{ fontSize: 12, color: '#9CA3AF', fontWeight: 700 }}>↔</span>
+                  <span style={{ fontSize: 14.5, fontWeight: 800, color: '#FF5A36' }}>
+                    {chatInspectModal.userB?.full_name || 'Match'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: '#059669', fontWeight: 700, marginTop: 2, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Eye size={12} /> Silent Read-Only · Users are not notified &amp; read state is unchanged
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => openSilentChatViewer(chatInspectModal.userA, chatInspectModal.userB)}
+                  disabled={loadingChatInspect}
+                  title="Refresh conversation"
+                  style={{
+                    border: '1px solid #E5E7EB', background: '#F9FAFB', borderRadius: 8,
+                    padding: '6px 10px', fontSize: 12, fontWeight: 700, color: '#374151',
+                    cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4
+                  }}
+                >
+                  <RefreshCw size={12} className={loadingChatInspect ? 'animate-spin' : ''} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatInspectModal(null)}
+                  style={{
+                    border: 'none', background: '#F3F4F6', borderRadius: 8,
+                    padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#374151'
+                  }}
+                >
+                  ✕ Close
+                </button>
+              </div>
+            </div>
+
+            {/* Messages Feed */}
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '16px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              minHeight: 220
+            }}>
+              {loadingChatInspect ? (
+                <div style={{ padding: 48, textAlign: 'center', color: '#6B7280', fontSize: 13, fontWeight: 600 }}>
+                  Loading conversation silently...
+                </div>
+              ) : chatInspectMessages.length === 0 ? (
+                <div style={{ padding: 48, textAlign: 'center', color: '#9CA3AF', fontSize: 13, fontWeight: 600 }}>
+                  No messages exchanged between these two profiles yet.
+                </div>
+              ) : (
+                chatInspectMessages.map((msg) => {
+                  const isFromUserA = msg.sender_id === chatInspectModal.userA?.id;
+                  const senderName = isFromUserA
+                    ? (chatInspectModal.userA?.full_name || 'User A')
+                    : (chatInspectModal.userB?.full_name || 'User B');
+                  const parsed = parseInspectMessage(msg.content);
+                  const isSticker = parsed.text.startsWith('sticker:');
+                  const stickerUrl = isSticker ? parsed.text.replace('sticker:', '') : '';
+
+                  return (
+                    <div
+                      key={msg.id}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: isFromUserA ? 'flex-end' : 'flex-start',
+                        alignSelf: isFromUserA ? 'flex-end' : 'flex-start',
+                        maxWidth: '82%',
+                        minWidth: 0
+                      }}
+                    >
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#6B7280', marginBottom: 2, paddingInline: 4 }}>
+                        {senderName}
+                      </span>
+                      <div style={{
+                        padding: isSticker ? 0 : '9px 13px',
+                        borderRadius: isFromUserA ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                        background: isSticker ? 'transparent' : (isFromUserA ? '#FF5A36' : '#FFFFFF'),
+                        color: isFromUserA ? '#FFFFFF' : '#111827',
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        lineHeight: 1.4,
+                        boxShadow: isSticker ? 'none' : '0 1px 4px rgba(0,0,0,0.06)',
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                        maxWidth: '100%'
+                      }}>
+                        {parsed.isReply && parsed.replyTo && (
+                          <div style={{
+                            background: isFromUserA ? 'rgba(0,0,0,0.16)' : '#F3F4F6',
+                            borderLeft: `3px solid ${isFromUserA ? '#FFFFFF' : '#FF5A36'}`,
+                            borderRadius: 6,
+                            padding: '4px 8px',
+                            marginBottom: 4,
+                            fontSize: 11,
+                            color: isFromUserA ? '#F4F4F5' : '#4B5563'
+                          }}>
+                            <div style={{ fontWeight: 800, fontSize: 10 }}>{parsed.replyTo.senderName}</div>
+                            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>
+                              {parsed.replyTo.content}
+                            </div>
+                          </div>
+                        )}
+                        {isSticker ? (
+                          <img src={stickerUrl} alt="sticker" style={{ width: 84, height: 84, objectFit: 'contain', display: 'block' }} />
+                        ) : (
+                          <span>{parsed.text}</span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 10, color: '#9CA3AF', marginTop: 2, paddingInline: 4 }}>
+                        {new Date(msg.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {' · '}
+                        {msg.read ? 'Seen' : 'Unread'}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
