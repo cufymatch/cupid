@@ -13,8 +13,8 @@ public class CupidBootReceiver extends BroadcastReceiver {
             || "android.intent.action.QUICKBOOT_POWERON".equals(action)
             || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             
-            // Prime background alarm check immediately
-            CupidAlarmReceiver.scheduleNext(context.getApplicationContext(), 2000);
+            // Prime background alarm check safely without immediate wake storm
+            CupidAlarmReceiver.scheduleNext(context.getApplicationContext(), 30000);
 
             // Also try starting CupidPushService
             try {

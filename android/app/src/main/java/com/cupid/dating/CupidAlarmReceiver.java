@@ -104,11 +104,13 @@ public class CupidAlarmReceiver extends BroadcastReceiver {
                     wakeLock.acquire(15000); // 15 seconds max
                 }
 
-                checkUnreadAndNotify(appContext);
+                if (!MainActivity.isAppInForeground) {
+                    checkUnreadAndNotify(appContext);
+                }
             } catch (Exception ignored) {
             } finally {
-                // Schedule next alarm check (every 4 seconds for instant delivery even when closed)
-                scheduleNext(appContext, 4000);
+                // Schedule next alarm check every 2 minutes instead of 4 seconds to protect server quota
+                scheduleNext(appContext, 120000);
 
                 if (wakeLock != null && wakeLock.isHeld()) {
                     try {
@@ -124,7 +126,13 @@ public class CupidAlarmReceiver extends BroadcastReceiver {
 
     private void checkUnreadAndNotify(Context context) {
         try {
+            if (MainActivity.isAppInForeground) return;
             SharedPreferences prefs = context.getSharedPreferences("cupid_app_prefs", Context.MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long lastCheck = prefs.getLong("last_unread_check_ts", 0L);
+            if (now - lastCheck < 90000L) return;
+            prefs.edit().putLong("last_unread_check_ts", now).apply();
+
             String userId = prefs.getString("cupid_user_id", null);
 
             // Fallback: check cookie if not in SharedPreferences

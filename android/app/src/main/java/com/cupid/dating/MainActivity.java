@@ -79,7 +79,7 @@ public class MainActivity extends AppCompatActivity {
 
         prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
         CupidAlarmReceiver.ensureNotificationChannel(this);
-        CupidAlarmReceiver.scheduleNext(this, 1000);
+        CupidAlarmReceiver.scheduleNext(this, 60000);
         try {
             Intent serviceIntent = new Intent(this, CupidPushService.class);
             startService(serviceIntent);
@@ -158,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
                         Intent serviceIntent = new Intent(MainActivity.this, CupidPushService.class);
                         startService(serviceIntent);
                     } catch (Exception ignored) {}
-                    CupidAlarmReceiver.scheduleNext(MainActivity.this, 1000);
+                    CupidAlarmReceiver.scheduleNext(MainActivity.this, 60000);
                 }
             }
 
@@ -445,7 +445,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         isAppInForeground = false;
-        CupidAlarmReceiver.scheduleNext(this, 1000);
+        CupidAlarmReceiver.scheduleNext(this, 30000);
         android.webkit.CookieManager.getInstance().flush();
     }
 
@@ -528,7 +528,13 @@ public class MainActivity extends AppCompatActivity {
         notificationScheduler = Executors.newSingleThreadScheduledExecutor();
         notificationScheduler.scheduleWithFixedDelay(() -> {
             try {
+                if (isAppInForeground) return;
                 if (prefs == null) return;
+                long now = System.currentTimeMillis();
+                long lastCheck = prefs.getLong("last_unread_check_ts", 0L);
+                if (now - lastCheck < 90000L) return;
+                prefs.edit().putLong("last_unread_check_ts", now).apply();
+
                 String userId = prefs.getString("cupid_user_id", null);
 
                 // Fallback to cookie check if not in SharedPreferences yet
@@ -646,14 +652,14 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception e) {
                 // Silently handle offline/network issues
             }
-        }, 1, 4, TimeUnit.SECONDS);
+        }, 15, 120, TimeUnit.SECONDS);
     }
 
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        CupidAlarmReceiver.scheduleNext(this, 1000);
+        CupidAlarmReceiver.scheduleNext(this, 30000);
         android.webkit.CookieManager.getInstance().flush();
     }
 }

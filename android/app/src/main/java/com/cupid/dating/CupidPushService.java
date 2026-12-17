@@ -61,13 +61,13 @@ public class CupidPushService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         super.onTaskRemoved(rootIntent);
-        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 1000);
+        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 60000);
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 1000);
+        CupidAlarmReceiver.scheduleNext(getApplicationContext(), 60000);
     }
 
     public static void createNotificationChannel(Context context) {
@@ -98,13 +98,19 @@ public class CupidPushService extends Service {
         }
 
         scheduler = Executors.newSingleThreadScheduledExecutor();
-        // Poll every 3 seconds for fast, instant response even when app is closed/in background
-        scheduler.scheduleWithFixedDelay(this::checkUnreadNow, 1, 3, TimeUnit.SECONDS);
+        // Background check every 2 minutes (foreground uses in-app Supabase Realtime)
+        scheduler.scheduleWithFixedDelay(this::checkUnreadNow, 15, 120, TimeUnit.SECONDS);
     }
 
     public void checkUnreadNow() {
         try {
+            if (MainActivity.isAppInForeground) return;
             if (prefs == null) prefs = getSharedPreferences("cupid_app_prefs", MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long lastCheck = prefs.getLong("last_unread_check_ts", 0L);
+            if (now - lastCheck < 90000L) return;
+            prefs.edit().putLong("last_unread_check_ts", now).apply();
+
             String userId = prefs.getString("cupid_user_id", null);
 
             // Fallback to cookie check if not in SharedPreferences yet
