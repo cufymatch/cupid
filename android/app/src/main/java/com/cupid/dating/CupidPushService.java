@@ -115,7 +115,7 @@ public class CupidPushService extends Service {
 
             // Fallback to cookie check if not in SharedPreferences yet
             if (userId == null || userId.isEmpty()) {
-                String cookies = android.webkit.CookieManager.getInstance().getCookie("https://cupid-swipe.vercel.app");
+                String cookies = android.webkit.CookieManager.getInstance().getCookie("https://cupidswipe.in");
                 if (cookies != null) {
                     for (String c : cookies.split(";")) {
                         c = c.trim();
@@ -130,7 +130,7 @@ public class CupidPushService extends Service {
 
             if (userId == null || userId.isEmpty()) return;
 
-            URL url = new URL("https://cupid-swipe.vercel.app/api/check-unread?userId=" + userId);
+            URL url = new URL("https://cupidswipe.in/api/check-unread?userId=" + userId);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(6000);
@@ -257,7 +257,7 @@ public class CupidPushService extends Service {
 
             Intent intent = new Intent(this, MainActivity.class);
             if (url != null && !url.isEmpty()) {
-                intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
+                intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupidswipe.in" + url)));
             }
             intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 

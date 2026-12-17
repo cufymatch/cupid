@@ -189,7 +189,7 @@ export default function AdminDashboard() {
   }, [filter, genderTab, searchQuery, waGenderFilter, waSubFilter, waContactFilter, waSearchQuery]);
 
   const getWaLinkForUser = (profile: any) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
     if (isMale(profile?.gender) && profile?.status !== 'approved') {
       return `${origin}/payment`;
     }
@@ -971,7 +971,7 @@ export default function AdminDashboard() {
       if (email) {
         let subject = 'Important update regarding your Cupid Account ';
         let htmlBody = '';
-        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
         if (rejectReason === 'suspicious') {
           subject = 'Important update regarding your Cupid Account ';
           htmlBody = getSuspiciousProfileEmailHtml(name, origin);
@@ -1446,7 +1446,7 @@ export default function AdminDashboard() {
   };
 
   const copyWebhookUrl = () => {
-    const url = typeof window !== 'undefined' ? `${window.location.origin}/api/youpi/observer` : 'https://cupid-swipe.vercel.app/api/youpi/observer';
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/api/youpi/observer` : 'https://cupidswipe.in/api/youpi/observer';
     navigator.clipboard.writeText(url);
     setCopiedWebhook(true);
     toast.success('Observer Webhook URL copied!');
@@ -3013,7 +3013,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <div style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, color: '#0F172A', background: 'white', border: '1px solid #CBD5E1', borderRadius: 10, padding: '10px 14px', wordBreak: 'break-all' }}>
-                  https://cupid-swipe.vercel.app/api/youpi/observer
+                  https://cupidswipe.in/api/youpi/observer
                 </div>
               </div>
 
@@ -4253,7 +4253,7 @@ export default function AdminDashboard() {
 }
 
 // --- EmailJS Templates and Helper ---
-const getApprovalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getApprovalEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Welcome to Cupid! </h1>
@@ -4277,7 +4277,7 @@ const getApprovalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel
 </div>
 `;
 
-const getRenewalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getRenewalEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Renew Your Premium Access </h1>
@@ -4301,7 +4301,7 @@ const getRenewalEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.
 </div>
 `;
 
-const getVerificationEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getVerificationEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #065F46, #10B981); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Verified! </h1>
@@ -4330,7 +4330,7 @@ const getVerificationEmailHtml = (name: string, origin = 'https://cupid-swipe.ve
 </div>
 `;
 
-const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Almost There! </h1>
@@ -4362,7 +4362,7 @@ const getPaymentReminderEmailHtml = (name: string, origin = 'https://cupid-swipe
 </div>
 `;
 
-const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #7F1D1D, #DC2626); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Review Update </h1>
@@ -4389,7 +4389,7 @@ const getSuspiciousProfileEmailHtml = (name: string, origin = 'https://cupid-swi
 </div>
 `;
 
-const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #92400E, #F59E0B); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Profile Needs More Details </h1>
@@ -4421,7 +4421,7 @@ const getIncompleteProfileEmailHtml = (name: string, origin = 'https://cupid-swi
 </div>
 `;
 
-const getWrongPaymentEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getWrongPaymentEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Payment Proof Issue </h1>
@@ -4453,7 +4453,7 @@ const getWrongPaymentEmailHtml = (name: string, origin = 'https://cupid-swipe.ve
 </div>
 `;
 
-const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.05); background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #374151, #6B7280); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">Account Status Update</h1>
@@ -4480,7 +4480,7 @@ const getGeneralRejectionEmailHtml = (name: string, origin = 'https://cupid-swip
 </div>
 `;
 
-const getFakePhotosEmailHtml = (name: string, origin = 'https://cupid-swipe.vercel.app') => `
+const getFakePhotosEmailHtml = (name: string, origin = 'https://cupidswipe.in') => `
 <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
   <div style="background: linear-gradient(135deg, #581C3F, #FF6A39); padding: 40px 20px; text-align: center; color: white;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Please Upload Real Photos </h1>

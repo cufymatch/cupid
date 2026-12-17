@@ -48,7 +48,7 @@ const nextConfig = {
   },
   experimental: {
     serverActions: {
-      allowedOrigins: ["localhost:3000", "cupid-swipe.vercel.app", "*.lhr.life", "*.loca.lt"],
+      allowedOrigins: ["localhost:3000", "cupidswipe.in", "www.cupidswipe.in", "cupid-swipe.vercel.app", "*.lhr.life", "*.loca.lt"],
     },
   },
   async headers() {

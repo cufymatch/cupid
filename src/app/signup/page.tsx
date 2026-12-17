@@ -620,7 +620,7 @@ export default function SignupPage() {
   const handleGoogleSignIn = async () => {
     try {
       setGoogleLoading(true);
-      const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupid-swipe.vercel.app';
+      const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

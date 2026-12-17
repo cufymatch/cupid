@@ -56,7 +56,7 @@ public class MainActivity extends AppCompatActivity {
     public static volatile boolean isAppInForeground = false;
     public static volatile String activeChatUrl = null;
 
-    private static final String APP_URL = "https://cupid-swipe.vercel.app?source=native_app";
+    private static final String APP_URL = "https://cupidswipe.in?source=native_app";
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
     private static final int PERMISSIONS_REQUEST_CODE = 2001;
 
@@ -135,7 +135,7 @@ public class MainActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             cookieManager.setAcceptThirdPartyCookies(webView, true);
         }
-        cookieManager.setCookie("https://cupid-swipe.vercel.app", "is_cupid_native_app=true; path=/; max-age=31536000");
+        cookieManager.setCookie("https://cupidswipe.in", "is_cupid_native_app=true; path=/; max-age=31536000");
         cookieManager.flush();
 
         // Sanitize User-Agent: Strip WebView markers (; wv and Version/X.X) so Google OAuth allows login without 403 disallowed_useragent
@@ -239,11 +239,11 @@ public class MainActivity extends AppCompatActivity {
                 android.webkit.CookieManager.getInstance().flush();
 
                 // Save in-app location so reopening the app returns right back to this screen
-                if (url != null && url.startsWith("https://cupid-swipe.vercel.app")
+                if (url != null && url.startsWith("https://cupidswipe.in")
                         && !url.contains("/login") && !url.contains("/signup")
                         && !url.contains("/terms") && !url.contains("/privacy")
-                        && !url.equals("https://cupid-swipe.vercel.app/")
-                        && !url.equals("https://cupid-swipe.vercel.app/?source=native_app")) {
+                        && !url.equals("https://cupidswipe.in/")
+                        && !url.equals("https://cupidswipe.in/?source=native_app")) {
                     if (prefs != null) {
                         prefs.edit().putString("last_visited_url", url).apply();
                     }
@@ -341,7 +341,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Restore last in-app screen (e.g. /browse, /matches) or launch APP_URL
         String lastUrl = (prefs != null) ? prefs.getString("last_visited_url", null) : null;
-        String initialUrl = (lastUrl != null && !lastUrl.isEmpty() && lastUrl.startsWith("https://cupid-swipe.vercel.app")) ? lastUrl : APP_URL;
+        String initialUrl = (lastUrl != null && !lastUrl.isEmpty() && lastUrl.startsWith("https://cupidswipe.in")) ? lastUrl : APP_URL;
         webView.loadUrl(initialUrl);
     }
 
@@ -398,7 +398,7 @@ public class MainActivity extends AppCompatActivity {
         setIntent(intent);
         if (intent != null && intent.getData() != null) {
             String url = intent.getData().toString();
-            if (webView != null && url.startsWith("https://cupid-swipe.vercel.app")) {
+            if (webView != null && url.startsWith("https://cupidswipe.in")) {
                 webView.loadUrl(url);
             }
         }
@@ -477,7 +477,7 @@ public class MainActivity extends AppCompatActivity {
 
                 Intent intent = new Intent(MainActivity.this, MainActivity.class);
                 if (url != null && !url.isEmpty()) {
-                    intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupid-swipe.vercel.app" + url)));
+                    intent.setData(Uri.parse(url.startsWith("http") ? url : ("https://cupidswipe.in" + url)));
                 }
                 intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
@@ -539,7 +539,7 @@ public class MainActivity extends AppCompatActivity {
 
                 // Fallback to cookie check if not in SharedPreferences yet
                 if (userId == null || userId.isEmpty()) {
-                    String cookies = android.webkit.CookieManager.getInstance().getCookie("https://cupid-swipe.vercel.app");
+                    String cookies = android.webkit.CookieManager.getInstance().getCookie("https://cupidswipe.in");
                     if (cookies != null) {
                         for (String c : cookies.split(";")) {
                             c = c.trim();
@@ -554,7 +554,7 @@ public class MainActivity extends AppCompatActivity {
 
                 if (userId == null || userId.isEmpty()) return;
 
-                URL url = new URL("https://cupid-swipe.vercel.app/api/check-unread?userId=" + userId);
+                URL url = new URL("https://cupidswipe.in/api/check-unread?userId=" + userId);
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(8000);
