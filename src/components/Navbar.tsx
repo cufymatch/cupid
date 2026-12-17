@@ -83,8 +83,13 @@ export default function Navbar({ active }: NavProps) {
         }
       });
 
+      let notifTimer: any = null;
+      let lastNotifCheck = 0;
+
       // Check notifications function
       const checkNotifications = async () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        lastNotifCheck = Date.now();
         try {
           const [unreadRes, likesRes, matchesRes] = await Promise.all([
             supabase
@@ -124,28 +129,42 @@ export default function Navbar({ active }: NavProps) {
         }
       };
 
+      const scheduleCheckNotifications = () => {
+        const elapsed = Date.now() - lastNotifCheck;
+        if (elapsed >= 4000 && !notifTimer) {
+          checkNotifications();
+          return;
+        }
+        if (!notifTimer) {
+          notifTimer = setTimeout(() => {
+            notifTimer = null;
+            checkNotifications();
+          }, Math.max(500, 4000 - elapsed));
+        }
+      };
+
       await checkNotifications();
 
-      // Subscribe to real-time message changes
+      // Subscribe to real-time message changes (throttled to avoid multi-user query storms)
       msgSub = supabase
         .channel('nav-messages')
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'messages' },
           () => {
-            checkNotifications();
+            scheduleCheckNotifications();
           }
         )
         .subscribe();
 
-      // Subscribe to real-time likes changes
+      // Subscribe only to likes targeting this user
       likeSub = supabase
         .channel('nav-likes')
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'likes' },
+          { event: '*', schema: 'public', table: 'likes', filter: `to_user_id=eq.${user.id}` },
           () => {
-            checkNotifications();
+            scheduleCheckNotifications();
           }
         )
         .subscribe();

@@ -34,10 +34,18 @@ import android.provider.Settings;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import android.content.pm.PackageInfo;
+import android.os.Environment;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -343,6 +351,9 @@ public class MainActivity extends AppCompatActivity {
         String lastUrl = (prefs != null) ? prefs.getString("last_visited_url", null) : null;
         String initialUrl = (lastUrl != null && !lastUrl.isEmpty() && lastUrl.startsWith("https://cupidswipe.in")) ? lastUrl : APP_URL;
         webView.loadUrl(initialUrl);
+
+        // Check once every 4 hours for any newer native APK release without forcing manual reinstalls
+        checkForNativeAppUpdate();
     }
 
     private static final String NOTIF_CHANNEL_ID = "cupid_alerts_v4";
@@ -655,6 +666,123 @@ public class MainActivity extends AppCompatActivity {
         }, 15, 120, TimeUnit.SECONDS);
     }
 
+
+    private void checkForNativeAppUpdate() {
+        try {
+            if (prefs == null) return;
+            long now = System.currentTimeMillis();
+            long lastCheck = prefs.getLong("last_update_check_ts", 0L);
+            if (now - lastCheck < 4L * 60L * 60L * 1000L) return;
+            prefs.edit().putLong("last_update_check_ts", now).apply();
+
+            Executors.newSingleThreadExecutor().execute(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    int currentCode = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                        ? (int) pInfo.getLongVersionCode()
+                        : pInfo.versionCode;
+
+                    URL url = new URL("https://cupidswipe.in/version.json?t=" + System.currentTimeMillis());
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(6000);
+
+                    if (conn.getResponseCode() == 200) {
+                        BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                        StringBuilder sb = new StringBuilder();
+                        String line;
+                        while ((line = reader.readLine()) != null) sb.append(line);
+                        reader.close();
+
+                        JSONObject json = new JSONObject(sb.toString());
+                        int remoteCode = json.optInt("versionCode", currentCode);
+                        String remoteName = json.optString("versionName", "");
+                        String apkUrl = json.optString("apkUrl", "https://cupidswipe.in/cupid.apk");
+                        boolean forceUpdate = json.optBoolean("forceUpdate", false);
+                        String notes = json.optString("notes", "Bug fixes and smoother performance.");
+
+                        if (remoteCode > currentCode && !isFinishing()) {
+                            runOnUiThread(() -> {
+                                if (isFinishing()) return;
+                                AlertDialog.Builder builder = new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Cupid Update Available" + (remoteName.isEmpty() ? "" : " (v" + remoteName + ")"))
+                                    .setMessage(notes + "\n\nTap Update to install in-place without losing your login.")
+                                    .setPositiveButton("Update Now", (d, w) -> downloadAndInstallApk(apkUrl))
+                                    .setCancelable(!forceUpdate);
+                                if (!forceUpdate) {
+                                    builder.setNegativeButton("Later", null);
+                                }
+                                builder.show();
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void downloadAndInstallApk(String apkUrl) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Please allow Cupid to install app updates, then tap Update again.", Toast.LENGTH_LONG).show();
+            try {
+                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                startActivity(permIntent);
+            } catch (Exception ignored) {}
+            return;
+        }
+
+        Toast.makeText(this, "Downloading Cupid update...", Toast.LENGTH_SHORT).show();
+        Executors.newSingleThreadExecutor().execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(apkUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+
+                if (conn.getResponseCode() == 200) {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) dir = getCacheDir();
+                    if (!dir.exists()) dir.mkdirs();
+                    File outFile = new File(dir, "cupid-update.apk");
+
+                    try (InputStream is = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(outFile)) {
+                        byte[] buf = new byte[8192];
+                        int len;
+                        while ((len = is.read(buf)) != -1) {
+                            fos.write(buf, 0, len);
+                        }
+                        fos.flush();
+                    }
+                    runOnUiThread(() -> launchApkInstaller(outFile));
+                } else {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Update download failed. Try again later.", Toast.LENGTH_SHORT).show());
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Update download failed. Check internet.", Toast.LENGTH_SHORT).show());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        try {
+            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(installIntent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not launch installer.", Toast.LENGTH_SHORT).show();
+        }
+    }
 
     @Override
     protected void onDestroy() {

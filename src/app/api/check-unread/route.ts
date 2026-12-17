@@ -7,7 +7,7 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
 // Coalesce/cache rapid polling from older APKs to protect server CPU & DB quota
 const unreadCache = new Map<string, { ts: number; payload: any }>();
-const CACHE_TTL_MS = 25_000;
+const CACHE_TTL_MS = 45_000;
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     if (cached && now - cached.ts < CACHE_TTL_MS) {
       return NextResponse.json(cached.payload, {
         headers: {
-          'Cache-Control': 'public, s-maxage=25, stale-while-revalidate=30',
+          'Cache-Control': 'public, s-maxage=45, stale-while-revalidate=60',
         },
       });
     }

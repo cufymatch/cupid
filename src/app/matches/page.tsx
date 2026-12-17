@@ -400,7 +400,7 @@ export default function MatchesPage() {
     const scheduleLoadData = () => {
       const now = Date.now();
       const elapsed = now - lastLoadTimeRef.current;
-      if (elapsed >= 1500 && !loadThrottleTimerRef.current) {
+      if (elapsed >= 3500 && !loadThrottleTimerRef.current) {
         lastLoadTimeRef.current = now;
         loadData();
         return;
@@ -410,7 +410,7 @@ export default function MatchesPage() {
           loadThrottleTimerRef.current = null;
           lastLoadTimeRef.current = Date.now();
           loadData();
-        }, Math.max(250, 1500 - elapsed));
+        }, Math.max(500, 3500 - elapsed));
       }
     };
 
@@ -502,10 +502,12 @@ export default function MatchesPage() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Periodic gentle refresh every 12 seconds to keep chats live
+    // Periodic gentle refresh every 45 seconds (only while tab/app is visible)
     const intervalTimer = setInterval(() => {
-      scheduleLoadData();
-    }, 12000);
+      if (document.visibilityState === 'visible') {
+        scheduleLoadData();
+      }
+    }, 45000);
 
     // 2. Fetch fresh data in the background
     lastLoadTimeRef.current = Date.now();
