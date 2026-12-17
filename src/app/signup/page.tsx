@@ -1005,7 +1005,7 @@ export default function SignupPage() {
         } else {
           const ext = item.name.split('.').pop();
           const path = `${uid}/${Date.now()}.${ext}`;
-          const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, item);
+          const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, item, { cacheControl: '31536000', upsert: false });
           if (upErr) throw upErr;
           const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
           uploadedUrls.push(urlData.publicUrl);
@@ -1017,7 +1017,7 @@ export default function SignupPage() {
         try {
           const vExt = (voiceData.blob.type && voiceData.blob.type.includes('mp4')) ? 'm4a' : 'webm';
           const vPath = `${uid}/voice_${Date.now()}.${vExt}`;
-          const { error: vUpErr } = await supabase.storage.from('profile-photos').upload(vPath, voiceData.blob);
+          const { error: vUpErr } = await supabase.storage.from('profile-photos').upload(vPath, voiceData.blob, { cacheControl: '31536000', upsert: false });
           if (!vUpErr) {
             const { data: vUrlData } = supabase.storage.from('profile-photos').getPublicUrl(vPath);
             voicePromptUrl = vUrlData.publicUrl;

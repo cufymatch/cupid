@@ -131,7 +131,7 @@ export default function Navbar({ active }: NavProps) {
 
       const scheduleCheckNotifications = () => {
         const elapsed = Date.now() - lastNotifCheck;
-        if (elapsed >= 4000 && !notifTimer) {
+        if (elapsed >= 12000 && !notifTimer) {
           checkNotifications();
           return;
         }
@@ -139,19 +139,20 @@ export default function Navbar({ active }: NavProps) {
           notifTimer = setTimeout(() => {
             notifTimer = null;
             checkNotifications();
-          }, Math.max(500, 4000 - elapsed));
+          }, Math.max(1000, 12000 - elapsed));
         }
       };
 
       await checkNotifications();
 
-      // Subscribe to real-time message changes (throttled to avoid multi-user query storms)
+      // Subscribe to real-time message changes (throttled 12s to avoid multi-user query storms)
       msgSub = supabase
         .channel('nav-messages')
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'messages' },
-          () => {
+          (payload: any) => {
+            if (payload?.new?.sender_id === user.id) return;
             scheduleCheckNotifications();
           }
         )

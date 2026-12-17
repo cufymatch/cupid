@@ -92,6 +92,8 @@ export default function MatchesPage() {
   const loadThrottleTimerRef = useRef<any>(null);
   const lastLoadTimeRef = useRef<number>(0);
   const prefetchedMessagesMapRef = useRef<{ [matchId: string]: any[] }>({});
+  const myUserIdRef = useRef<string>('');
+  const myMatchIdsRef = useRef<Set<string>>(new Set());
 
   const loadData = async () => {
     try {
@@ -113,6 +115,7 @@ export default function MatchesPage() {
       }
 
       const user = sessionUser;
+      myUserIdRef.current = user.id;
       setMyId(user.id);
       setAuthVerified(true);
 
@@ -152,6 +155,7 @@ export default function MatchesPage() {
       const likerIds = rawLikes.map((l: any) => l.from_user_id);
       const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
       const matchIds = rawMatches.map((m: any) => m.id);
+      myMatchIdsRef.current = new Set(matchIds);
 
       // Fetch latest messages, unread counts accurately per match, and profiles in parallel
       const msgFetchLimit = Math.max(120, matchIds.length * 20);
@@ -515,9 +519,21 @@ export default function MatchesPage() {
 
     const dbSub = supabase
       .channel('matches-db-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => scheduleLoadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => scheduleLoadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => scheduleLoadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, (payload: any) => {
+        const row = payload?.new || payload?.old;
+        if (row && myUserIdRef.current && row.user1_id !== myUserIdRef.current && row.user2_id !== myUserIdRef.current) return;
+        scheduleLoadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, (payload: any) => {
+        const row = payload?.new || payload?.old;
+        if (row && myUserIdRef.current && row.to_user_id !== myUserIdRef.current && row.from_user_id !== myUserIdRef.current) return;
+        scheduleLoadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload: any) => {
+        const matchRowId = payload?.new?.match_id || payload?.old?.match_id;
+        if (matchRowId && myMatchIdsRef.current.size > 0 && !myMatchIdsRef.current.has(matchRowId)) return;
+        scheduleLoadData();
+      })
       .subscribe();
 
     let presenceChannel: any;

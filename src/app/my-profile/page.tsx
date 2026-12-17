@@ -440,7 +440,7 @@ export default function MyProfilePage() {
     setSubmittingVerification(true);
     try {
       const path = `${profile.id}/verification_${Date.now()}.webm`;
-      const { error: upError } = await supabase.storage.from('verification-videos').upload(path, recordedBlob);
+      const { error: upError } = await supabase.storage.from('verification-videos').upload(path, recordedBlob, { cacheControl: '31536000', upsert: false });
       if (upError) throw upError;
 
       const { data: publicUrlData } = supabase.storage.from('verification-videos').getPublicUrl(path);
@@ -497,7 +497,7 @@ export default function MyProfilePage() {
     try {
       const ext = croppedFile.name.split('.').pop() || 'jpg';
       const path = `${profile.id}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, croppedFile);
+      const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, croppedFile, { cacheControl: '31536000', upsert: false });
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
 
