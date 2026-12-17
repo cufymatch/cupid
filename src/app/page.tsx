@@ -339,6 +339,18 @@ export default function LandingPage() {
     let mounted = true;
     const checkAuth = async () => {
       try {
+        if (typeof window !== 'undefined') {
+          const urlParams = new URLSearchParams(window.location.search);
+          const oauthCode = urlParams.get('code');
+          if (oauthCode) {
+            try {
+              await supabase.auth.exchangeCodeForSession(oauthCode);
+            } catch {}
+            urlParams.delete('code');
+            const cleanSearch = urlParams.toString();
+            window.history.replaceState({}, '', window.location.pathname + (cleanSearch ? `?${cleanSearch}` : ''));
+          }
+        }
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user || !mounted) {
           if (mounted) setCheckingAuth(false);

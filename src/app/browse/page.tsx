@@ -280,6 +280,19 @@ export default function BrowsePage() {
     // 2. Perform full database refresh in the background
     (async () => {
       try {
+        if (typeof window !== 'undefined') {
+          const urlParams = new URLSearchParams(window.location.search);
+          const oauthCode = urlParams.get('code');
+          if (oauthCode) {
+            try {
+              await supabase.auth.exchangeCodeForSession(oauthCode);
+            } catch {}
+            urlParams.delete('code');
+            const cleanSearch = urlParams.toString();
+            window.history.replaceState({}, '', window.location.pathname + (cleanSearch ? `?${cleanSearch}` : ''));
+          }
+        }
+
         let sessionUser = null;
         try {
           const { data: { session } } = await supabase.auth.getSession();

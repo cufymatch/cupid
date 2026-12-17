@@ -81,6 +81,9 @@ export type Like = {
 export function hasStoredSession(): boolean {
   if (typeof window === 'undefined') return false;
   try {
+    if (window.location.search.includes('code=') || window.location.hash.includes('access_token=')) {
+      return true;
+    }
     if (document.cookie && /(?:^|;\s*)sb-[^=]*-auth-token(?:\.\d+)?=/.test(document.cookie)) {
       return true;
     }

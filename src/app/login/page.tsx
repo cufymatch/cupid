@@ -113,6 +113,17 @@ export default function LoginPage() {
     let mounted = true;
     const checkAuth = async () => {
       try {
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const oauthErr = params.get('error');
+          if (oauthErr === 'deleted') {
+            toast.error('This account has been deleted.');
+            window.history.replaceState({}, '', '/login');
+          } else if (oauthErr === 'oauth_exchange' || oauthErr === 'missing_code') {
+            toast.error('Google sign-in could not complete. Please try again.');
+            window.history.replaceState({}, '', '/login');
+          }
+        }
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user && mounted) {
           router.replace('/browse');
@@ -216,7 +227,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${redirectOrigin}/browse`,
+          redirectTo: `${redirectOrigin}/auth/callback`,
           queryParams: {
             access_type: 'offline',
             prompt: 'consent'
