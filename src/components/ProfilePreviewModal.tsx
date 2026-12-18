@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft, MapPin, Briefcase, GraduationCap, ShieldCheck, Edit3 } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import SmoothImage from '@/components/SmoothImage';
+import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { useRouter } from 'next/navigation';
 
 interface ProfilePreviewModalProps {
@@ -19,13 +20,11 @@ export default function ProfilePreviewModal({
 }: ProfilePreviewModalProps) {
   const router = useRouter();
 
-  if (!isOpen || !profile) return null;
-
-  const voiceUrl = profile.prompts?.find((p: any) => p.question === '_metadata_voice_url')?.answer;
-  const voiceQ = profile.prompts?.find((p: any) => p.question === '_metadata_voice_prompt')?.answer || 'Voice prompt';
-  const voiceDur = profile.prompts?.find((p: any) => p.question === '_metadata_voice_duration')?.answer || '0:15';
-  const regularPrompts = profile.prompts?.filter((p: any) => p.answer && !p.question.startsWith('_metadata_')) || [];
-  const photos = profile.photos || [];
+  const voiceUrl = profile?.prompts?.find((p: any) => p.question === '_metadata_voice_url')?.answer;
+  const voiceQ = profile?.prompts?.find((p: any) => p.question === '_metadata_voice_prompt')?.answer || 'Voice prompt';
+  const voiceDur = profile?.prompts?.find((p: any) => p.question === '_metadata_voice_duration')?.answer || '0:15';
+  const regularPrompts = profile?.prompts?.filter((p: any) => p.answer && !p.question.startsWith('_metadata_')) || [];
+  const photos = profile?.photos || [];
 
   const getPhotoUrl = (p: any) => {
     if (!p) return '';
@@ -39,16 +38,25 @@ export default function ProfilePreviewModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[1000010] flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-hidden">
+      {isOpen && profile && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-md bg-[#FCFBF7] rounded-[32px] border border-black/10 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+          onClick={onClose}
+          className="fixed inset-0 z-[1000010] flex items-center justify-center bg-black/75 p-3 sm:p-6 overflow-hidden overscroll-contain"
         >
-          {/* Header */}
-          <div className="w-full px-5 py-4 border-b border-black/8 bg-white/90 backdrop-blur-md flex items-center justify-between flex-shrink-0">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 14 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-[#FCFBF7] rounded-[32px] border border-black/10 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+          >
+            {/* Header */}
+            <div className="w-full px-5 py-4 border-b border-black/8 bg-white/95 flex items-center justify-between flex-shrink-0">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6A39] uppercase tracking-wider">
                 <ShieldCheck size={14} /> Profile Preview
@@ -67,7 +75,7 @@ export default function ProfilePreviewModal({
           </div>
 
           {/* Scrollable Feed Card */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 scroll-smooth">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 scroll-smooth">
             {/* 1. Main Cover Photo */}
             <div className="w-full aspect-[4/5] min-h-[340px] max-h-[400px] rounded-[24px] overflow-hidden relative shadow-md bg-neutral-200">
               {photos[0] ? (
@@ -276,13 +284,14 @@ export default function ProfilePreviewModal({
             </button>
             <button
               onClick={onClose}
-              className="h-12 px-5 rounded-2xl bg-black/5 hover:bg-black/10 text-xs font-bold text-[#1C1917] cursor-pointer"
+              className="cupid-press h-12 px-5 rounded-2xl bg-black/5 hover:bg-black/10 text-xs font-bold text-[#1C1917] cursor-pointer"
             >
               Done
             </button>
           </div>
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 }

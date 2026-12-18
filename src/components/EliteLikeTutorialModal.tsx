@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { X, Check, Flame } from 'lucide-react';
 
 interface EliteLikeTutorialModalProps {
@@ -14,8 +15,6 @@ export default function EliteLikeTutorialModal({
   onClose,
   userId,
 }: EliteLikeTutorialModalProps) {
-  if (!isOpen) return null;
-
   const handleGotIt = () => {
     try {
       if (userId) {
@@ -28,28 +27,32 @@ export default function EliteLikeTutorialModal({
 
   return (
     <AnimatePresence>
-      <div 
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 1000020,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'rgba(0, 0, 0, 0.65)',
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          padding: 20,
-          overflow: 'hidden',
-        }}
-        onClick={handleGotIt}
-      >
+      {isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          onClick={(e) => e.stopPropagation()}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000020,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            padding: 20,
+            overflow: 'hidden',
+            overscrollBehavior: 'contain',
+          }}
+          onClick={handleGotIt}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            onClick={(e) => e.stopPropagation()}
           style={{
             position: 'relative',
             width: '100%',
@@ -284,8 +287,9 @@ export default function EliteLikeTutorialModal({
           >
             Got it, let's go
           </button>
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 }

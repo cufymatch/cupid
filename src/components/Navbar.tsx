@@ -317,6 +317,7 @@ export default function Navbar({ active }: NavProps) {
                 href={href}
                 onClick={(e) => handleNavClick(e, key, href)}
                 onMouseEnter={() => router.prefetch(href)}
+                className="cupid-press"
                 style={{
                   textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 7,
                   padding: '8px 16px', borderRadius: 12,
@@ -324,7 +325,7 @@ export default function Navbar({ active }: NavProps) {
                   color: isActive ? '#FF6A39' : '#6B7280',
                   fontSize: 14, fontWeight: 700,
                   border: isActive ? '1px solid rgba(255,106,57,0.2)' : '1px solid transparent',
-                  transition: 'all 0.18s',
+                  transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out)',
                 }}
               >
                 <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -366,6 +367,7 @@ export default function Navbar({ active }: NavProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {/* Preferences Button */}
           <button
+            className="cupid-press"
             onClick={handleOpenPreferences}
             title="Preferences & Filters"
             style={{
@@ -379,16 +381,8 @@ export default function Navbar({ active }: NavProps) {
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'all 0.18s ease',
+              transition: 'transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)',
               boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-            }}
-            onMouseEnter={e => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,106,57,0.4)';
-              (e.currentTarget as HTMLButtonElement).style.color = '#FF6A39';
-            }}
-            onMouseLeave={e => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(28,25,23,0.1)';
-              (e.currentTarget as HTMLButtonElement).style.color = '#374151';
             }}
           >
             <SlidersHorizontal size={18} strokeWidth={2.2} />
@@ -396,6 +390,7 @@ export default function Navbar({ active }: NavProps) {
 
           {/* Notifications Bell */}
           <Link
+            className="cupid-press"
             href="/matches?tab=likes"
             title="Notifications & Likes"
             style={{
@@ -410,16 +405,8 @@ export default function Navbar({ active }: NavProps) {
               justifyContent: 'center',
               position: 'relative',
               textDecoration: 'none',
-              transition: 'all 0.18s ease',
+              transition: 'transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)',
               boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-            }}
-            onMouseEnter={e => {
-              (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,106,57,0.4)';
-              (e.currentTarget as HTMLElement).style.color = '#FF6A39';
-            }}
-            onMouseLeave={e => {
-              (e.currentTarget as HTMLElement).style.borderColor = 'rgba(28,25,23,0.1)';
-              (e.currentTarget as HTMLElement).style.color = '#374151';
             }}
           >
             <Bell size={18} strokeWidth={2.2} />
@@ -441,6 +428,7 @@ export default function Navbar({ active }: NavProps) {
 
           {/* User Profile Avatar (Click to Preview Profile) */}
           <button
+            className="cupid-press"
             onClick={() => setShowProfilePreview(true)}
             title="Click to Preview Your Profile"
             style={{
@@ -457,13 +445,7 @@ export default function Navbar({ active }: NavProps) {
               justifyContent: 'center',
               position: 'relative',
               boxShadow: '0 3px 10px rgba(255,106,57,0.22)',
-              transition: 'transform 0.18s ease',
-            }}
-            onMouseEnter={e => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.06)';
-            }}
-            onMouseLeave={e => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)';
+              transition: 'transform var(--motion-fast) var(--ease-out)',
             }}
           >
             {myProfile?.photos?.[0] ? (
@@ -480,14 +462,12 @@ export default function Navbar({ active }: NavProps) {
 
           {/* Desktop Logout Button */}
           <div className="nav-desktop-logout">
-            <button onClick={signOut} style={{
+            <button className="cupid-press" onClick={signOut} style={{
               background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: 10,
               padding: '8px 14px', color: '#6B7280', cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500,
-              transition: 'all 0.18s',
-            }}
-              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = '#FF6A39'; (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,106,57,0.3)'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = '#6B7280'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#E5E7EB'; }}>
+              transition: 'transform var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)',
+            }}>
               <LogOut size={14} />
             </button>
           </div>
@@ -519,10 +499,11 @@ export default function Navbar({ active }: NavProps) {
               href={href}
               onClick={(e) => handleNavClick(e, key, href)}
               onMouseEnter={() => router.prefetch(href)}
+              className="cupid-press"
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                 textDecoration: 'none', color: isActive ? '#FF6A39' : '#8C786E',
-                transition: 'all 0.18s ease',
+                transition: 'transform var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out)',
                 transform: isActive ? 'scale(1.05)' : 'scale(1)',
                 padding: '6px 12px', borderRadius: 16,
                 background: isActive ? 'rgba(255,106,57,0.1)' : 'transparent',
@@ -541,7 +522,7 @@ export default function Navbar({ active }: NavProps) {
                     justifyContent: 'center',
                     background: isActive ? 'rgba(255,106,57,0.15)' : 'transparent',
                     boxShadow: isActive ? '0 2px 8px rgba(255,106,57,0.25)' : 'none',
-                    transition: 'all 0.18s ease',
+                    transition: 'background-color var(--motion-base) var(--ease-out)',
                   }}>
                     <img
                       src="/logo.png"
@@ -552,7 +533,7 @@ export default function Navbar({ active }: NavProps) {
                         borderRadius: 7,
                         objectFit: 'contain',
                         filter: isActive ? 'none' : 'grayscale(50%) opacity(0.75)',
-                        transition: 'all 0.18s ease',
+                        transition: 'opacity var(--motion-base) var(--ease-out), filter var(--motion-base) var(--ease-out)',
                       }}
                     />
                   </div>

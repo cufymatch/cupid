@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight, MessageSquare } from 'lucide-react';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
+import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from '@/lib/motion';
 
 interface MatchModalProps {
   isOpen: boolean;
@@ -174,31 +175,27 @@ export default function MatchModal({
     }
   }, [isOpen, matchedProfile, firstName, matchId]);
 
-  if (!isOpen || !matchedProfile) return null;
-
-  const handleSendMessage = () => {
-    onClose();
-    if (matchId) {
-      router.push(`/chat/${matchId}`);
-    } else {
-      router.push('/matches');
-    }
-  };
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/75 overflow-y-auto">
-        {/* Soft Ambient Warm Glow */}
-        <div className="absolute inset-0 bg-radial from-[#FF6A39]/20 via-transparent to-transparent pointer-events-none" />
-
+      {isOpen && matchedProfile && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 18 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.94, y: 18 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          style={{ willChange: 'transform, opacity', backfaceVisibility: 'hidden' }}
-          className="relative w-full max-w-[360px] sm:max-w-[400px] bg-[#FCFBF7] rounded-[38px] sm:rounded-[44px] px-6 py-8 sm:px-8 sm:py-9 border border-black/10 shadow-[0_32px_90px_rgba(28,25,23,0.38)] flex flex-col items-center text-center overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/75 overflow-y-auto overscroll-contain"
         >
+          {/* Soft Ambient Warm Glow */}
+          <div className="absolute inset-0 bg-radial from-[#FF6A39]/20 via-transparent to-transparent pointer-events-none" />
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            style={{ backfaceVisibility: 'hidden' }}
+            className="relative w-full max-w-[360px] sm:max-w-[400px] bg-[#FCFBF7] rounded-[38px] sm:rounded-[44px] px-6 py-8 sm:px-8 sm:py-9 border border-black/10 shadow-[0_32px_90px_rgba(28,25,23,0.38)] flex flex-col items-center text-center overflow-hidden"
+          >
           {/* Subtle Warm Background Gradient Accent inside card */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[280px] h-[220px] bg-gradient-to-b from-[#FF6A39]/10 via-[#FFB88C]/6 to-transparent blur-2xl pointer-events-none" />
 
@@ -296,8 +293,12 @@ export default function MatchModal({
             className="w-full mt-6 sm:mt-7 flex flex-col gap-2.5"
           >
             <button
-              onClick={handleSendMessage}
-              className="w-full h-[54px] sm:h-[58px] rounded-full text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(255,90,38,0.36)] transition-all active:scale-[0.98] hover:brightness-105 cursor-pointer font-sans"
+              onClick={() => {
+                onClose();
+                if (matchId) router.push(`/chat/${matchId}`);
+                else router.push('/matches');
+              }}
+              className="cupid-press w-full h-[54px] sm:h-[58px] rounded-full text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(255,90,38,0.36)] hover:brightness-105 cursor-pointer font-sans"
               style={{
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
               }}
@@ -308,13 +309,14 @@ export default function MatchModal({
 
             <button
               onClick={onClose}
-              className="w-full py-2.5 text-xs font-bold text-[#1C1917]/50 hover:text-[#1C1917] tracking-wider uppercase transition-colors cursor-pointer"
+              className="cupid-press w-full py-2.5 text-xs font-bold text-[#1C1917]/50 hover:text-[#1C1917] tracking-wider uppercase cursor-pointer"
             >
               Keep Swiping
             </button>
           </motion.div>
         </motion.div>
-      </div>
+        </motion.div>
+      )}
     </AnimatePresence>
   );
 }

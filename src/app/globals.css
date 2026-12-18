@@ -12,6 +12,10 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --cupid-gradient-primary: linear-gradient(135deg, #FF7E53 0%, #FF5A26 100%);
   --cupid-gradient-warm: linear-gradient(135deg, #581C3F 0%, #FF6A39 100%);
+  --motion-fast: 120ms;
+  --motion-base: 220ms;
+  --motion-slow: 350ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -800,9 +804,58 @@ textarea::-webkit-scrollbar-thumb:hover {
 }
 
 .cupid-tab-enter {
-  animation: cupidTabEnter 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: cupidTabEnter var(--motion-base) var(--ease-out) both;
   backface-visibility: hidden;
+}
+
+@keyframes cupidStaggerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cupid-stagger-item {
+  animation: cupidStaggerIn var(--motion-base) var(--ease-out) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 30ms);
+}
+
+.cupid-press {
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.cupid-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cupid-card-hover {
+    transition: transform var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out);
+  }
+  .cupid-card-hover:hover {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cupid-tab-enter, .cupid-stagger-item {
+    animation: cupidReducedFade 120ms ease-out both !important;
+  }
+}
+
+@keyframes cupidReducedFade {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
 }
 
 @keyframes cupidShimmer {

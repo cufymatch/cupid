@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { X, ArrowLeft, MapPin, Check, ShieldCheck, Mic, Sparkles } from 'lucide-react';
 
 export interface PreferencesFilters {
@@ -91,8 +92,6 @@ export default function PreferencesModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   // Percentage calculations for dual age slider (18 - 60)
   const minAgePct = Math.max(0, Math.min(100, ((minAge - 18) / (60 - 18)) * 100));
   const maxAgePct = Math.max(0, Math.min(100, ((maxAge - 18) / (60 - 18)) * 100));
@@ -153,14 +152,14 @@ export default function PreferencesModal({
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 15 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          exit={{ opacity: 0, y: 12 }}
+          transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
           className="fixed inset-0 z-[10000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden"
         >
           {/* ─── Top Sticky Header Bar with Sleek Back Arrow ─── */}
-          <header className="w-full h-16 px-4 sm:px-6 border-b border-black/8 bg-white/95 backdrop-blur-md flex items-center justify-between flex-shrink-0 z-20">
+          <header className="w-full h-16 px-4 sm:px-6 border-b border-black/8 bg-white/95 flex items-center justify-between flex-shrink-0 z-20">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -191,7 +190,7 @@ export default function PreferencesModal({
           </header>
 
         {/* ─── Scrollable Filter Content ─── */}
-        <main className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-48 space-y-8 scroll-smooth">
+        <main className="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-48 space-y-8 scroll-smooth">
           
           {/* 1. Who would you like to meet? (Interested In) */}
           <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">

@@ -91,6 +91,17 @@ export default function MatchesPage() {
   const prefetchedMessagesMapRef = useRef<{ [matchId: string]: any[] }>({});
   const myUserIdRef = useRef<string>('');
   const myMatchIdsRef = useRef<Set<string>>(new Set());
+  const hasStaggeredChatsRef = useRef<boolean>(false);
+  const hasStaggeredLikesRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (activeTab === 'matches' && matches.length > 0) {
+      hasStaggeredChatsRef.current = true;
+    }
+    if (activeTab === 'likes' && likesYou.length > 0) {
+      hasStaggeredLikesRef.current = true;
+    }
+  }, [activeTab, matches.length, likesYou.length]);
 
   const loadData = async (force = false) => {
     try {
@@ -809,6 +820,7 @@ export default function MatchesPage() {
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
             }}>
               <button 
+                className="cupid-press"
                 onClick={() => setLikesSubTab('likes')} 
                 style={{
                   padding: '7px 18px',
@@ -817,7 +829,7 @@ export default function MatchesPage() {
                   fontSize: 13,
                   fontWeight: likesSubTab === 'likes' ? 750 : 600,
                   cursor: 'pointer',
-                  transition: 'all 0.18s ease',
+                  transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out)',
                   background: likesSubTab === 'likes' ? '#111827' : 'transparent',
                   color: likesSubTab === 'likes' ? '#FFFFFF' : '#6B7280',
                   boxShadow: likesSubTab === 'likes' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
@@ -826,6 +838,7 @@ export default function MatchesPage() {
                 Likes You{!loading ? ` (${likesYou.length})` : ''}
               </button>
               <button 
+                className="cupid-press"
                 onClick={() => setLikesSubTab('matches')} 
                 style={{
                   padding: '7px 18px',
@@ -834,7 +847,7 @@ export default function MatchesPage() {
                   fontSize: 13,
                   fontWeight: likesSubTab === 'matches' ? 750 : 600,
                   cursor: 'pointer',
-                  transition: 'all 0.18s ease',
+                  transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out)',
                   background: likesSubTab === 'matches' ? '#111827' : 'transparent',
                   color: likesSubTab === 'matches' ? '#FFFFFF' : '#6B7280',
                   boxShadow: likesSubTab === 'matches' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
@@ -884,6 +897,7 @@ export default function MatchesPage() {
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 260, margin: '0 auto' }}>
                     <button
+                      className="cupid-press"
                       onClick={() => router.push('/browse')}
                       style={{
                         width: '100%',
@@ -900,15 +914,14 @@ export default function MatchesPage() {
                         gap: 7,
                         cursor: 'pointer',
                         boxShadow: '0 4px 14px rgba(13, 92, 88, 0.22)',
-                        transition: 'transform 0.18s ease',
+                        transition: 'transform var(--motion-fast) var(--ease-out)',
                       }}
-                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     >
                       <Zap size={15} fill="white" color="white" />
                       <span>Discover Profiles</span>
                     </button>
                     <button
+                      className="cupid-press"
                       onClick={() => router.push('/browse?openPref=true')}
                       style={{
                         width: '100%',
@@ -924,17 +937,7 @@ export default function MatchesPage() {
                         justifyContent: 'center',
                         gap: 7,
                         cursor: 'pointer',
-                        transition: 'all 0.18s ease',
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.transform = 'scale(1.02)';
-                        e.currentTarget.style.borderColor = '#FF6A39';
-                        e.currentTarget.style.color = '#FF6A39';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.18)';
-                        e.currentTarget.style.color = '#1C1917';
+                        transition: 'transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)',
                       }}
                     >
                       <Sparkles size={15} color="#FF6A39" />
@@ -949,19 +952,21 @@ export default function MatchesPage() {
                   flexDirection: 'column',
                   gap: 8,
                 }}>
-                  {matches.map((match) => {
+                  {matches.map((match, matchIdx) => {
                     const isOnline = onlineUsers.includes(match.other?.id);
                     const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
                     const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
                     const timeStr = formatTime(match.latestMessage?.created_at || match.created_at);
                     const hasUnread = match.unreadCount > 0;
+                    const shouldStagger = !hasStaggeredChatsRef.current && matchIdx < 10;
 
                     return (
                       <div
                         key={match.id}
                         onClick={() => openChatOverlay(match)}
-                        className="active:scale-[0.985]"
+                        className={`cupid-press cupid-card-hover${shouldStagger ? ' cupid-stagger-item' : ''}`}
                         style={{
+                          ...(shouldStagger ? ({ '--stagger-idx': matchIdx } as React.CSSProperties) : {}),
                           display: 'flex',
                           alignItems: 'center',
                           gap: 14,
@@ -971,7 +976,7 @@ export default function MatchesPage() {
                           border: hasUnread ? '1.5px solid rgba(255, 106, 57, 0.25)' : '1px solid rgba(28, 25, 23, 0.06)',
                           boxShadow: hasUnread ? '0 4px 16px rgba(255, 106, 57, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.025)',
                           cursor: 'pointer',
-                          transition: 'transform 0.12s ease',
+                          transition: 'transform var(--motion-fast) var(--ease-out)',
                         }}
                       >
                         {/* Circular Avatar with Online Badge */}
@@ -984,6 +989,7 @@ export default function MatchesPage() {
                           title="Tap to preview profile"
                         >
                           <div
+                            className="cupid-press"
                             style={{
                               width: 58,
                               height: 58,
@@ -993,10 +999,8 @@ export default function MatchesPage() {
                               boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
                               background: '#E5E7EB',
                               cursor: 'pointer',
-                              transition: 'transform 0.15s ease',
+                              transition: 'transform var(--motion-fast) var(--ease-out)',
                             }}
-                            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.06)'}
-                            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                           >
                             <SmoothImage
                               src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
@@ -1128,6 +1132,7 @@ export default function MatchesPage() {
                     return (
                       <div
                         key={match.id}
+                        className="cupid-press cupid-card-hover"
                         onClick={() => router.push(`/chat/${match.id}`)}
                         style={{
                           position: 'relative',
@@ -1138,15 +1143,7 @@ export default function MatchesPage() {
                           background: '#E5E7EB',
                           boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08)',
                           border: '1px solid rgba(28, 25, 23, 0.06)',
-                          transition: 'transform 0.18s ease, box-shadow 0.18s ease',
-                        }}
-                        onMouseEnter={e => {
-                          e.currentTarget.style.transform = 'translateY(-3px)';
-                          e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
-                        }}
-                        onMouseLeave={e => {
-                          e.currentTarget.style.transform = 'translateY(0)';
-                          e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
+                          transition: 'transform var(--motion-fast) var(--ease-out)',
                         }}
                       >
                         {/* Full Bleed Profile Photo */}
@@ -1172,11 +1169,10 @@ export default function MatchesPage() {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 5,
-                              background: 'rgba(0, 0, 0, 0.45)',
-                              backdropFilter: 'blur(8px)',
+                              background: 'rgba(17, 24, 39, 0.72)',
                               padding: '3px 8px',
                               borderRadius: 999,
-                              border: '1px solid rgba(255,255,255,0.15)',
+                              border: '1px solid rgba(255,255,255,0.18)',
                             }}>
                               <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E', boxShadow: '0 0 6px #22C55E' }} />
                               <span style={{ fontSize: 10, fontWeight: 700, color: 'white', letterSpacing: '0.02em' }}>Online</span>
@@ -1203,18 +1199,14 @@ export default function MatchesPage() {
                           )}
                         </div>
 
-                        {/* Seamless Feathered Frosted White Blur (NO SHARP LINE) */}
+                        {/* Seamless Feathered Frosted White Overlay (zero scrolling backdrop-blur jank) */}
                         <div style={{
                           position: 'absolute',
                           bottom: 0,
                           left: 0,
                           right: 0,
                           height: '66%',
-                          background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.84) 45%, rgba(255, 255, 255, 0.3) 75%, rgba(255, 255, 255, 0) 100%)',
-                          backdropFilter: 'blur(16px)',
-                          WebkitBackdropFilter: 'blur(16px)',
-                          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
-                          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 20%, black 55%, black 100%)',
+                          background: 'linear-gradient(to top, rgba(255, 255, 255, 0.99) 0%, rgba(255, 255, 255, 0.92) 48%, rgba(255, 255, 255, 0.55) 75%, rgba(255, 255, 255, 0) 100%)',
                           pointerEvents: 'none',
                           zIndex: 1,
                         }} />
@@ -1340,6 +1332,7 @@ export default function MatchesPage() {
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 260, margin: '0 auto' }}>
                     <button
+                      className="cupid-press"
                       onClick={() => router.push('/browse')}
                       style={{
                         width: '100%',
@@ -1356,15 +1349,14 @@ export default function MatchesPage() {
                         gap: 7,
                         cursor: 'pointer',
                         boxShadow: '0 4px 14px rgba(13, 92, 88, 0.22)',
-                        transition: 'transform 0.18s ease',
+                        transition: 'transform var(--motion-fast) var(--ease-out)',
                       }}
-                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     >
                       <Zap size={15} fill="white" color="white" />
                       <span>Discover People</span>
                     </button>
                     <button
+                      className="cupid-press"
                       onClick={() => router.push('/my-profile')}
                       style={{
                         width: '100%',
@@ -1380,17 +1372,7 @@ export default function MatchesPage() {
                         justifyContent: 'center',
                         gap: 7,
                         cursor: 'pointer',
-                        transition: 'all 0.18s ease',
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.transform = 'scale(1.02)';
-                        e.currentTarget.style.borderColor = '#FF6A39';
-                        e.currentTarget.style.color = '#FF6A39';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.18)';
-                        e.currentTarget.style.color = '#1C1917';
+                        transition: 'transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)',
                       }}
                     >
                       <Sparkles size={15} color="#FF6A39" />
@@ -1404,18 +1386,21 @@ export default function MatchesPage() {
                   gridTemplateColumns: 'repeat(2, 1fr)',
                   gap: 12,
                 }}>
-                  {likesYou.map((profile) => {
+                  {likesYou.map((profile, likeIdx) => {
                     const isMatching = matchingProfileId === profile.id;
                     const isPassing = passingProfileIds.includes(profile.id);
                     const isVerified = profile.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
+                    const shouldStagger = !hasStaggeredLikesRef.current && likeIdx < 10;
 
                     return (
                       <div
                         key={profile.id}
+                        className={`cupid-card-hover${shouldStagger ? ' cupid-stagger-item' : ''}`}
                         onClick={() => {
                           if (!isMatching && !isPassing) router.push(`/profile/${profile.id}`);
                         }}
                         style={{
+                          ...(shouldStagger ? ({ '--stagger-idx': likeIdx } as React.CSSProperties) : {}),
                           position: 'relative',
                           aspectRatio: '1 / 1.28',
                           borderRadius: 20,
@@ -1424,23 +1409,11 @@ export default function MatchesPage() {
                           background: '#E5E7EB',
                           boxShadow: isPassing ? 'none' : '0 4px 18px rgba(0, 0, 0, 0.08)',
                           border: '1px solid rgba(28, 25, 23, 0.08)',
-                          transform: isPassing ? 'translate3d(0, 24px, 0) scale(0.88) rotate(-4deg)' : 'translate3d(0, 0, 0)',
+                          transform: isPassing ? 'translate3d(0, 24px, 0) scale(0.88) rotate(-4deg)' : undefined,
                           opacity: isPassing ? 0 : 1,
                           pointerEvents: (isMatching || isPassing) ? 'none' : 'auto',
-                          willChange: 'transform, opacity',
-                          transition: 'transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s ease, box-shadow 0.18s ease',
-                        }}
-                        onMouseEnter={e => {
-                          if (!isMatching && !isPassing) {
-                            e.currentTarget.style.transform = 'translateY(-3px)';
-                            e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 106, 57, 0.18)';
-                          }
-                        }}
-                        onMouseLeave={e => {
-                          if (!isMatching && !isPassing) {
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = '0 4px 18px rgba(0, 0, 0, 0.08)';
-                          }
+                          willChange: (isMatching || isPassing) ? 'transform, opacity' : 'auto',
+                          transition: 'transform var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out)',
                         }}
                       >
                         {/* Full Bleed Profile Photo */}
@@ -1477,9 +1450,7 @@ export default function MatchesPage() {
                             </div>
                           ) : (
                             <div style={{
-                              background: 'rgba(0, 0, 0, 0.45)',
-                              backdropFilter: 'blur(8px)',
-                              WebkitBackdropFilter: 'blur(8px)',
+                              background: 'rgba(17, 24, 39, 0.72)',
                               color: 'white',
                               padding: '3px 8px',
                               borderRadius: 999,
@@ -1488,7 +1459,7 @@ export default function MatchesPage() {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 4,
-                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              border: '1px solid rgba(255, 255, 255, 0.18)',
                               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
                               letterSpacing: '0.01em',
                             }}>
@@ -1512,7 +1483,7 @@ export default function MatchesPage() {
                           }}
                         />
 
-                        {/* 1. Seamless Light Frosted Blur with Soft Warm Peach Blush */}
+                        {/* 1. Seamless Light Overlay with Soft Warm Peach Blush */}
                         <div
                           style={{
                             position: 'absolute',
@@ -1520,29 +1491,23 @@ export default function MatchesPage() {
                             left: 0,
                             right: 0,
                             height: '58%',
-                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 250, 247, 0.92) 38%, rgba(255, 238, 226, 0.48) 68%, rgba(255, 246, 240, 0.12) 88%, transparent 100%)',
-                            backdropFilter: 'blur(16px)',
-                            WebkitBackdropFilter: 'blur(16px)',
-                            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.2) 20%, black 55%, black 100%)',
-                            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.2) 20%, black 55%, black 100%)',
-                            transform: isMatching ? 'translateY(115%)' : 'translateY(0%)',
+                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.99) 0%, rgba(255, 250, 247, 0.96) 42%, rgba(255, 238, 226, 0.65) 72%, rgba(255, 246, 240, 0.18) 90%, transparent 100%)',
+                            transform: isMatching ? 'translate3d(0, 115%, 0)' : 'translate3d(0, 0%, 0)',
                             opacity: isMatching ? 0 : 1,
-                            transition: 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.65s ease',
+                            transition: 'transform 0.55s var(--ease-out), opacity 0.45s var(--ease-out)',
                             pointerEvents: 'none',
                             zIndex: 2,
                           }}
                         />
 
-                        {/* 2. Rising White Frosted Blur Overlay (Animates up when user clicks Match Back in 1.5s) */}
+                        {/* 2. Rising White Frosted Overlay (Animates up when user clicks Match Back) */}
                         <div
                           style={{
                             position: 'absolute',
                             inset: 0,
-                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.90) 55%, rgba(255, 255, 255, 0.80) 100%)',
-                            backdropFilter: 'blur(20px)',
-                            WebkitBackdropFilter: 'blur(20px)',
-                            transform: (isMatching && matchAnimPhase === 'white_up') ? 'translateY(0%)' : 'translateY(105%)',
-                            transition: 'transform 1.0s cubic-bezier(0.16, 1, 0.3, 1)',
+                            background: 'linear-gradient(to top, rgba(255, 255, 255, 0.99) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(255, 255, 255, 0.92) 100%)',
+                            transform: (isMatching && matchAnimPhase === 'white_up') ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 105%, 0)',
+                            transition: 'transform 0.7s var(--ease-out)',
                             zIndex: 10,
                             display: 'flex',
                             flexDirection: 'column',
@@ -1565,7 +1530,7 @@ export default function MatchesPage() {
                               justifyContent: 'center',
                               boxShadow: '0 8px 24px rgba(255, 90, 54, 0.45)',
                               transform: (isMatching && matchAnimPhase === 'white_up') ? 'scale(1)' : 'scale(0.5)',
-                              transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
+                              transition: 'transform 0.5s var(--ease-spring)',
                             }}
                           >
                             <Heart size={24} fill="white" color="white" />
@@ -1605,9 +1570,9 @@ export default function MatchesPage() {
                             padding: '12px 10px 10px',
                             boxSizing: 'border-box',
                             zIndex: 3,
-                            transform: isMatching ? 'translateY(80px)' : 'translateY(0)',
+                            transform: isMatching ? 'translate3d(0, 80px, 0)' : 'translate3d(0, 0, 0)',
                             opacity: isMatching ? 0 : 1,
-                            transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+                            transition: 'transform 0.45s var(--ease-out), opacity 0.4s var(--ease-out)',
                           }}
                         >
                           {/* Name, Age & Verified */}
@@ -1671,24 +1636,9 @@ export default function MatchesPage() {
                                 flexShrink: 0,
                                 cursor: isMatching ? 'default' : 'pointer',
                                 boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
-                                transition: 'all 0.15s ease',
+                                transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)',
                               }}
-                              onMouseEnter={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1.08)';
-                                  e.currentTarget.style.background = '#FEE2E2';
-                                  e.currentTarget.style.color = '#EF4444';
-                                  e.currentTarget.style.borderColor = '#FCA5A5';
-                                }
-                              }}
-                              onMouseLeave={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.background = 'rgba(28, 25, 23, 0.06)';
-                                  e.currentTarget.style.color = '#57534E';
-                                  e.currentTarget.style.borderColor = 'rgba(28, 25, 23, 0.08)';
-                                }
-                              }}
+                              className="cupid-press"
                             >
                               <X size={15} strokeWidth={2.5} />
                             </button>
@@ -1696,6 +1646,7 @@ export default function MatchesPage() {
                             {/* Match Back Button (Clean Premium Cupid Gradient Pill) */}
                             <button
                               type="button"
+                              className="cupid-press"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleLikeBack(profile);
@@ -1716,21 +1667,9 @@ export default function MatchesPage() {
                                 gap: 4,
                                 cursor: isMatching ? 'default' : 'pointer',
                                 boxShadow: '0 3px 12px rgba(255, 90, 54, 0.35)',
-                                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                                transition: 'transform var(--motion-fast) var(--ease-out)',
                                 letterSpacing: '-0.01em',
                                 padding: '0 8px',
-                              }}
-                              onMouseEnter={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1.03)';
-                                  e.currentTarget.style.boxShadow = '0 5px 16px rgba(255, 90, 54, 0.45)';
-                                }
-                              }}
-                              onMouseLeave={e => {
-                                if (!isMatching) {
-                                  e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.boxShadow = '0 3px 12px rgba(255, 90, 54, 0.35)';
-                                }
                               }}
                             >
                               <Heart size={12} fill="#FFFFFF" color="#FFFFFF" />

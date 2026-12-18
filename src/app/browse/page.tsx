@@ -119,31 +119,31 @@ const BG = `
   }
   @keyframes btnLikePop {
     0%   { transform: scale(1); }
-    30%  { transform: scale(1.28); }
-    60%  { transform: scale(0.9); }
+    40%  { transform: scale(1.12); }
     100% { transform: scale(1); }
   }
   @keyframes btnPassPop {
     0%   { transform: scale(1); }
-    30%  { transform: scale(1.28); }
-    60%  { transform: scale(0.9); }
+    40%  { transform: scale(1.12); }
     100% { transform: scale(1); }
   }
   .mesh-bg {
     background: transparent;
   }
-  .card-anim { animation: cardIn 0.36s cubic-bezier(0.16,1,0.3,1) both; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .swipe-left  { animation: swipeLeft  0.54s cubic-bezier(0.45, 0, 0.35, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .swipe-right { animation: swipeRight 0.54s cubic-bezier(0.45, 0, 0.35, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .fade-in { animation: fadeIn 0.4s ease both; }
+  .card-anim { animation: cardIn var(--motion-slow, 350ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .swipe-left  { animation: swipeLeft  0.42s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .swipe-right { animation: swipeRight 0.42s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .fade-in { animation: fadeIn var(--motion-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
 
-  .btn-like:hover { transform:scale(1.14)!important; box-shadow:0 14px 40px rgba(255,106,57,0.65)!important; }
-  .btn-pass:hover { transform:scale(1.12)!important; border-color:#EF4444!important; color:#EF4444!important; }
-  .btn-star:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
-  .btn-like-pop  { animation: btnLikePop 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
-  .btn-pass-pop  { animation: btnPassPop 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
-  .chip-filter { transition:all 0.15s; cursor:pointer; }
-  .chip-filter:hover { border-color:#FF6A39!important; color:#FF6A39!important; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-like:hover { transform: scale(1.08) !important; }
+    .btn-pass:hover { transform: scale(1.08) !important; border-color: #EF4444 !important; color: #EF4444 !important; }
+    .btn-star:hover { transform: scale(1.08) !important; border-color: #FF6A39 !important; color: #FF6A39 !important; }
+    .chip-filter:hover { border-color: #FF6A39 !important; color: #FF6A39 !important; }
+  }
+  .btn-like-pop  { animation: btnLikePop var(--motion-base, 220ms) var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .btn-pass-pop  { animation: btnPassPop var(--motion-base, 220ms) var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .chip-filter { transition: border-color var(--motion-fast, 120ms) var(--ease-out), color var(--motion-fast, 120ms) var(--ease-out), transform var(--motion-fast, 120ms) var(--ease-out); cursor: pointer; }
   .flash-green { animation: bgFlashGreen 0.6s ease both; }
   .flash-red   { animation: bgFlashRed   0.6s ease both; }
   .cupid-mobile-dock {
@@ -976,6 +976,7 @@ export default function BrowsePage() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 240, margin: '0 auto' }}>
               <button
+                className="cupid-press"
                 onClick={() => {
                   sessionStorage.removeItem('cupid_browse_profiles');
                   sessionStorage.removeItem('cupid_browse_idx');
@@ -996,16 +997,15 @@ export default function BrowsePage() {
                   gap: 8,
                   cursor: 'pointer',
                   boxShadow: '0 8px 24px rgba(255, 106, 57, 0.35)',
-                  transition: 'transform 0.18s ease',
+                  transition: 'transform var(--motion-fast) var(--ease-out)',
                 }}
-                onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
-                onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
               >
                 <RefreshCw size={17} className="stroke-[2.5]" />
                 <span>Refresh</span>
               </button>
 
               <button
+                className="cupid-press"
                 onClick={() => setShowFilter(true)}
                 style={{
                   width: '100%',
@@ -1020,10 +1020,8 @@ export default function BrowsePage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  transition: 'background 0.15s ease',
+                  transition: 'background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out)',
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = 'rgba(28, 25, 23, 0.09)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'rgba(28, 25, 23, 0.05)'}
               >
                 Adjust Filters
               </button>
@@ -1057,12 +1055,12 @@ export default function BrowsePage() {
                 {p.photos?.length>1&&(
                   <div style={{ position:'absolute',bottom:20,left:'50%',transform:'translateX(-50%)',display:'flex',gap:6 }}>
                     {p.photos.map((_:any,i:number)=>(
-                      <button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:i===imgIdx?'white':'rgba(255,255,255,0.45)',border:'none',cursor:'pointer',transition:'all 0.25s' }} />
+                      <button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:'white',opacity:i===imgIdx?1:0.45,border:'none',cursor:'pointer',transition:'opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out)' }} />
                     ))}
                   </div>
                 )}
-                {imgIdx>0&&<button onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.25)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronLeft size={20}/></button>}
-                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'rgba(255,255,255,0.25)',backdropFilter:'blur(8px)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white' }}><ChevronRight size={20}/></button>}
+                {imgIdx>0&&<button className="cupid-press" onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'50%',transform:'translate3d(0,-50%,0)',background:'rgba(28,25,23,0.52)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronLeft size={20}/></button>}
+                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button className="cupid-press" onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'50%',transform:'translate3d(0,-50%,0)',background:'rgba(28,25,23,0.52)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronRight size={20}/></button>}
               </div>
               {/* Right: info */}
               <div style={{ flex:1, padding:'40px 36px', display:'flex', flexDirection:'column', justifyContent:'space-between', overflowY:'auto', maxHeight:620 }}>
@@ -1154,10 +1152,9 @@ export default function BrowsePage() {
                       WebkitUserSelect: 'none',
                       touchAction: 'none',
                       boxShadow: '0 6px 18px rgba(0,0,0,0.22)',
-                      transition: 'transform 0.18s ease',
+                      transition: 'transform var(--motion-fast) var(--ease-out)',
                     }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    className="cupid-press"
                     title="Hold for Elite Like"
                   >
                     <Zap size={22} color="#FF6A39" fill="#FF6A39" />
@@ -1165,7 +1162,7 @@ export default function BrowsePage() {
 
                   {/* 2. Pass (Large dark squircle with white X) */}
                   <button
-                    className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
+                    className={`cupid-press btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
                     onClick={handlePassWithAnim}
                     style={{
                       width: 60,
@@ -1179,10 +1176,8 @@ export default function BrowsePage() {
                       cursor: 'pointer',
                       color: 'white',
                       boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
-                      transition: 'transform 0.18s ease',
+                      transition: 'transform var(--motion-fast) var(--ease-out)',
                     }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     title="Pass"
                   >
                     <X size={26} color="#FFFFFF" strokeWidth={3} />
@@ -1190,7 +1185,7 @@ export default function BrowsePage() {
 
                   {/* 3. Like (Large dark squircle with red Heart) */}
                   <button
-                    className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+                    className={`cupid-press btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
                     onClick={handleLikeWithAnim}
                     disabled={acting}
                     style={{
@@ -1204,10 +1199,8 @@ export default function BrowsePage() {
                       justifyContent: 'center',
                       cursor: 'pointer',
                       boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
-                      transition: 'transform 0.18s ease',
+                      transition: 'transform var(--motion-fast) var(--ease-out)',
                     }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     title="Cupid Like"
                   >
                     <Heart size={26} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
@@ -1215,6 +1208,7 @@ export default function BrowsePage() {
 
                   {/* 4. Super Like / Profile (Sky blue squircle with black Star) */}
                   <button
+                    className="cupid-press btn-star"
                     onClick={() => router.push(`/profile/${p.id}`)}
                     style={{
                       width: 50,
@@ -1227,10 +1221,8 @@ export default function BrowsePage() {
                       justifyContent: 'center',
                       cursor: 'pointer',
                       boxShadow: '0 6px 18px rgba(142,202,230,0.35)',
-                      transition: 'transform 0.18s ease',
+                      transition: 'transform var(--motion-fast) var(--ease-out)',
                     }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                     title="View Profile"
                   >
                     <Star size={22} color="#000000" fill="#000000" strokeWidth={0} />
@@ -1432,7 +1424,7 @@ export default function BrowsePage() {
         >
           {/* 1. Pass / Nope (Circular button with bold black X) */}
           <button
-            className={`btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
+            className={`cupid-press btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
             onClick={handlePassWithAnim}
             disabled={acting || isHoldingElite}
             title="Pass"
@@ -1447,11 +1439,9 @@ export default function BrowsePage() {
               justifyContent: 'center',
               cursor: 'pointer',
               color: '#111827',
-              transition: 'transform 0.18s ease, background 0.18s ease',
+              transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)',
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
             }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
             <X size={24} color="#111827" strokeWidth={2.8} />
           </button>
@@ -1504,6 +1494,7 @@ export default function BrowsePage() {
 
             {/* Inner Elite Like Button */}
             <button
+              className="cupid-press"
               onPointerDown={startEliteHold}
               onPointerUp={endEliteHold}
               onPointerLeave={endEliteHold}
@@ -1524,11 +1515,9 @@ export default function BrowsePage() {
                 WebkitUserSelect: 'none',
                 touchAction: 'none',
                 transform: isHoldingElite ? 'scale(1.08)' : 'scale(1)',
-                transition: 'transform 0.15s ease',
+                transition: 'transform var(--motion-fast) var(--ease-out)',
                 boxShadow: isHoldingElite ? '0 0 20px rgba(255, 106, 57, 0.5)' : '0 2px 8px rgba(255, 106, 57, 0.12)',
               }}
-              onMouseEnter={e => { if (!isHoldingElite) e.currentTarget.style.transform = 'scale(1.08)'; }}
-              onMouseLeave={e => { if (!isHoldingElite) e.currentTarget.style.transform = 'scale(1)'; }}
             >
               <img
                 src="/cupid-elite-logo.png"
@@ -1546,7 +1535,7 @@ export default function BrowsePage() {
 
           {/* 3. Like (Black circle with solid red/coral Heart - matching Photo 3) */}
           <button
-            className={`btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+            className={`cupid-press btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
             onClick={handleLikeWithAnim}
             disabled={acting || isHoldingElite}
             title="Like"
@@ -1560,17 +1549,16 @@ export default function BrowsePage() {
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+              transition: 'transform var(--motion-fast) var(--ease-out)',
               boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
             }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
             <Heart size={28} color="#FF3355" fill="#FF3355" strokeWidth={0} />
           </button>
 
           {/* 4. Super Like / View Full Profile (Warm circle with Gold Star - matching Photo 3) */}
           <button
+            className="cupid-press btn-star"
             onClick={() => router.push(`/profile/${p.id}`)}
             disabled={acting || isHoldingElite}
             title="View Full Profile"
@@ -1584,11 +1572,9 @@ export default function BrowsePage() {
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'transform 0.18s ease',
+              transition: 'transform var(--motion-fast) var(--ease-out)',
               boxShadow: '0 2px 8px rgba(245, 158, 11, 0.12)',
             }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
           >
             <Star size={24} color="#F59E0B" fill="#F59E0B" strokeWidth={0} />
           </button>
@@ -1634,29 +1620,26 @@ export default function BrowsePage() {
             inset: 0,
             zIndex: 99998,
             pointerEvents: 'none',
-            background: 'radial-gradient(circle at 50% 50%, rgba(20, 10, 18, 0.9) 0%, rgba(10, 5, 10, 0.95) 100%)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
+            background: 'radial-gradient(circle at 50% 50%, rgba(20, 10, 18, 0.94) 0%, rgba(10, 5, 10, 0.97) 100%)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             paddingBottom: 64,
-            animation: 'fadeIn 0.18s ease-out',
+            animation: 'fadeIn var(--motion-fast, 120ms) var(--ease-out) both',
             fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
           }}
         >
-          {/* Animated Ambient Glow - soft blurred backdrop aura */}
+          {/* Animated Ambient Glow - soft radial gradient without expensive runtime blur */}
           <div
             style={{
               position: 'absolute',
-              width: 380,
-              height: 380,
+              width: 420,
+              height: 420,
               borderRadius: '50%',
-              background: `radial-gradient(circle, rgba(255, 90, 54, ${0.16 + (eliteScore / 100) * 0.32}) 0%, rgba(225, 29, 72, ${0.1 + (eliteScore / 100) * 0.22}) 45%, transparent 70%)`,
-              filter: 'blur(52px)',
-              transform: `scale(${0.9 + (eliteScore / 100) * 0.35})`,
-              transition: 'transform 0.05s linear, opacity 0.05s linear',
+              background: `radial-gradient(circle, rgba(255, 90, 54, ${0.18 + (eliteScore / 100) * 0.28}) 0%, rgba(225, 29, 72, ${0.09 + (eliteScore / 100) * 0.18}) 42%, transparent 72%)`,
+              transform: `scale(${0.9 + (eliteScore / 100) * 0.35}) translateZ(0)`,
+              willChange: 'transform',
               pointerEvents: 'none',
             }}
           />
@@ -1672,18 +1655,17 @@ export default function BrowsePage() {
               justifyContent: 'center',
             }}
           >
-            {/* Soft Feathered Circular Ambient Light behind Logo - Perfectly circular, zero square edges */}
+            {/* Soft Feathered Circular Ambient Light behind Logo */}
             <div
               style={{
                 position: 'absolute',
-                width: 250,
-                height: 250,
+                width: 280,
+                height: 280,
                 borderRadius: '50%',
-                background: `radial-gradient(circle at center, rgba(255, 120, 50, ${0.35 + (eliteScore / 100) * 0.45}) 0%, rgba(255, 70, 30, ${0.22 + (eliteScore / 100) * 0.3}) 40%, rgba(225, 29, 72, 0.1) 60%, transparent 75%)`,
-                filter: 'blur(34px)',
+                background: `radial-gradient(circle at center, rgba(255, 120, 50, ${0.32 + (eliteScore / 100) * 0.38}) 0%, rgba(255, 70, 30, ${0.18 + (eliteScore / 100) * 0.25}) 40%, rgba(225, 29, 72, 0.08) 60%, transparent 75%)`,
                 pointerEvents: 'none',
-                transform: `scale(${0.85 + (eliteScore / 100) * 0.3})`,
-                transition: 'transform 0.05s linear, opacity 0.05s linear',
+                transform: `scale(${0.85 + (eliteScore / 100) * 0.3}) translateZ(0)`,
+                willChange: 'transform',
               }}
             />
 
@@ -1702,17 +1684,14 @@ export default function BrowsePage() {
               }}
             />
 
-            {/* Filled layer: Liquid gradient fills gradually from bottom to top */}
-            {/* Negative offsets on left, right, and bottom prevent drop-shadow clipping into square borders */}
+            {/* Filled layer: GPU-composited bottom-to-top reveal */}
             <div
               style={{
                 position: 'absolute',
-                inset: -60,
-                clipPath: `inset(${100 - eliteScore}% -80px -80px -80px)`,
-                transition: 'clip-path 0.03s linear',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                inset: 0,
+                overflow: 'hidden',
+                transform: `translate3d(0, ${100 - eliteScore}%, 0)`,
+                willChange: 'transform',
                 pointerEvents: 'none',
               }}
             >
@@ -1723,7 +1702,8 @@ export default function BrowsePage() {
                   width: 170,
                   height: 170,
                   objectFit: 'contain',
-                  filter: 'drop-shadow(0 2px 14px rgba(255, 90, 54, 0.65)) drop-shadow(0 0 28px rgba(255, 164, 28, 0.45))',
+                  transform: `translate3d(0, -${100 - eliteScore}%, 0)`,
+                  filter: 'drop-shadow(0 2px 14px rgba(255, 90, 54, 0.65))',
                   userSelect: 'none',
                   WebkitUserSelect: 'none',
                 }}
@@ -1737,13 +1717,14 @@ export default function BrowsePage() {
                   position: 'absolute',
                   left: '12%',
                   right: '12%',
-                  bottom: `${eliteScore}%`,
+                  bottom: 0,
                   height: 3,
                   borderRadius: 999,
                   background: 'linear-gradient(90deg, transparent 0%, rgba(255,164,28,0.85) 25%, #FFFFFF 50%, rgba(255,90,54,0.85) 75%, transparent 100%)',
                   boxShadow: '0 0 14px #FF5A36, 0 0 28px #FFA41C',
                   pointerEvents: 'none',
-                  transition: 'bottom 0.03s linear',
+                  transform: `translate3d(0, -${(eliteScore / 100) * 170}px, 0)`,
+                  willChange: 'transform',
                 }}
               />
             )}
@@ -1770,10 +1751,8 @@ export default function BrowsePage() {
               marginTop: 14,
               padding: '8px 24px',
               borderRadius: 999,
-              background: eliteScore === 100 ? 'rgba(255, 164, 28, 0.22)' : 'rgba(255, 255, 255, 0.12)',
-              border: eliteScore === 100 ? '1.5px solid #FFA41C' : '1px solid rgba(255, 255, 255, 0.2)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
+              background: eliteScore === 100 ? 'rgba(255, 164, 28, 0.24)' : 'rgba(255, 255, 255, 0.14)',
+              border: eliteScore === 100 ? '1.5px solid #FFA41C' : '1px solid rgba(255, 255, 255, 0.22)',
               boxShadow: eliteScore === 100 ? '0 0 24px rgba(255, 164, 28, 0.45)' : 'none',
             }}
           >
@@ -1804,12 +1783,14 @@ export default function BrowsePage() {
           >
             <div
               style={{
-                width: `${eliteScore}%`,
+                width: '100%',
                 height: '100%',
                 borderRadius: 999,
                 background: 'linear-gradient(90deg, #FFA41C 0%, #FF5A36 50%, #E11D48 100%)',
                 boxShadow: '0 0 12px rgba(255, 90, 54, 0.8)',
-                transition: 'width 0.03s linear',
+                transformOrigin: 'left center',
+                transform: `scaleX(${eliteScore / 100}) translateZ(0)`,
+                willChange: 'transform',
               }}
             />
           </div>
