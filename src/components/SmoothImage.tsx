@@ -57,18 +57,22 @@ export default function SmoothImage({
   waitForDecode = false,
   ...rest
 }: SmoothImageProps) {
-  const [ready, setReady] = useState<boolean>(() => !waitForDecode || decodedImageCache.has(src));
+  const [ready, setReady] = useState<boolean>(() => decodedImageCache.has(src));
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     if (!src) return;
-    if (!waitForDecode || decodedImageCache.has(src)) {
+    if (decodedImageCache.has(src)) {
       setReady(true);
       return;
     }
-    setReady(false);
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
+      if (!waitForDecode) {
+        decodedImageCache.add(src);
+        setReady(true);
+        return;
+      }
       const finish = () => {
         decodedImageCache.add(src);
         setReady(true);
@@ -78,11 +82,19 @@ export default function SmoothImage({
       } else {
         finish();
       }
+      return;
     }
+    setReady(false);
   }, [src, waitForDecode]);
 
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const el = e.currentTarget;
+    // Detect broken/1px invalid payloads and invoke fallback if provided
+    if (el.naturalWidth > 0 && el.naturalWidth < 8 && el.naturalHeight < 8) {
+      onError?.(e);
+      setReady(true);
+      return;
+    }
     if (!waitForDecode) {
       if (src) decodedImageCache.add(src);
       setReady(true);
@@ -117,7 +129,7 @@ export default function SmoothImage({
         backgroundColor: ready ? undefined : placeholderColor,
         ...style,
         opacity: ready ? (style?.opacity ?? 1) : 0,
-        transition: style?.transition || 'opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: style?.transition || 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
       }}

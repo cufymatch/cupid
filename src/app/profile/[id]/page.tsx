@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import { ProfileDetailSkeleton } from '@/components/AppSkeletons';
+import SmoothImage from '@/components/SmoothImage';
 
 export default function ProfileViewPage() {
   const params = useParams();
@@ -335,11 +336,13 @@ export default function ProfileViewPage() {
             borderRadius: 28,
             overflow: 'hidden',
             boxShadow: '0 16px 40px -10px rgba(0, 0, 0, 0.12)',
-            background: '#1F1E1D',
+            background: '#EFE9E1',
           }}>
-            <img
+            <SmoothImage
               src={photos[imgIdx]}
               alt={profile.full_name}
+              loading="eager"
+              fetchPriority="high"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
 
@@ -683,11 +686,12 @@ export default function ProfileViewPage() {
             borderRadius: 26,
             overflow: 'hidden',
             boxShadow: '0 12px 32px -8px rgba(0, 0, 0, 0.1)',
-            background: '#1F1E1D',
+            background: '#EFE9E1',
           }}>
-            <img
+            <SmoothImage
               src={photos[1]}
               alt={profile.full_name}
+              loading="lazy"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
           </div>
@@ -739,11 +743,12 @@ export default function ProfileViewPage() {
             borderRadius: 26,
             overflow: 'hidden',
             boxShadow: '0 12px 32px -8px rgba(0, 0, 0, 0.1)',
-            background: '#1F1E1D',
+            background: '#EFE9E1',
           }}>
-            <img
+            <SmoothImage
               src={photos[2]}
               alt={profile.full_name}
+              loading="lazy"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
           </div>
@@ -797,12 +802,13 @@ export default function ProfileViewPage() {
               borderRadius: 26,
               overflow: 'hidden',
               boxShadow: '0 12px 32px -8px rgba(0, 0, 0, 0.1)',
-              background: '#1F1E1D',
+              background: '#EFE9E1',
             }}
           >
-            <img
+            <SmoothImage
               src={photoUrl}
               alt={profile.full_name}
+              loading="lazy"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
           </div>

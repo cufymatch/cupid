@@ -3,6 +3,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft, MapPin, Briefcase, GraduationCap, ShieldCheck, Edit3 } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
+import SmoothImage from '@/components/SmoothImage';
 import { useRouter } from 'next/navigation';
 
 interface ProfilePreviewModalProps {
@@ -70,9 +71,11 @@ export default function ProfilePreviewModal({
             {/* 1. Main Cover Photo */}
             <div className="w-full aspect-[4/5] min-h-[340px] max-h-[400px] rounded-[24px] overflow-hidden relative shadow-md bg-neutral-200">
               {photos[0] ? (
-                <img
+                <SmoothImage
                   src={getPhotoUrl(photos[0])}
                   alt={profile.full_name}
+                  loading="eager"
+                  fetchPriority="high"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -166,10 +169,11 @@ export default function ProfilePreviewModal({
 
             {/* 5. Photo 2 */}
             {photos[1] && (
-              <div className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5">
-                <img
+              <div className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 bg-[#EFE9E1]">
+                <SmoothImage
                   src={getPhotoUrl(photos[1])}
                   alt="Photo 2"
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -201,10 +205,11 @@ export default function ProfilePreviewModal({
 
             {/* 8. Photo 3 */}
             {photos[2] && (
-              <div className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5">
-                <img
+              <div className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 bg-[#EFE9E1]">
+                <SmoothImage
                   src={getPhotoUrl(photos[2])}
                   alt="Photo 3"
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -224,10 +229,11 @@ export default function ProfilePreviewModal({
 
             {/* Remaining Photos */}
             {photos.slice(3).map((ph: any, i: number) => (
-              <div key={i} className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5">
-                <img
+              <div key={i} className="w-full aspect-[4/5] min-h-[300px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 bg-[#EFE9E1]">
+                <SmoothImage
                   src={getPhotoUrl(ph)}
                   alt={`Photo ${i + 4}`}
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>

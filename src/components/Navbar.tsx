@@ -6,6 +6,7 @@ import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell }
 import { supabase, clearClientSessionCache, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
+import SmoothImage from '@/components/SmoothImage';
 
 type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches' | 'profile' };
 
@@ -458,10 +459,11 @@ export default function Navbar({ active }: NavProps) {
             }}
           >
             {myProfile?.photos?.[0] ? (
-              <img
+              <SmoothImage
                 src={myProfile.photos[0]}
                 alt={myProfile.full_name || 'My Profile'}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                loading="eager"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
             ) : (
               <User size={19} color="#FF6A39" />

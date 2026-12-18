@@ -994,6 +994,8 @@ export default function BrowsePage() {
                 <SmoothImage
                   src={getPhoto(p, imgIdx)}
                   alt=""
+                  loading="eager"
+                  fetchPriority="high"
                   onError={(e) => {
                     const imgEl = e.currentTarget;
                     if (!imgEl.dataset.fallbackApplied) {
@@ -1200,6 +1202,8 @@ export default function BrowsePage() {
                 <SmoothImage
                   src={getPhoto(p, 0)}
                   alt=""
+                  loading="eager"
+                  fetchPriority="high"
                   onError={(e) => {
                     const imgEl = e.currentTarget;
                     if (!imgEl.dataset.fallbackApplied) {
@@ -1275,7 +1279,7 @@ export default function BrowsePage() {
                 {/* Photo 2 */}
                 {p.photos?.length > 1 && (
                   <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 1)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                    <SmoothImage src={getPhoto(p, 1)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
@@ -1302,7 +1306,7 @@ export default function BrowsePage() {
                 {/* Photo 3 */}
                 {p.photos?.length > 2 && (
                   <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 2)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                    <SmoothImage src={getPhoto(p, 2)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
@@ -1321,21 +1325,21 @@ export default function BrowsePage() {
                 {/* Photo 4 */}
                 {p.photos?.length > 3 && (
                   <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 3)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                    <SmoothImage src={getPhoto(p, 3)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 5 */}
                 {p.photos?.length > 4 && (
                   <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 4)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                    <SmoothImage src={getPhoto(p, 4)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 6 */}
                 {p.photos?.length > 5 && (
                   <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 5)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                    <SmoothImage src={getPhoto(p, 5)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
