@@ -57,6 +57,24 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: '/((?!_next/static|_next/image|api|stickers|photos|.*\\.(?:png|jpg|jpeg|webp|svg|ico|woff|woff2|js|css)$).*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+        ],
+      },
+      {
+        source: '/:path*.(png|jpg|jpeg|webp|svg|ico)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
         source: '/stickers/:path*',
         headers: [
           {
@@ -71,24 +89,6 @@ const nextConfig = {
           {
             key: 'Cache-Control',
             value: 'public, max-age=2592000, immutable',
-          },
-        ],
-      },
-      {
-        source: '/:path*.(png|jpg|jpeg|webp|svg|ico)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=86400, stale-while-revalidate=604800',
-          },
-        ],
-      },
-      {
-        source: '/((?!_next/static|_next/image|api|stickers|photos).*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=0, must-revalidate',
           },
         ],
       },
