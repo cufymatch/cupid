@@ -5,20 +5,23 @@ import ThemeColor from '@/components/ThemeColor';
 
 interface CupidSplashProps {
   message?: string;
+  exiting?: boolean;
 }
 
-export default function CupidSplash({ message }: CupidSplashProps) {
+export default function CupidSplash({ message, exiting = false }: CupidSplashProps) {
   return (
     <div
+      className={exiting ? 'cupid-splash-exit' : undefined}
       style={{
-        minHeight: '100vh',
+        ...(exiting
+          ? { position: 'fixed', inset: 0, zIndex: 1000000, pointerEvents: 'none' }
+          : { position: 'relative', minHeight: '100vh' }),
         width: '100%',
         background: '#FCFBF7',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        position: 'relative',
         overflow: 'hidden',
         padding: 24,
       }}
@@ -27,6 +30,7 @@ export default function CupidSplash({ message }: CupidSplashProps) {
 
       {/* Subtle warm editorial radial glow */}
       <div
+        className="cupid-splash-glow"
         style={{
           position: 'absolute',
           width: 360,
@@ -38,6 +42,7 @@ export default function CupidSplash({ message }: CupidSplashProps) {
       />
 
       <div
+        className="cupid-splash-logo"
         style={{
           position: 'relative',
           zIndex: 1,
@@ -45,7 +50,6 @@ export default function CupidSplash({ message }: CupidSplashProps) {
           flexDirection: 'column',
           alignItems: 'center',
           gap: 14,
-          animation: 'cupidTabEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both',
         }}
       >
         <div

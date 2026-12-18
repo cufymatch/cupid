@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback, memo } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
-import { fetchWithSwr, getSwrEntry, setSwrEntry, invalidateSwrPrefix } from '@/lib/swrCache';
+import { fetchWithSwr, getSwrEntry, setSwrEntry, invalidateSwrPrefix, hasColdBooted, markColdBooted } from '@/lib/swrCache';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
@@ -268,42 +268,42 @@ const DiscoverProfileCard = memo(function DiscoverProfileCard({
 
   const wrapperStyle: React.CSSProperties = isPreload
     ? {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 0,
+      opacity: 0.001,
+      pointerEvents: 'none',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      maxHeight: 620,
+      overflow: 'hidden',
+    }
+    : isOutgoing
+      ? {
         position: 'absolute',
         top: 0,
         left: 0,
         right: 0,
-        zIndex: 0,
-        opacity: 0.001,
+        zIndex: 4,
         pointerEvents: 'none',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        maxHeight: 620,
-        overflow: 'hidden',
       }
-    : isOutgoing
-      ? {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 4,
-          pointerEvents: 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }
       : {
-          position: 'relative',
-          zIndex: 2,
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          opacity: isWaiting ? 0.78 : 1,
-          transform: isWaiting ? 'scale(0.985) translateZ(0)' : undefined,
-          transition: isWaiting ? 'opacity 180ms var(--ease-out), transform 180ms var(--ease-out)' : undefined,
-        };
+        position: 'relative',
+        zIndex: 2,
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        opacity: isWaiting ? 0.78 : 1,
+        transform: isWaiting ? 'scale(0.985) translateZ(0)' : undefined,
+        transition: isWaiting ? 'opacity 180ms var(--ease-out), transform 180ms var(--ease-out)' : undefined,
+      };
 
   if (isPreload) {
     return (
@@ -740,14 +740,14 @@ export default function BrowsePage() {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch {}
+    } catch { }
     return [];
   });
   const [idx, setIdx] = useState(() => {
     try {
       const cachedIdx = readPersistedCache('cupid_browse_idx');
       if (cachedIdx) return parseInt(cachedIdx, 10) || 0;
-    } catch {}
+    } catch { }
     return 0;
   });
   const [imgIdx, setImgIdx] = useState(0);
@@ -755,11 +755,13 @@ export default function BrowsePage() {
     try {
       const cached = readPersistedCache('cupid_browse_profiles');
       if (cached && JSON.parse(cached)?.length > 0) return false;
-    } catch {}
+    } catch { }
     return true;
   });
   const [myId, setMyId] = useState('');
-  const [authVerified, setAuthVerified] = useState(false);
+  const [authVerified, setAuthVerified] = useState(() => hasColdBooted());
+  const [showColdSplash, setShowColdSplash] = useState(() => !hasColdBooted());
+  const [splashExiting, setSplashExiting] = useState(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>(DF);
   const [showFilter, setShowFilter] = useState(false);
@@ -883,7 +885,7 @@ export default function BrowsePage() {
           router.replace('/payment');
           return;
         }
-      } catch {}
+      } catch { }
     }
     if (cachedProfiles || cachedNavProfile) {
       setAuthVerified(true);
@@ -913,7 +915,7 @@ export default function BrowsePage() {
           if (oauthCode) {
             try {
               await supabase.auth.exchangeCodeForSession(oauthCode);
-            } catch {}
+            } catch { }
             urlParams.delete('code');
             const cleanSearch = urlParams.toString();
             window.history.replaceState({}, '', window.location.pathname + (cleanSearch ? `?${cleanSearch}` : ''));
@@ -924,7 +926,7 @@ export default function BrowsePage() {
         try {
           const { data: { session } } = await supabase.auth.getSession();
           sessionUser = session?.user || null;
-        } catch {}
+        } catch { }
 
         if (!sessionUser) {
           const { data: { user } } = await supabase.auth.getUser();
@@ -961,11 +963,11 @@ export default function BrowsePage() {
             browseCacheKey,
             async () => {
               let q = supabase.from('profiles').select('*').eq('status', 'approved').neq('id', user.id);
-              if (activeFilters.gender)      q = q.eq('gender', activeFilters.gender);
-              if (activeFilters.city)        q = q.ilike('city', `%${activeFilters.city}%`);
+              if (activeFilters.gender) q = q.eq('gender', activeFilters.gender);
+              if (activeFilters.city) q = q.ilike('city', `%${activeFilters.city}%`);
               if (activeFilters.looking_for) q = q.eq('looking_for', activeFilters.looking_for);
-              if (activeFilters.minAge)      q = q.gte('age', parseInt(activeFilters.minAge));
-              if (activeFilters.maxAge)      q = q.lte('age', parseInt(activeFilters.maxAge));
+              if (activeFilters.minAge) q = q.gte('age', parseInt(activeFilters.minAge));
+              if (activeFilters.maxAge) q = q.lte('age', parseInt(activeFilters.maxAge));
 
               const [likesRes, profilesRes] = await Promise.all([
                 supabase.from('likes').select('to_user_id').eq('from_user_id', user.id),
@@ -1057,7 +1059,7 @@ export default function BrowsePage() {
             const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
             if (isM || isF) return false;
           }
-          
+
           return true;
         });
 
@@ -1107,7 +1109,7 @@ export default function BrowsePage() {
         }, 850);
         return () => clearTimeout(timer);
       }
-    } catch {}
+    } catch { }
   }, [myId]);
 
   // Persist current profile ID and index changes immediately to sessionStorage
@@ -1173,16 +1175,16 @@ export default function BrowsePage() {
     const myPref = getInterestedIn(activeMe);
 
     // Fetch the freshest profiles from Supabase to prevent displaying deleted or rejected profiles
-    let q = supabase.from('profiles').select('*').eq('status','approved').neq('id',uid);
-    if (f.gender)     q = q.eq('gender', f.gender);
-    if (f.city)       q = q.ilike('city', `%${f.city}%`);
+    let q = supabase.from('profiles').select('*').eq('status', 'approved').neq('id', uid);
+    if (f.gender) q = q.eq('gender', f.gender);
+    if (f.city) q = q.ilike('city', `%${f.city}%`);
     if (f.looking_for) q = q.eq('looking_for', f.looking_for);
-    if (f.minAge)     q = q.gte('age', parseInt(f.minAge));
-    if (f.maxAge)     q = q.lte('age', parseInt(f.maxAge));
+    if (f.minAge) q = q.gte('age', parseInt(f.minAge));
+    if (f.maxAge) q = q.lte('age', parseInt(f.maxAge));
     const { data } = await q.order('created_at', { ascending: false });
 
     const now = new Date();
-    const filtered = (data||[]).filter((p:any)=>{
+    const filtered = (data || []).filter((p: any) => {
       if (likedSet.has(p.id)) return false;
 
       // Dating Preference filter
@@ -1196,7 +1198,7 @@ export default function BrowsePage() {
         const isF = (p.gender || '').toLowerCase() === 'female' || (p.gender || '').toLowerCase() === 'woman' || (p.gender || '').toLowerCase() === 'girl' || (p.gender || '').toLowerCase() === 'f';
         if (isM || isF) return false;
       }
-      
+
       return true;
     });
 
@@ -1263,7 +1265,7 @@ export default function BrowsePage() {
         toast.error(`Like failed: ${likeErr.message}`);
         return;
       }
-      
+
       const { data: m, error: checkErr } = await supabase.from('likes').select('id').eq('from_user_id', p.id).eq('to_user_id', myId);
       if (checkErr) {
         console.error('Check like error:', checkErr);
@@ -1411,13 +1413,13 @@ export default function BrowsePage() {
         });
         return;
       }
-    } catch {}
+    } catch { }
 
     let hasSeen = false;
     try {
       const userIntroKey = myId ? `cupid_elite_like_intro_${myId}` : 'cupid_elite_like_intro';
       hasSeen = localStorage.getItem(userIntroKey) === 'seen' || localStorage.getItem('cupid_elite_like_intro') === 'seen';
-    } catch {}
+    } catch { }
 
     if (!hasSeen) {
       setShowEliteTutorial(true);
@@ -1463,7 +1465,7 @@ export default function BrowsePage() {
         localStorage.setItem(`cupid_last_elite_date_${myId}`, localToday);
       }
       localStorage.setItem('cupid_last_elite_date', localToday);
-    } catch {}
+    } catch { }
 
     if (myProfile) {
       const existing = (myProfile.prompts || []).filter(
@@ -1521,22 +1523,35 @@ export default function BrowsePage() {
     }
   }, [isHoldingElite, eliteScore, profiles, idx, acting, myId, myProfile, advanceWithCalmTransition]);
 
-  const afCount = Object.values(filters).filter(v=>v!=='').length;
+  const afCount = Object.values(filters).filter(v => v !== '').length;
   const p = profiles[idx];
   const nextP = profiles[idx + 1];
 
-  if (!authVerified) return <CupidSplash />;
+  useEffect(() => {
+    if (!showColdSplash || splashExiting) return;
+    if (authVerified && !loading) {
+      markColdBooted();
+      setSplashExiting(true);
+      const t = window.setTimeout(() => {
+        setShowColdSplash(false);
+      }, 260);
+      return () => window.clearTimeout(t);
+    }
+  }, [authVerified, loading, showColdSplash, splashExiting]);
+
+  if (!authVerified || (showColdSplash && loading)) return <CupidSplash />;
 
   if (loading) return <BrowseSkeleton heroHeight={MOBILE_HERO_HEIGHT} />;
 
   return (
-    <div style={{ minHeight:'100vh', fontFamily:'Plus Jakarta Sans, sans-serif', position:'relative', paddingBottom: 140, background: '#FCFAF6' }}>
+    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
+      {showColdSplash && splashExiting && <CupidSplash exiting />}
       <style>{BG}</style>
 
       {/* Romantic Photo Background from photos folder with soft warm overlay */}
       <QuestionPhotoBackground currentStep={0} />
 
-      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
+      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 
         {/* Centered Discover Header */}
         <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>

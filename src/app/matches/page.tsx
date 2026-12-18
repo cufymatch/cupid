@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState, useRef, useCallback, memo } from 
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
-import { fetchWithSwr, invalidateSwrPrefix } from '@/lib/swrCache';
+import { fetchWithSwr, invalidateSwrPrefix, hasColdBooted, markColdBooted } from '@/lib/swrCache';
 import CupidSplash from '@/components/CupidSplash';
 import { MatchesSkeleton } from '@/components/AppSkeletons';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
@@ -268,7 +268,9 @@ export default function MatchesPage() {
     return true;
   });
   const [myId, setMyId] = useState('');
-  const [authVerified, setAuthVerified] = useState(false);
+  const [authVerified, setAuthVerified] = useState(() => hasColdBooted());
+  const [showColdSplash, setShowColdSplash] = useState(() => !hasColdBooted());
+  const [splashExiting, setSplashExiting] = useState(false);
   const [myProfile, setMyProfile] = useState<any>(null);
   const [showMatchModal, setShowMatchModal] = useState(false);
   const [matchedProfile, setMatchedProfile] = useState<any>(null);
@@ -954,12 +956,25 @@ export default function MatchesPage() {
 
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
 
-  if (!authVerified) {
+  useEffect(() => {
+    if (!showColdSplash || splashExiting) return;
+    if (authVerified && !loading) {
+      markColdBooted();
+      setSplashExiting(true);
+      const t = window.setTimeout(() => {
+        setShowColdSplash(false);
+      }, 260);
+      return () => window.clearTimeout(t);
+    }
+  }, [authVerified, loading, showColdSplash, splashExiting]);
+
+  if (!authVerified || (showColdSplash && loading)) {
     return <CupidSplash />;
   }
 
   return (
     <div style={{ minHeight: activeChatMatch ? 'calc(100vh + 80px)' : '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+      {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={1} />
       <style>{`
         .matches-page-content {

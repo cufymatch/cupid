@@ -13,6 +13,19 @@ interface CacheEntry<T = any> {
 const DEFAULT_STALE_MS = 60_000; // 60 seconds
 const memoryStore = new Map<string, CacheEntry>();
 const inFlight = new Map<string, Promise<any>>();
+let coldBootCompleted = false;
+
+export function hasColdBooted(): boolean {
+  return coldBootCompleted;
+}
+
+export function markColdBooted(): void {
+  coldBootCompleted = true;
+}
+
+export function resetColdBoot(): void {
+  coldBootCompleted = false;
+}
 
 export function getSwrEntry<T = any>(
   key: string,

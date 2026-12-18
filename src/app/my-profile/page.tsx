@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
-import { fetchWithSwr, setSwrEntry } from '@/lib/swrCache';
+import { fetchWithSwr, setSwrEntry, hasColdBooted, markColdBooted } from '@/lib/swrCache';
+import CupidSplash from '@/components/CupidSplash';
 import { ProfileSkeleton } from '@/components/AppSkeletons';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import toast from 'react-hot-toast';
@@ -114,7 +115,9 @@ export default function MyProfilePage() {
   });
 
   const [saving, setSaving] = useState(false);
-  const [authVerified, setAuthVerified] = useState(false);
+  const [authVerified, setAuthVerified] = useState(() => hasColdBooted());
+  const [showColdSplash, setShowColdSplash] = useState(() => !hasColdBooted());
+  const [splashExiting, setSplashExiting] = useState(false);
   const [mainTab, setMainTab] = useState<'edit' | 'view'>('edit');
   const [subView, setSubView] = useState<'hub' | 'settings'>('hub');
   const [showNoticeBanner, setShowNoticeBanner] = useState(true);
@@ -565,7 +568,23 @@ export default function MyProfilePage() {
     set('interests', arr);
   };
 
-  if (!authVerified || !profile) {
+  useEffect(() => {
+    if (!showColdSplash || splashExiting) return;
+    if (authVerified && profile) {
+      markColdBooted();
+      setSplashExiting(true);
+      const t = window.setTimeout(() => {
+        setShowColdSplash(false);
+      }, 260);
+      return () => window.clearTimeout(t);
+    }
+  }, [authVerified, profile, showColdSplash, splashExiting]);
+
+  if (!authVerified || (showColdSplash && !profile)) {
+    return <CupidSplash />;
+  }
+
+  if (!profile) {
     return <ProfileSkeleton />;
   }
 
@@ -581,6 +600,7 @@ export default function MyProfilePage() {
       background: '#FAF8F5',
       paddingBottom: 110,
     }}>
+      {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={2} />
 
       <div className="cupid-tab-enter" style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
