@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback, memo } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
@@ -12,7 +12,7 @@ import { BrowseSkeleton } from '@/components/AppSkeletons';
 import type { PreferencesFilters } from '@/components/PreferencesModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
-import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
+import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
 const PreferencesModal = dynamic(() => import('@/components/PreferencesModal'), { ssr: false });
@@ -73,52 +73,29 @@ function CupidEliteFlameIcon({ size = 24 }: { size?: number }) {
 }
 
 type Filters = PreferencesFilters;
+type DiscoverActionKind = 'pass' | 'like' | 'elite' | 'star';
 const DF: Filters = { gender: '', city: '', looking_for: '', minAge: '', maxAge: '', distance: '25' };
+const MOBILE_HERO_HEIGHT = 'clamp(280px, 58svh, 480px)';
 
 const BG = `
-  @keyframes meshMove {
-    0%   { background-position: 0% 50%; }
-    50%  { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes discoverCardExit {
+    0%   { opacity: 1; transform: scale(1) translateZ(0); }
+    100% { opacity: 0; transform: scale(0.98) translateZ(0); }
   }
-  @keyframes cardIn {
-    from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.96); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  @keyframes discoverCardEnter {
+    0%   { opacity: 0; transform: translate3d(0, 12px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
   }
-  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
-  @keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
-  @keyframes swipeLeft {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-    15%  { transform: translate3d(-18px, -8px, 0) rotate(-3deg) scale(1.02); opacity: 1; }
-    100% { transform: translate3d(-145%, 70px, 0) rotate(-24deg) scale(0.84); opacity: 0; }
+  @keyframes discoverHeroSettle {
+    0%   { transform: scale(1.03) translateZ(0); }
+    100% { transform: scale(1) translateZ(0); }
   }
-  @keyframes swipeRight {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-    15%  { transform: translate3d(18px, -8px, 0) rotate(3deg) scale(1.02); opacity: 1; }
-    100% { transform: translate3d(145%, 70px, 0) rotate(24deg) scale(0.84); opacity: 0; }
-  }
-  @keyframes stampIn {
-    0%   { opacity: 0; transform: scale(2.5) rotate(var(--stamp-rot)); }
-    40%  { opacity: 1; transform: scale(0.88) rotate(var(--stamp-rot)); }
-    60%  { transform: scale(1.08) rotate(var(--stamp-rot)); }
-    100% { opacity: 1; transform: scale(1) rotate(var(--stamp-rot)); }
-  }
-  @keyframes heartPop {
-    0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; }
-    60%  { transform: translate(-50%,-50%) scale(1.2); opacity: 1; }
-    100% { transform: translate(-50%,-50%) scale(1.5); opacity: 0; }
-  }
-  @keyframes particle {
-    0%   { transform: translate(0,0) scale(1); opacity: 1; }
-    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
-  }
-  @keyframes bgFlashGreen {
-    0%,100% { background: transparent; }
-    30%     { background: rgba(16,185,129,0.12); }
-  }
-  @keyframes bgFlashRed {
-    0%,100% { background: transparent; }
-    30%     { background: rgba(239,68,68,0.12); }
+  @keyframes discoverActionIconFade {
+    0%   { opacity: 0; transform: scale(0.88) translateZ(0); }
+    45%  { opacity: 0.96; transform: scale(1.02) translateZ(0); }
+    100% { opacity: 0; transform: scale(0.96) translateZ(0); }
   }
   @keyframes btnLikePop {
     0%   { transform: scale(1); }
@@ -133,9 +110,34 @@ const BG = `
   .mesh-bg {
     background: transparent;
   }
-  .card-anim { animation: cardIn var(--motion-slow, 350ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .swipe-left  { animation: swipeLeft  0.42s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .swipe-right { animation: swipeRight 0.42s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .cupid-discover-desktop { display: none; }
+  .cupid-discover-mobile { display: flex; }
+  @media (min-width: 900px) {
+    .cupid-discover-desktop { display: flex !important; }
+    .cupid-discover-mobile { display: none !important; }
+  }
+  .cupid-discover-exit {
+    animation: discoverCardExit 180ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .cupid-discover-enter {
+    animation: discoverCardEnter 280ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .cupid-discover-hero-enter {
+    animation: discoverHeroSettle 280ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .cupid-discover-action-icon {
+    animation: discoverActionIconFade 150ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    will-change: transform, opacity;
+  }
   .fade-in { animation: fadeIn var(--motion-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
 
   @media (hover: hover) and (pointer: fine) {
@@ -144,14 +146,13 @@ const BG = `
     .btn-star:hover { transform: scale(1.08) !important; border-color: #FF6A39 !important; color: #FF6A39 !important; }
     .chip-filter:hover { border-color: #FF6A39 !important; color: #FF6A39 !important; }
   }
-  .btn-like-pop  { animation: btnLikePop var(--motion-base, 220ms) var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both; }
-  .btn-pass-pop  { animation: btnPassPop var(--motion-base, 220ms) var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .btn-like-pop  { animation: btnLikePop var(--motion-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .btn-pass-pop  { animation: btnPassPop var(--motion-base, 220ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
   .chip-filter { transition: border-color var(--motion-fast, 120ms) var(--ease-out), color var(--motion-fast, 120ms) var(--ease-out), transform var(--motion-fast, 120ms) var(--ease-out); cursor: pointer; }
-  .flash-green { animation: bgFlashGreen 0.6s ease both; }
-  .flash-red   { animation: bgFlashRed   0.6s ease both; }
   .cupid-mobile-dock {
     display: flex !important;
     bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    transform: translate3d(-50%, 0, 0) !important;
   }
   @media (max-width: 480px) {
     .cupid-mobile-dock {
@@ -163,7 +164,572 @@ const BG = `
   @media (min-width: 900px) {
     .cupid-mobile-dock { display: none !important; }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .cupid-discover-exit {
+      animation: cupidReducedExitFade var(--motion-fast, 120ms) ease-out forwards !important;
+    }
+    .cupid-discover-enter,
+    .cupid-discover-hero-enter,
+    .cupid-discover-action-icon {
+      animation: cupidReducedFade var(--motion-fast, 120ms) ease-out both !important;
+    }
+  }
 `;
+
+function DiscoverActionFeedbackIcon({ action }: { action: DiscoverActionKind }) {
+  return (
+    <div
+      className="cupid-discover-action-icon"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        pointerEvents: 'none',
+        zIndex: 25,
+      }}
+    >
+      <div
+        style={{
+          width: 72,
+          height: 72,
+          borderRadius: '50%',
+          background: 'rgba(255, 255, 255, 0.92)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.16)',
+        }}
+      >
+        {action === 'pass' ? (
+          <X size={34} color="#111827" strokeWidth={2.8} />
+        ) : action === 'like' ? (
+          <Heart size={34} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
+        ) : action === 'elite' ? (
+          <Zap size={32} color="#FF6A39" fill="#FF6A39" />
+        ) : (
+          <Star size={32} color="#F59E0B" fill="#F59E0B" strokeWidth={0} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+type DiscoverProfileCardProps = {
+  p: any;
+  imgIdx: number;
+  setImgIdx: React.Dispatch<React.SetStateAction<number>>;
+  role: 'active' | 'outgoing' | 'preload';
+  isEntering?: boolean;
+  isWaiting?: boolean;
+  actionBadge?: DiscoverActionKind | null;
+  isTransitionLocked: boolean;
+  acting: boolean;
+  btnPop: 'like' | 'pass' | null;
+  fallbacks: string[];
+  getPhoto: (p: any, i: number) => string;
+  shouldShow: (p: any, key: string) => boolean;
+  onStartEliteHold: (e: React.PointerEvent | React.MouseEvent | React.TouchEvent) => void;
+  onEndEliteHold: () => void;
+  onPass: () => void;
+  onLike: () => void;
+  onViewProfile: (id: string) => void;
+};
+
+const DiscoverProfileCard = memo(function DiscoverProfileCard({
+  p,
+  imgIdx,
+  setImgIdx,
+  role,
+  isEntering = false,
+  isWaiting = false,
+  actionBadge = null,
+  isTransitionLocked,
+  acting,
+  btnPop,
+  fallbacks,
+  getPhoto,
+  shouldShow,
+  onStartEliteHold,
+  onEndEliteHold,
+  onPass,
+  onLike,
+  onViewProfile,
+}: DiscoverProfileCardProps) {
+  const isOutgoing = role === 'outgoing';
+  const isPreload = role === 'preload';
+
+  const cardMotionClass = isOutgoing
+    ? 'cupid-discover-exit'
+    : isEntering
+      ? 'cupid-discover-enter'
+      : '';
+
+  const wrapperStyle: React.CSSProperties = isPreload
+    ? {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 0,
+        opacity: 0.001,
+        pointerEvents: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        maxHeight: 620,
+        overflow: 'hidden',
+      }
+    : isOutgoing
+      ? {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 4,
+          pointerEvents: 'none',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }
+      : {
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          opacity: isWaiting ? 0.78 : 1,
+          transform: isWaiting ? 'scale(0.985) translateZ(0)' : undefined,
+          transition: isWaiting ? 'opacity 180ms var(--ease-out), transform 180ms var(--ease-out)' : undefined,
+        };
+
+  if (isPreload) {
+    return (
+      <div aria-hidden="true" style={wrapperStyle}>
+        <div
+          className="cupid-discover-desktop"
+          style={{ width: '100%', maxWidth: 900, height: 620, borderRadius: 32, overflow: 'hidden', background: 'white', position: 'relative' }}
+        >
+          <div style={{ position: 'relative', width: '52%', flexShrink: 0, height: '100%', background: '#EFE9E1', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '100%' }}>
+              <SmoothImage src={getPhoto(p, 0)} alt="" loading="eager" fetchPriority="low" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            </div>
+          </div>
+        </div>
+        <div
+          className="cupid-discover-mobile"
+          style={{ width: '100%', maxWidth: 480, position: 'relative', flexDirection: 'column', gap: 16 }}
+        >
+          <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: MOBILE_HERO_HEIGHT, borderRadius: '24px', overflow: 'hidden', background: '#EFE9E1' }}>
+            <div style={{ width: '100%', height: '100%' }}>
+              <SmoothImage src={getPhoto(p, 0)} alt="" loading="eager" fetchPriority="low" style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', userSelect: 'none', display: 'block' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={wrapperStyle} aria-hidden={isOutgoing || undefined}>
+      {/* ── DESKTOP card (>=900px) ── */}
+      <div
+        className={`cupid-discover-desktop ${cardMotionClass}`}
+        style={{
+          width: '100%',
+          maxWidth: 900,
+          height: 620,
+          gap: 0,
+          borderRadius: 32,
+          overflow: 'hidden',
+          boxShadow: '0 32px 80px rgba(28,25,23,0.18)',
+          background: 'white',
+          position: 'relative',
+        }}
+      >
+        {(isOutgoing || isWaiting) && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(20, 14, 12, 0.16)',
+              pointerEvents: 'none',
+              zIndex: 20,
+            }}
+          />
+        )}
+        {actionBadge && <DiscoverActionFeedbackIcon action={actionBadge} />}
+
+        {/* Left: big photo */}
+        <div style={{ position: 'relative', width: '52%', flexShrink: 0, height: '100%', background: '#EFE9E1', overflow: 'hidden' }}>
+          <div
+            className={!isOutgoing && isEntering ? 'cupid-discover-hero-enter' : ''}
+            style={{ width: '100%', height: '100%' }}
+          >
+            <SmoothImage
+              src={getPhoto(p, imgIdx)}
+              alt=""
+              loading="eager"
+              fetchPriority="high"
+              onError={(e) => {
+                const imgEl = e.currentTarget;
+                if (!imgEl.dataset.fallbackApplied) {
+                  imgEl.dataset.fallbackApplied = '1';
+                  imgEl.src = fallbacks[0];
+                }
+              }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          </div>
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right,transparent 70%,rgba(0,0,0,0.15))' }} />
+          {p.photos?.length > 1 && (
+            <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
+              {p.photos.map((_: any, i: number) => (
+                <button key={i} onClick={() => !isOutgoing && setImgIdx(i)} style={{ width: i === imgIdx ? 22 : 7, height: 7, borderRadius: 4, background: 'white', opacity: i === imgIdx ? 1 : 0.45, border: 'none', cursor: 'pointer', transition: 'opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out)' }} />
+              ))}
+            </div>
+          )}
+          {!isOutgoing && imgIdx > 0 && <button className="cupid-press" onClick={() => setImgIdx(i => i - 1)} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translate3d(0,-50%,0)', background: 'rgba(28,25,23,0.52)', border: 'none', borderRadius: '50%', width: 38, height: 38, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronLeft size={20} /></button>}
+          {!isOutgoing && p.photos?.length > 1 && imgIdx < p.photos.length - 1 && <button className="cupid-press" onClick={() => setImgIdx(i => i + 1)} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translate3d(0,-50%,0)', background: 'rgba(28,25,23,0.52)', border: 'none', borderRadius: '50%', width: 38, height: 38, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronRight size={20} /></button>}
+        </div>
+
+        {/* Right: info */}
+        <div style={{ flex: 1, padding: '40px 36px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', overflowY: 'auto', maxHeight: 620, WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
+          <div>
+            <h2 style={{ fontFamily: 'Georgia,serif', fontSize: 36, fontWeight: 700, color: '#111827', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 10 }}>
+              {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
+              {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
+                <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+              )}
+            </h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              {p.city && shouldShow(p, 'city') && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 14, color: '#6B7280' }}><MapPin size={14} color="#FF6A39" />{p.city}</span>}
+              {p.occupation && shouldShow(p, 'occupation') && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 14, color: '#6B7280' }}><Briefcase size={14} color="#FF6A39" />{p.occupation}</span>}
+              {p.education && shouldShow(p, 'education') && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 14, color: '#6B7280' }}><GraduationCap size={14} color="#FF6A39" />{p.education}</span>}
+            </div>
+
+            {(() => {
+              const tags = [
+                { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
+                { key: 'height', value: p.height },
+                { key: 'religion', value: p.religion },
+                { key: 'diet', value: p.diet },
+                { key: 'zodiac', value: p.zodiac },
+                { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+              ].filter(t => t.value && shouldShow(p, t.key));
+
+              return tags.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                  {tags.map(t => (
+                    <span key={t.key} style={{ background: '#FFF5F2', border: '1px solid rgba(255,106,57,0.12)', color: '#FF6A39', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>
+                      {t.value}
+                    </span>
+                  ))}
+                </div>
+              ) : null;
+            })()}
+
+            {(() => {
+              const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
+              const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
+              const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
+              return vUrl ? (
+                <div style={{ marginBottom: 16 }}>
+                  <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
+                </div>
+              ) : null;
+            })()}
+
+            {p.looking_for && <div style={{ display: 'inline-block', background: 'rgba(255,106,57,0.1)', color: '#FF6A39', borderRadius: 999, padding: '4px 14px', fontSize: 12, fontWeight: 700, marginBottom: 20 }}>Looking for {p.looking_for}</div>}
+            {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize: 14, color: '#6B7280', lineHeight: 1.7, marginBottom: 20 }}>{p.bio}</p>}
+            {p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_')).slice(0, 2).map((pr: any, i: number) => (
+              <div key={i} style={{ background: '#FDF8F5', borderRadius: 16, padding: '14px 18px', marginBottom: 12, borderLeft: '3px solid #FF6A39' }}>
+                <p style={{ fontSize: 11, fontWeight: 700, color: '#FF6A39', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{pr.question}</p>
+                <p style={{ fontSize: 14, color: '#374151', fontStyle: 'italic', lineHeight: 1.5 }}>"{pr.answer}"</p>
+              </div>
+            ))}
+            {p.interests?.length > 0 && shouldShow(p, 'interests') && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {p.interests.slice(0, 6).map((t: string) => (
+                  <span key={t} style={{ background: '#F3F4F6', borderRadius: 999, padding: '5px 12px', fontSize: 12, fontWeight: 600, color: '#374151' }}>{t}</span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 14, marginTop: 24, alignItems: 'center', justifyContent: 'center', pointerEvents: (isOutgoing || isTransitionLocked) ? 'none' : 'auto' }}>
+            <button
+              onPointerDown={onStartEliteHold}
+              onPointerUp={onEndEliteHold}
+              onPointerLeave={onEndEliteHold}
+              onContextMenu={e => e.preventDefault()}
+              style={{
+                width: 50,
+                height: 50,
+                borderRadius: 18,
+                background: '#1F1D1B',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                touchAction: 'none',
+                boxShadow: '0 6px 18px rgba(0,0,0,0.22)',
+                transition: 'transform var(--motion-fast) var(--ease-out)',
+              }}
+              className="cupid-press"
+              title="Hold for Elite Like"
+            >
+              <Zap size={22} color="#FF6A39" fill="#FF6A39" />
+            </button>
+
+            <button
+              className={`cupid-press btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
+              onClick={onPass}
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 22,
+                background: '#1F1D1B',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: 'white',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                transition: 'transform var(--motion-fast) var(--ease-out)',
+              }}
+              title="Pass"
+            >
+              <X size={26} color="#FFFFFF" strokeWidth={3} />
+            </button>
+
+            <button
+              className={`cupid-press btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
+              onClick={onLike}
+              disabled={acting}
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 22,
+                background: '#1F1D1B',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                transition: 'transform var(--motion-fast) var(--ease-out)',
+              }}
+              title="Cupid Like"
+            >
+              <Heart size={26} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
+            </button>
+
+            <button
+              className="cupid-press btn-star"
+              onClick={() => onViewProfile(p.id)}
+              style={{
+                width: 50,
+                height: 50,
+                borderRadius: 18,
+                background: '#8ECAE6',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 6px 18px rgba(142,202,230,0.35)',
+                transition: 'transform var(--motion-fast) var(--ease-out)',
+              }}
+              title="View Profile"
+            >
+              <Star size={22} color="#000000" fill="#000000" strokeWidth={0} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── MOBILE layout (<900px) Hinge Style Feed ── */}
+      <div
+        className={`cupid-discover-mobile ${cardMotionClass}`}
+        style={{
+          width: '100%',
+          maxWidth: 480,
+          position: 'relative',
+          flexDirection: 'column',
+          gap: 16,
+          ...(isOutgoing ? { maxHeight: '85vh', overflow: 'hidden' } : {}),
+        }}
+      >
+        <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: MOBILE_HERO_HEIGHT, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', background: '#EFE9E1' }}>
+          <div
+            className={!isOutgoing && isEntering ? 'cupid-discover-hero-enter' : ''}
+            style={{ width: '100%', height: '100%' }}
+          >
+            <SmoothImage
+              src={getPhoto(p, 0)}
+              alt=""
+              loading="eager"
+              fetchPriority="high"
+              onError={(e) => {
+                const imgEl = e.currentTarget;
+                if (!imgEl.dataset.fallbackApplied) {
+                  imgEl.dataset.fallbackApplied = '1';
+                  imgEl.src = fallbacks[0];
+                }
+              }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', userSelect: 'none', display: 'block' }}
+            />
+          </div>
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
+          {(isOutgoing || isWaiting) && (
+            <div style={{ position: 'absolute', inset: 0, background: 'rgba(20, 14, 12, 0.2)', pointerEvents: 'none', zIndex: 15 }} />
+          )}
+          {actionBadge && <DiscoverActionFeedbackIcon action={actionBadge} />}
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '32px 24px 32px' }}>
+            <h3 style={{ fontSize: 36, fontWeight: 800, color: 'white', fontFamily: 'Georgia,serif', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
+              {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
+              {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
+                <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
+              )}
+            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {p.city && shouldShow(p, 'city') && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 15, color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}><MapPin size={15} />{p.city}</span>}
+              {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color: 'rgba(255,255,255,0.5)' }}>·</span><span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 15, color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}><Briefcase size={15} />{p.occupation}</span></>}
+            </div>
+          </div>
+        </div>
+
+        {!isOutgoing && (
+          <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {(() => {
+              const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
+              const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
+              const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
+              return vUrl ? (
+                <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
+              ) : null;
+            })()}
+
+            {(() => {
+              const tags = [
+                { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
+                { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
+                { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
+                { key: 'height', value: p.height },
+                { key: 'religion', value: p.religion },
+                { key: 'diet', value: p.diet },
+                { key: 'zodiac', value: p.zodiac },
+                { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
+                { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
+              ].filter(t => t.value && shouldShow(p, t.key));
+
+              return tags.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, background: 'rgba(255,255,255,0.5)', padding: '16px', borderRadius: 24, boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+                  {tags.map(t => (
+                    <span key={t.key} style={{ background: 'white', border: '1px solid rgba(0,0,0,0.05)', borderRadius: 20, padding: '6px 12px', fontSize: 13, fontWeight: 700, color: '#374151', display: 'inline-flex', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+                      {t.value}
+                    </span>
+                  ))}
+                </div>
+              ) : null;
+            })()}
+
+            {(() => {
+              const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+              const pr = regPrompts?.[0];
+              return pr ? (
+                <div style={{ background: 'white', borderRadius: 24, padding: '24px', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                  <p style={{ fontSize: 12, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{pr.question}</p>
+                  <p style={{ fontSize: 22, color: '#111827', fontFamily: 'Georgia,serif', lineHeight: 1.4, margin: 0 }}>"{pr.answer}"</p>
+                </div>
+              ) : null;
+            })()}
+
+            {p.photos?.length > 1 && (
+              <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                <SmoothImage src={getPhoto(p, 1)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </div>
+            )}
+
+            {(p.bio || p.looking_for) && (
+              <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 24, padding: '24px', boxShadow: '0 8px 30px rgba(0,0,0,0.03)' }}>
+                {p.looking_for && <div style={{ display: 'inline-block', background: 'rgba(255,106,57,0.1)', color: '#FF6A39', borderRadius: 999, padding: '6px 16px', fontSize: 13, fontWeight: 700, marginBottom: 12 }}>Looking for {p.looking_for}</div>}
+                {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize: 15, color: '#4B5563', lineHeight: 1.7, margin: 0 }}>{p.bio}</p>}
+              </div>
+            )}
+
+            {(() => {
+              const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+              const pr = regPrompts?.[1];
+              return pr ? (
+                <div style={{ background: 'white', borderRadius: 24, padding: '24px', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                  <p style={{ fontSize: 12, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{pr.question}</p>
+                  <p style={{ fontSize: 22, color: '#111827', fontFamily: 'Georgia,serif', lineHeight: 1.4, margin: 0 }}>"{pr.answer}"</p>
+                </div>
+              ) : null;
+            })()}
+
+            {p.photos?.length > 2 && (
+              <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                <SmoothImage src={getPhoto(p, 2)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </div>
+            )}
+
+            {(() => {
+              const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
+              const pr = regPrompts?.[2];
+              return pr ? (
+                <div style={{ background: 'white', borderRadius: 24, padding: '24px', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
+                  <p style={{ fontSize: 12, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{pr.question}</p>
+                  <p style={{ fontSize: 22, color: '#111827', fontFamily: 'Georgia,serif', lineHeight: 1.4, margin: 0 }}>"{pr.answer}"</p>
+                </div>
+              ) : null;
+            })()}
+
+            {p.photos?.length > 3 && (
+              <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
+                <SmoothImage src={getPhoto(p, 3)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </div>
+            )}
+
+            {p.photos?.length > 4 && (
+              <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
+                <SmoothImage src={getPhoto(p, 4)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </div>
+            )}
+
+            {p.photos?.length > 5 && (
+              <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
+                <SmoothImage src={getPhoto(p, 5)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </div>
+            )}
+
+            {p.interests?.length > 0 && shouldShow(p, 'interests') && (
+              <div style={{ padding: '0 8px', marginBottom: 20 }}>
+                <h4 style={{ fontSize: 13, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>Interests</h4>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {p.interests.map((t: string) => <span key={t} style={{ background: 'white', boxShadow: '0 2px 10px rgba(0,0,0,0.03)', border: '1px solid rgba(0,0,0,0.04)', borderRadius: 20, padding: '8px 16px', fontSize: 14, fontWeight: 600, color: '#4B5563' }}>{t}</span>)}
+                </div>
+              </div>
+            )}
+
+            <div style={{ height: 210 }} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export default function BrowsePage() {
   const router = useRouter();
@@ -198,8 +764,10 @@ export default function BrowsePage() {
   const [filters, setFilters] = useState<Filters>(DF);
   const [showFilter, setShowFilter] = useState(false);
   const [acting, setActing] = useState(false);
-  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
-  const [flashBg, setFlashBg] = useState<'green' | 'red' | null>(null);
+  const [isTransitionLocked, setIsTransitionLocked] = useState(false);
+  const [outgoingCard, setOutgoingCard] = useState<{ profile: any; imgIdx: number; action: DiscoverActionKind } | null>(null);
+  const [waitingDecodeAction, setWaitingDecodeAction] = useState<DiscoverActionKind | null>(null);
+  const [isEnteringCard, setIsEnteringCard] = useState(false);
   const [btnPop, setBtnPop] = useState<'like' | 'pass' | null>(null);
   const [myProfile, setMyProfile] = useState<any>(null);
   const [matchedProfile, setMatchedProfile] = useState<any | null>(null);
@@ -211,36 +779,53 @@ export default function BrowsePage() {
   const [eliteBurstScore, setEliteBurstScore] = useState<number | null>(null);
   const holdTimerRef = useRef<any>(null);
   const holdStartTimeRef = useRef<number>(0);
+  const isLockedRef = useRef(false);
+  const transitionTimersRef = useRef<number[]>([]);
   const cardKey = useRef(0);
-  const [mobileHeroHeight, setMobileHeroHeight] = useState<number>(440);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const h = Math.min(Math.round(window.innerHeight * 0.58), 480);
-    if (h > 260) setMobileHeroHeight(h);
+  const FALLBACKS = [
+    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=80',
+    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80',
+    'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=80',
+  ];
+  const getPhoto = useCallback((p: any, i: number) => {
+    const photos = p?.photos?.filter((u: string) => u && u.startsWith('http'));
+    if (photos?.length > 0) return photos[Math.min(i, photos.length - 1)];
+    const seed = String(p?.id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    return FALLBACKS[seed % FALLBACKS.length];
   }, []);
 
-  // Preload and decode upcoming profile cards in background so swipes show photos instantaneously even on slow net
+  // Preload & decode upcoming 2 profiles' first images + current profile photos + prefetch detail route
   useEffect(() => {
     if (!profiles.length) return;
     const current = profiles[idx];
     const next1 = profiles[idx + 1];
     const next2 = profiles[idx + 2];
 
+    if (current?.id) {
+      router.prefetch(`/profile/${current.id}`);
+    }
+
     const warmProfile = async () => {
+      const next1Hero = next1 ? getPhoto(next1, 0) : null;
+      const next2Hero = next2 ? getPhoto(next2, 0) : null;
+      if (next1Hero) preloadDecodedImage(next1Hero);
+      if (next2Hero) preloadDecodedImage(next2Hero);
+
       const currentPhotos = (current?.photos || []).filter((u: string) => u && u.startsWith('http'));
       for (const url of currentPhotos.slice(0, 3)) {
-        await preloadDecodedImage(url);
-      }
-      const next1Photos = (next1?.photos || []).filter((u: string) => u && u.startsWith('http'));
-      for (const url of next1Photos.slice(0, 2)) {
         preloadDecodedImage(url);
       }
-      const next2Hero = (next2?.photos || []).find((u: string) => u && u.startsWith('http'));
-      if (next2Hero) preloadDecodedImage(next2Hero);
     };
     warmProfile();
-  }, [profiles, idx]);
+  }, [profiles, idx, getPhoto, router]);
+
+  useEffect(() => {
+    return () => {
+      transitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+      transitionTimersRef.current = [];
+    };
+  }, []);
 
   // Listen for open-cupid-preferences custom event & URL param
   useEffect(() => {
@@ -258,11 +843,11 @@ export default function BrowsePage() {
     };
   }, []);
 
-  const isMale = (g: string) => {
+  const isMale = useCallback((g: string) => {
     if (!g) return false;
     const lower = g.toLowerCase();
     return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-  };
+  }, []);
 
   const getInterestedIn = (profile: any) => {
     if (!profile) return 'everyone';
@@ -271,7 +856,7 @@ export default function BrowsePage() {
     return prompt?.answer || 'everyone';
   };
 
-  const shouldShow = (p: any, key: string) => {
+  const shouldShow = useCallback((p: any, key: string) => {
     const prompt = p.prompts?.find((x: any) => x.question === '_metadata_hidden_fields');
     if (!prompt) return true;
     try {
@@ -280,7 +865,7 @@ export default function BrowsePage() {
     } catch {
       return true;
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!hasStoredSession()) {
@@ -656,7 +1241,7 @@ export default function BrowsePage() {
     });
   };
 
-  const performLikeAction = async (p: any) => {
+  const performLikeAction = async (p: any, prevIdxOnFail?: number) => {
     if (!p) return;
     const prevLiked = new Set(liked);
     setLiked((prev) => {
@@ -670,6 +1255,10 @@ export default function BrowsePage() {
       const { error: likeErr } = await supabase.from('likes').insert({ from_user_id: myId, to_user_id: p.id });
       if (likeErr) {
         setLiked(prevLiked);
+        if (typeof prevIdxOnFail === 'number') {
+          setIdx(prevIdxOnFail);
+          writePersistedCache('cupid_browse_idx', prevIdxOnFail.toString());
+        }
         console.error('Like insertion error:', likeErr);
         toast.error(`Like failed: ${likeErr.message}`);
         return;
@@ -723,42 +1312,76 @@ export default function BrowsePage() {
     }
   };
 
-  const handleLikeWithAnim = async () => {
-    const p = profiles[idx];
-    if (!p || swipeDirection || acting) return;
+  const advanceWithCalmTransition = useCallback(async (action: DiscoverActionKind) => {
+    const currentProfile = profiles[idx];
+    if (!currentProfile || isLockedRef.current) return;
+
+    isLockedRef.current = true;
+    setIsTransitionLocked(true);
+
+    const nextProfile = profiles[idx + 1];
+    const nextHeroUrl = nextProfile ? getPhoto(nextProfile, 0) : null;
+
+    if (nextHeroUrl && !isImageDecoded(nextHeroUrl)) {
+      setWaitingDecodeAction(action);
+      await Promise.race([
+        preloadDecodedImage(nextHeroUrl),
+        new Promise((resolve) => window.setTimeout(resolve, 1800)),
+      ]);
+      setWaitingDecodeAction(null);
+    }
+
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    setOutgoingCard({ profile: currentProfile, imgIdx, action });
+    setIsEnteringCard(true);
+    next();
+
+    const exitDoneTimer = window.setTimeout(() => {
+      setOutgoingCard(null);
+    }, 190);
+    const settleDoneTimer = window.setTimeout(() => {
+      setIsEnteringCard(false);
+      isLockedRef.current = false;
+      setIsTransitionLocked(false);
+    }, 290);
+    transitionTimersRef.current.push(exitDoneTimer, settleDoneTimer);
+  }, [profiles, idx, imgIdx, getPhoto]);
+
+  const handleLikeWithAnim = useCallback(() => {
+    const target = profiles[idx];
+    if (!target || isLockedRef.current) return;
+    const prevIdx = idx;
     setBtnPop('like');
-    setFlashBg('green');
-    setTimeout(() => setBtnPop(null), 420);
-    setTimeout(() => setFlashBg(null), 620);
-    setSwipeDirection('right');
-    setActing(true);
-    
-    // Background database insert
-    performLikeAction(p).finally(() => {
-      setActing(false);
-    });
+    const popTimer = window.setTimeout(() => setBtnPop(null), 240);
+    transitionTimersRef.current.push(popTimer);
 
-    setTimeout(() => {
-      next();
-      setSwipeDirection(null);
-    }, 540);
-  };
+    advanceWithCalmTransition('like');
+    performLikeAction(target, prevIdx);
+  }, [profiles, idx, advanceWithCalmTransition]);
 
-  const handlePassWithAnim = () => {
-    if (swipeDirection || acting) return;
+  const handlePassWithAnim = useCallback(() => {
+    if (!profiles[idx] || isLockedRef.current) return;
     setBtnPop('pass');
-    setFlashBg('red');
-    setTimeout(() => setBtnPop(null), 420);
-    setTimeout(() => setFlashBg(null), 620);
-    setSwipeDirection('left');
-    setTimeout(() => {
-      next();
-      setSwipeDirection(null);
-    }, 540);
-  };
+    const popTimer = window.setTimeout(() => setBtnPop(null), 240);
+    transitionTimersRef.current.push(popTimer);
+    advanceWithCalmTransition('pass');
+  }, [profiles, idx, advanceWithCalmTransition]);
 
-  const startEliteHold = (e: React.PointerEvent | React.MouseEvent | React.TouchEvent) => {
-    // Check daily limit (1 per 24 hours / resets at local midnight)
+  const handleViewProfileWithAnim = useCallback((targetId: string) => {
+    if (!targetId || isLockedRef.current) return;
+    isLockedRef.current = true;
+    setIsTransitionLocked(true);
+    setWaitingDecodeAction('star');
+    const navTimer = window.setTimeout(() => {
+      router.push(`/profile/${targetId}`);
+    }, 140);
+    transitionTimersRef.current.push(navTimer);
+  }, [router]);
+
+  const startEliteHold = useCallback((e: React.PointerEvent | React.MouseEvent | React.TouchEvent) => {
+    if (isLockedRef.current) return;
     const nowTime = new Date();
     const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
     const userEliteKey = myId ? `cupid_last_elite_date_${myId}` : 'cupid_last_elite_date';
@@ -790,7 +1413,6 @@ export default function BrowsePage() {
       }
     } catch {}
 
-    // Check if user has seen intro
     let hasSeen = false;
     try {
       const userIntroKey = myId ? `cupid_elite_like_intro_${myId}` : 'cupid_elite_like_intro';
@@ -802,8 +1424,8 @@ export default function BrowsePage() {
       return;
     }
 
-    const p = profiles[idx];
-    if (!p || swipeDirection || acting) return;
+    const currentP = profiles[idx];
+    if (!currentP || isLockedRef.current || acting) return;
 
     setIsHoldingElite(true);
     setEliteScore(1);
@@ -813,16 +1435,15 @@ export default function BrowsePage() {
     if (holdTimerRef.current) clearInterval(holdTimerRef.current);
     holdTimerRef.current = setInterval(() => {
       const elapsed = Date.now() - start;
-      // 2500 ms = 2.5 seconds to reach 100
       const current = Math.min(100, Math.max(1, Math.floor((elapsed / 2500) * 100) + 1));
       setEliteScore(current);
       if (current >= 100) {
         if (holdTimerRef.current) clearInterval(holdTimerRef.current);
       }
     }, 25);
-  };
+  }, [myId, myProfile, profiles, idx, acting]);
 
-  const endEliteHold = async () => {
+  const endEliteHold = useCallback(async () => {
     if (!isHoldingElite) return;
     setIsHoldingElite(false);
     if (holdTimerRef.current) {
@@ -831,13 +1452,11 @@ export default function BrowsePage() {
     }
 
     const finalScore = eliteScore || 1;
-    const p = profiles[idx];
-    if (!p || swipeDirection || acting) return;
+    const targetP = profiles[idx];
+    if (!targetP || isLockedRef.current || acting) return;
 
-    // Record today's 1 daily elite like (using local midnight)
     const nowTime = new Date();
     const localToday = `${nowTime.getFullYear()}-${String(nowTime.getMonth() + 1).padStart(2, '0')}-${String(nowTime.getDate()).padStart(2, '0')}`;
-    const userEliteKey = myId ? `cupid_last_elite_date_${myId}` : 'cupid_last_elite_date';
 
     try {
       if (myId) {
@@ -846,7 +1465,6 @@ export default function BrowsePage() {
       localStorage.setItem('cupid_last_elite_date', localToday);
     } catch {}
 
-    // Update in-memory profile prompts immediately
     if (myProfile) {
       const existing = (myProfile.prompts || []).filter(
         (x: any) => x.question !== '_metadata_last_elite_like_date' && x.question !== '_metadata_last_elite_like_at'
@@ -859,19 +1477,18 @@ export default function BrowsePage() {
     setActing(true);
     setEliteBurstScore(finalScore);
     setBtnPop('like');
-    setFlashBg('green');
-    setSwipeDirection('right');
-    setTimeout(() => setBtnPop(null), 420);
-    setTimeout(() => setFlashBg(null), 620);
+    const popTimer = window.setTimeout(() => setBtnPop(null), 240);
+    transitionTimersRef.current.push(popTimer);
 
-    // Call /api/elite-like in the background
+    advanceWithCalmTransition('elite');
+
     try {
       const res = await fetch('/api/elite-like', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fromUserId: myId,
-          toUserId: p.id,
+          toUserId: targetP.id,
           score: finalScore,
           clientDate: localToday,
         }),
@@ -887,7 +1504,7 @@ export default function BrowsePage() {
         return;
       }
       if (data.isMatch) {
-        setMatchedProfile(p);
+        setMatchedProfile(targetP);
         setMatchId(data.matchId || null);
         setShowMatchModal(true);
       } else {
@@ -900,44 +1517,24 @@ export default function BrowsePage() {
       console.error('Error sending elite like:', e);
     } finally {
       setActing(false);
-    }
-
-    setTimeout(() => {
-      next();
-      setSwipeDirection(null);
       setEliteBurstScore(null);
-    }, 540);
-  };
-
-  const FALLBACKS = [
-    'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=80',
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=80',
-    'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=80',
-  ];
-  const getPhoto = (p: any, i: number) => {
-    const photos = p.photos?.filter((u: string) => u && u.startsWith('http'));
-    if (photos?.length > 0) return photos[Math.min(i, photos.length - 1)];
-    return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
-  };
+    }
+  }, [isHoldingElite, eliteScore, profiles, idx, acting, myId, myProfile, advanceWithCalmTransition]);
 
   const afCount = Object.values(filters).filter(v=>v!=='').length;
   const p = profiles[idx];
+  const nextP = profiles[idx + 1];
 
   if (!authVerified) return <CupidSplash />;
 
-  if (loading) return <BrowseSkeleton heroHeight={mobileHeroHeight} />;
+  if (loading) return <BrowseSkeleton heroHeight={MOBILE_HERO_HEIGHT} />;
 
   return (
     <div style={{ minHeight:'100vh', fontFamily:'Plus Jakarta Sans, sans-serif', position:'relative', paddingBottom: 140, background: '#FCFAF6' }}>
       <style>{BG}</style>
 
       {/* Romantic Photo Background from photos folder with soft warm overlay */}
-      <QuestionPhotoBackground currentStep={idx} />
-
-      {/* Full-screen flash overlay */}
-      {flashBg && (
-        <div className={flashBg === 'green' ? 'flash-green' : 'flash-red'} style={{ position:'fixed', inset:0, zIndex:1000, pointerEvents:'none', borderRadius:0 }} />
-      )}
+      <QuestionPhotoBackground currentStep={0} />
 
       <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 
@@ -1031,375 +1628,73 @@ export default function BrowsePage() {
             </div>
           </div>
         ) : (
-          <>
-            <div key={`d-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} style={{ display:'none', width:'100%', maxWidth:900, height:620, gap:0, borderRadius:32, overflow:'hidden', boxShadow:'0 32px 80px rgba(28,25,23,0.18)', background:'white', position:'relative' }} id="desktop-card">
-              <style>{`@media(min-width:900px){#desktop-card{display:flex!important}}@media(min-width:900px){#mobile-card{display:none!important}}`}</style>
-              
+          <div style={{ position: 'relative', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            {/* Keyed cleanly by profile.id so preload -> active -> outgoing reuse the exact mounted DOM/image without remounting */}
+            {nextP && !isTransitionLocked && (!outgoingCard || outgoingCard.profile.id !== nextP.id) && nextP.id !== p.id && (
+              <DiscoverProfileCard
+                key={nextP.id}
+                p={nextP}
+                imgIdx={0}
+                setImgIdx={setImgIdx}
+                role="preload"
+                isTransitionLocked={isTransitionLocked}
+                acting={acting}
+                btnPop={null}
+                fallbacks={FALLBACKS}
+                getPhoto={getPhoto}
+                shouldShow={shouldShow}
+                onStartEliteHold={startEliteHold}
+                onEndEliteHold={endEliteHold}
+                onPass={handlePassWithAnim}
+                onLike={handleLikeWithAnim}
+                onViewProfile={handleViewProfileWithAnim}
+              />
+            )}
 
+            <DiscoverProfileCard
+              key={p.id}
+              p={p}
+              imgIdx={imgIdx}
+              setImgIdx={setImgIdx}
+              role="active"
+              isEntering={isEnteringCard}
+              isWaiting={waitingDecodeAction !== null}
+              actionBadge={waitingDecodeAction}
+              isTransitionLocked={isTransitionLocked}
+              acting={acting}
+              btnPop={btnPop}
+              fallbacks={FALLBACKS}
+              getPhoto={getPhoto}
+              shouldShow={shouldShow}
+              onStartEliteHold={startEliteHold}
+              onEndEliteHold={endEliteHold}
+              onPass={handlePassWithAnim}
+              onLike={handleLikeWithAnim}
+              onViewProfile={handleViewProfileWithAnim}
+            />
 
-              {/* Left: big photo */}
-              <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%', background:'#EFE9E1' }}>
-                <SmoothImage
-                  src={getPhoto(p, imgIdx)}
-                  alt=""
-                  loading="eager"
-                  fetchPriority="high"
-                  onError={(e) => {
-                    const imgEl = e.currentTarget;
-                    if (!imgEl.dataset.fallbackApplied) {
-                      imgEl.dataset.fallbackApplied = '1';
-                      imgEl.src = FALLBACKS[0];
-                    }
-                  }}
-                  style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}
-                />
-                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,transparent 70%,rgba(0,0,0,0.15))' }} />
-                {/* dots */}
-                {p.photos?.length>1&&(
-                  <div style={{ position:'absolute',bottom:20,left:'50%',transform:'translateX(-50%)',display:'flex',gap:6 }}>
-                    {p.photos.map((_:any,i:number)=>(
-                      <button key={i} onClick={()=>setImgIdx(i)} style={{ width:i===imgIdx?22:7,height:7,borderRadius:4,background:'white',opacity:i===imgIdx?1:0.45,border:'none',cursor:'pointer',transition:'opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out)' }} />
-                    ))}
-                  </div>
-                )}
-                {imgIdx>0&&<button className="cupid-press" onClick={()=>setImgIdx(i=>i-1)} style={{ position:'absolute',left:12,top:'50%',transform:'translate3d(0,-50%,0)',background:'rgba(28,25,23,0.52)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronLeft size={20}/></button>}
-                {p.photos?.length>1&&imgIdx<p.photos.length-1&&<button className="cupid-press" onClick={()=>setImgIdx(i=>i+1)} style={{ position:'absolute',right:12,top:'50%',transform:'translate3d(0,-50%,0)',background:'rgba(28,25,23,0.52)',border:'none',borderRadius:'50%',width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'white',transition:'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)' }}><ChevronRight size={20}/></button>}
-              </div>
-              {/* Right: info */}
-              <div style={{ flex:1, padding:'40px 36px', display:'flex', flexDirection:'column', justifyContent:'space-between', overflowY:'auto', maxHeight:620 }}>
-                <div>
-                  <h2 style={{ fontFamily:'Georgia,serif',fontSize:36,fontWeight:700,color:'#111827',margin:'0 0 8px', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
-                    {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
-                      <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
-                    )}
-                  </h2>
-                  <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginBottom:12 }}>
-                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><MapPin size={14} color="#FF6A39"/>{p.city}</span>}
-                    {p.occupation && shouldShow(p, 'occupation') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><Briefcase size={14} color="#FF6A39"/>{p.occupation}</span>}
-                    {p.education && shouldShow(p, 'education') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:14,color:'#6B7280' }}><GraduationCap size={14} color="#FF6A39"/>{p.education}</span>}
-                  </div>
-
-                  {/* Lifestyle & Dating Details */}
-                  {(() => {
-                    const tags = [
-                      { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
-                      { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
-                      { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
-                      { key: 'height', value: p.height },
-                      { key: 'religion', value: p.religion },
-                      { key: 'diet', value: p.diet },
-                      { key: 'zodiac', value: p.zodiac },
-                      { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
-                      { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
-                    ].filter(t => t.value && shouldShow(p, t.key));
-                    
-                    return tags.length > 0 ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
-                        {tags.map(t => (
-                          <span key={t.key} style={{ background: '#FFF5F2', border: '1px solid rgba(255,106,57,0.12)', color: '#FF6A39', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>
-                            {t.value}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null;
-                  })()}
-
-                  {/* Desktop Voice Prompt Player */}
-                  {(() => {
-                    const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
-                    const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
-                    const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
-                    return vUrl ? (
-                      <div style={{ marginBottom: 16 }}>
-                        <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
-                      </div>
-                    ) : null;
-                  })()}
-
-                  {p.looking_for&&<div style={{ display:'inline-block',background:'rgba(255,106,57,0.1)',color:'#FF6A39',borderRadius:999,padding:'4px 14px',fontSize:12,fontWeight:700,marginBottom:20 }}>Looking for {p.looking_for}</div>}
-                  {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize:14,color:'#6B7280',lineHeight:1.7,marginBottom:20 }}>{p.bio}</p>}
-                  {p.prompts?.filter((x:any)=>x.answer && !x.question.startsWith('_metadata_')).slice(0,2).map((pr:any,i:number)=>(
-                    <div key={i} style={{ background:'#FDF8F5',borderRadius:16,padding:'14px 18px',marginBottom:12,borderLeft:'3px solid #FF6A39' }}>
-                      <p style={{ fontSize:11,fontWeight:700,color:'#FF6A39',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:4 }}>{pr.question}</p>
-                      <p style={{ fontSize:14,color:'#374151',fontStyle:'italic',lineHeight:1.5 }}>"{pr.answer}"</p>
-                    </div>
-                  ))}
-                  {p.interests?.length>0 && shouldShow(p, 'interests') && (
-                    <div style={{ display:'flex',flexWrap:'wrap',gap:6,marginTop:8 }}>
-                      {p.interests.slice(0,6).map((t:string)=>(
-                        <span key={t} style={{ background:'#F3F4F6',borderRadius:999,padding:'5px 12px',fontSize:12,fontWeight:600,color:'#374151' }}>{t}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {/* Actions (Happn Style 4-Button Squircles) */}
-                <div style={{ display: 'flex', gap: 14, marginTop: 24, alignItems: 'center', justifyContent: 'center' }}>
-                  {/* 1. Elite Hold (Dark squircle with orange Lightning) */}
-                  <button
-                    onPointerDown={startEliteHold}
-                    onPointerUp={endEliteHold}
-                    onPointerLeave={endEliteHold}
-                    onContextMenu={e => e.preventDefault()}
-                    style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 18,
-                      background: '#1F1D1B',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
-                      touchAction: 'none',
-                      boxShadow: '0 6px 18px rgba(0,0,0,0.22)',
-                      transition: 'transform var(--motion-fast) var(--ease-out)',
-                    }}
-                    className="cupid-press"
-                    title="Hold for Elite Like"
-                  >
-                    <Zap size={22} color="#FF6A39" fill="#FF6A39" />
-                  </button>
-
-                  {/* 2. Pass (Large dark squircle with white X) */}
-                  <button
-                    className={`cupid-press btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
-                    onClick={handlePassWithAnim}
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 22,
-                      background: '#1F1D1B',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      color: 'white',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
-                      transition: 'transform var(--motion-fast) var(--ease-out)',
-                    }}
-                    title="Pass"
-                  >
-                    <X size={26} color="#FFFFFF" strokeWidth={3} />
-                  </button>
-
-                  {/* 3. Like (Large dark squircle with red Heart) */}
-                  <button
-                    className={`cupid-press btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
-                    onClick={handleLikeWithAnim}
-                    disabled={acting}
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 22,
-                      background: '#1F1D1B',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
-                      transition: 'transform var(--motion-fast) var(--ease-out)',
-                    }}
-                    title="Cupid Like"
-                  >
-                    <Heart size={26} color="#FF3B30" fill="#FF3B30" strokeWidth={0} />
-                  </button>
-
-                  {/* 4. Super Like / Profile (Sky blue squircle with black Star) */}
-                  <button
-                    className="cupid-press btn-star"
-                    onClick={() => router.push(`/profile/${p.id}`)}
-                    style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 18,
-                      background: '#8ECAE6',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      boxShadow: '0 6px 18px rgba(142,202,230,0.35)',
-                      transition: 'transform var(--motion-fast) var(--ease-out)',
-                    }}
-                    title="View Profile"
-                  >
-                    <Star size={22} color="#000000" fill="#000000" strokeWidth={0} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* ── MOBILE layout (<900px) Hinge Style Feed ── */}
-            <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:480, position:'relative', display: 'flex', flexDirection: 'column', gap: 16 }}>
-              
-              {/* Photo 1 (Main) */}
-              <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: `${mobileHeroHeight}px`, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', background: '#EFE9E1' }}>
-
-
-                <SmoothImage
-                  src={getPhoto(p, 0)}
-                  alt=""
-                  loading="eager"
-                  fetchPriority="high"
-                  onError={(e) => {
-                    const imgEl = e.currentTarget;
-                    if (!imgEl.dataset.fallbackApplied) {
-                      imgEl.dataset.fallbackApplied = '1';
-                      imgEl.src = FALLBACKS[0];
-                    }
-                  }}
-                  style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none',display:'block' }}
-                />
-                <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
-                <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
-                  <h3 style={{ fontSize:36,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
-                    {p.full_name}{shouldShow(p, 'age') ? `, ${p.age}` : ''}
-                    {p.prompts?.find((x: any) => x.question === '_metadata_verified')?.answer === 'true' && (
-                      <ShieldCheck size={26} color="#10B981" fill="#D1FAE5" style={{ flexShrink: 0 }} />
-                    )}
-                  </h3>
-                  <div style={{ display:'flex',alignItems:'center',gap:8,flexWrap:'wrap' }}>
-                    {p.city && shouldShow(p, 'city') && <span style={{ display:'flex',alignItems:'center',gap:4,fontSize:15,color:'rgba(255,255,255,0.9)',fontWeight:500 }}><MapPin size={15}/>{p.city}</span>}
-                    {p.occupation && shouldShow(p, 'occupation') && <><span style={{ color:'rgba(255,255,255,0.5)' }}>·</span><span style={{ display:'flex',alignItems:'center',gap:4,fontSize:15,color:'rgba(255,255,255,0.9)',fontWeight:500 }}><Briefcase size={15}/>{p.occupation}</span></>}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Mobile Voice Prompt Player */}
-                {(() => {
-                  const vUrl = p.prompts?.find((x: any) => x.question === '_metadata_voice_url')?.answer;
-                  const vPrompt = p.prompts?.find((x: any) => x.question === '_metadata_voice_prompt')?.answer || 'Voice Prompt';
-                  const vDur = p.prompts?.find((x: any) => x.question === '_metadata_voice_duration')?.answer || '0:15';
-                  return vUrl ? (
-                    <VoicePromptPlayer audioUrl={vUrl} promptQuestion={vPrompt} duration={vDur} />
-                  ) : null;
-                })()}
-
-                {/* Lifestyle & Dating Details Pills */}
-                {(() => {
-                  const tags = [
-                    { key: 'love_language', value: p.prompts?.find((x: any) => x.question === '_metadata_love_language')?.answer },
-                    { key: 'ideal_date', value: p.prompts?.find((x: any) => x.question === '_metadata_ideal_date')?.answer },
-                    { key: 'communication_style', value: p.prompts?.find((x: any) => x.question === '_metadata_communication_style')?.answer },
-                    { key: 'height', value: p.height },
-                    { key: 'religion', value: p.religion },
-                    { key: 'diet', value: p.diet },
-                    { key: 'zodiac', value: p.zodiac },
-                    { key: 'drinking', value: p.drinking ? `Drinks: ${p.drinking}` : null },
-                    { key: 'smoking', value: p.smoking ? `Smokes: ${p.smoking}` : null },
-                  ].filter(t => t.value && shouldShow(p, t.key));
-                  
-                  return tags.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, background: 'rgba(255,255,255,0.5)', padding: '16px', borderRadius: 24, boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
-                      {tags.map(t => (
-                        <span key={t.key} style={{ background: 'white', border: '1px solid rgba(0,0,0,0.05)', borderRadius: 20, padding: '6px 12px', fontSize: 13, fontWeight: 700, color: '#374151', display: 'inline-flex', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-                          {t.value}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null;
-                })()}
-
-                {/* Prompt 1 */}
-                {(() => {
-                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
-                  const pr = regPrompts?.[0];
-                  return pr ? (
-                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
-                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
-                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
-                    </div>
-                  ) : null;
-                })()}
-
-                {/* Photo 2 */}
-                {p.photos?.length > 1 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 1)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  </div>
-                )}
-
-                {/* Bio / Looking for */}
-                {(p.bio || p.looking_for) && (
-                  <div style={{ background:'rgba(255,255,255,0.7)',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.03)' }}>
-                    {p.looking_for && <div style={{ display:'inline-block',background:'rgba(255,106,57,0.1)',color:'#FF6A39',borderRadius:999,padding:'6px 16px',fontSize:13,fontWeight:700,marginBottom:12 }}>Looking for {p.looking_for}</div>}
-                    {p.bio && shouldShow(p, 'bio') && <p style={{ fontSize:15,color:'#4B5563',lineHeight:1.7,margin:0 }}>{p.bio}</p>}
-                  </div>
-                )}
-
-                {/* Prompt 2 */}
-                {(() => {
-                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
-                  const pr = regPrompts?.[1];
-                  return pr ? (
-                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
-                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
-                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
-                    </div>
-                  ) : null;
-                })()}
-
-                {/* Photo 3 */}
-                {p.photos?.length > 2 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
-                    <SmoothImage src={getPhoto(p, 2)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  </div>
-                )}
-
-                {/* Prompt 3 */}
-                {(() => {
-                  const regPrompts = p.prompts?.filter((x: any) => x.answer && !x.question.startsWith('_metadata_'));
-                  const pr = regPrompts?.[2];
-                  return pr ? (
-                    <div style={{ background:'white',borderRadius:24,padding:'24px',boxShadow:'0 8px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.02)' }}>
-                      <p style={{ fontSize:12,fontWeight:700,color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:8 }}>{pr.question}</p>
-                      <p style={{ fontSize:22,color:'#111827',fontFamily:'Georgia,serif',lineHeight:1.4,margin:0 }}>"{pr.answer}"</p>
-                    </div>
-                  ) : null;
-                })()}
-
-                {/* Photo 4 */}
-                {p.photos?.length > 3 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
-                    <SmoothImage src={getPhoto(p, 3)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  </div>
-                )}
-
-                {/* Photo 5 */}
-                {p.photos?.length > 4 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
-                    <SmoothImage src={getPhoto(p, 4)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  </div>
-                )}
-
-                {/* Photo 6 */}
-                {p.photos?.length > 5 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
-                    <SmoothImage src={getPhoto(p, 5)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
-                  </div>
-                )}
-
-                {/* Interests */}
-                {p.interests?.length > 0 && shouldShow(p, 'interests') && (
-                  <div style={{ padding: '0 8px', marginBottom: 20 }}>
-                    <h4 style={{ fontSize: 13, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>Interests</h4>
-                    <div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
-                      {p.interests.map((t:string)=><span key={t} style={{ background:'white',boxShadow:'0 2px 10px rgba(0,0,0,0.03)', border: '1px solid rgba(0,0,0,0.04)', borderRadius:20,padding:'8px 16px',fontSize:14,fontWeight:600,color:'#4B5563' }}>{t}</span>)}
-                    </div>
-                  </div>
-                )}
-                
-                {/* Spacer for bottom nav & floating dock */}
-                <div style={{ height: 210 }} />
-              </div>
-            </div>
-          </>
+            {outgoingCard && outgoingCard.profile.id !== p.id && (
+              <DiscoverProfileCard
+                key={outgoingCard.profile.id}
+                p={outgoingCard.profile}
+                imgIdx={outgoingCard.imgIdx}
+                setImgIdx={setImgIdx}
+                role="outgoing"
+                actionBadge={outgoingCard.action}
+                isTransitionLocked={true}
+                acting={acting}
+                btnPop={null}
+                fallbacks={FALLBACKS}
+                getPhoto={getPhoto}
+                shouldShow={shouldShow}
+                onStartEliteHold={startEliteHold}
+                onEndEliteHold={endEliteHold}
+                onPass={handlePassWithAnim}
+                onLike={handleLikeWithAnim}
+                onViewProfile={handleViewProfileWithAnim}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -1411,7 +1706,7 @@ export default function BrowsePage() {
             position: 'fixed',
             bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))',
             left: '50%',
-            transform: 'translateX(-50%)',
+            transform: 'translate3d(-50%, 0, 0)',
             zIndex: 999998,
             display: 'flex',
             alignItems: 'center',
@@ -1422,14 +1717,13 @@ export default function BrowsePage() {
             borderRadius: 9999,
             border: '1.5px solid rgba(0, 0, 0, 0.07)',
             boxShadow: '0 16px 42px rgba(0, 0, 0, 0.14), 0 2px 10px rgba(0, 0, 0, 0.05)',
-            pointerEvents: 'auto',
+            pointerEvents: isTransitionLocked ? 'none' : 'auto',
           }}
         >
           {/* 1. Pass / Nope (Circular button with bold black X) */}
           <button
             className={`cupid-press btn-pass${btnPop === 'pass' ? ' btn-pass-pop' : ''}`}
             onClick={handlePassWithAnim}
-            disabled={acting || isHoldingElite}
             title="Pass"
             style={{
               width: 50,
@@ -1502,7 +1796,6 @@ export default function BrowsePage() {
               onPointerUp={endEliteHold}
               onPointerLeave={endEliteHold}
               onContextMenu={e => e.preventDefault()}
-              disabled={acting}
               title="Press and hold for Elite Like"
               style={{
                 width: 50,
@@ -1540,7 +1833,6 @@ export default function BrowsePage() {
           <button
             className={`cupid-press btn-like${btnPop === 'like' ? ' btn-like-pop' : ''}`}
             onClick={handleLikeWithAnim}
-            disabled={acting || isHoldingElite}
             title="Like"
             style={{
               width: 56,
@@ -1562,8 +1854,7 @@ export default function BrowsePage() {
           {/* 4. Super Like / View Full Profile (Warm circle with Gold Star - matching Photo 3) */}
           <button
             className="cupid-press btn-star"
-            onClick={() => router.push(`/profile/${p.id}`)}
-            disabled={acting || isHoldingElite}
+            onClick={() => handleViewProfileWithAnim(p.id)}
             title="View Full Profile"
             style={{
               width: 50,

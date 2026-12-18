@@ -7,7 +7,7 @@
 export const MOTION_DURATION = {
   fast: 0.12, // 120ms — button press, chip toggle
   base: 0.22, // 220ms — tab switch, modal/sheet enter & exit
-  slow: 0.35, // 350ms — card transitions, celebratory reveals
+  slow: 0.32, // 320ms — card transitions, celebratory reveals
 } as const;
 
 export const MOTION_EASE = {

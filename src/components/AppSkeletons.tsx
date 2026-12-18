@@ -3,7 +3,8 @@
 import React from 'react';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 
-export function BrowseSkeleton({ heroHeight = 440 }: { heroHeight?: number }) {
+export function BrowseSkeleton({ heroHeight = 'clamp(280px, 58svh, 480px)' }: { heroHeight?: number | string }) {
+  const resolvedHeroHeight = typeof heroHeight === 'number' ? `${heroHeight}px` : heroHeight;
   return (
     <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
       <QuestionPhotoBackground currentStep={0} />
@@ -36,7 +37,7 @@ export function BrowseSkeleton({ heroHeight = 440 }: { heroHeight?: number }) {
 
         {/* Mobile card skeleton (< 900px) */}
         <div id="mobile-skel" style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="skeleton" style={{ width: 'calc(100% - 24px)', margin: '0 auto', height: `${heroHeight}px`, borderRadius: 24 }} />
+          <div className="skeleton" style={{ width: 'calc(100% - 24px)', margin: '0 auto', height: resolvedHeroHeight, borderRadius: 24 }} />
           <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', gap: 8, background: 'rgba(255,255,255,0.6)', padding: 14, borderRadius: 24 }}>
               <div className="skeleton" style={{ width: 78, height: 30, borderRadius: 20 }} />
