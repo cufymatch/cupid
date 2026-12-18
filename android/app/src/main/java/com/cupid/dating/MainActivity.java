@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressBar;
+    private View launchOverlay;
     private ValueCallback<Uri[]> fileUploadCallback;
     private SharedPreferences prefs;
 
@@ -112,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
         webView.setBackgroundColor(0xFFFCFBF7);
         swipeRefresh = findViewById(R.id.swipe_refresh);
         progressBar = findViewById(R.id.progress_bar);
+        launchOverlay = findViewById(R.id.cupid_launch_overlay);
 
         // Configure pull-to-refresh for non-browse pages (allows instant live refresh)
         swipeRefresh.setOnRefreshListener(() -> {
@@ -245,6 +247,13 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 progressBar.setVisibility(View.GONE);
                 swipeRefresh.setRefreshing(false);
+                if (launchOverlay != null && launchOverlay.getVisibility() == View.VISIBLE) {
+                    launchOverlay.animate()
+                        .alpha(0f)
+                        .setDuration(220)
+                        .withEndAction(() -> launchOverlay.setVisibility(View.GONE))
+                        .start();
+                }
                 android.webkit.CookieManager.getInstance().flush();
 
                 // Save in-app location so reopening the app returns right back to this screen

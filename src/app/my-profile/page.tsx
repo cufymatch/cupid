@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired } from '@/lib/supabase';
-import Navbar from '@/components/Navbar';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import CupidSplash from '@/components/CupidSplash';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import toast from 'react-hot-toast';
 import {
@@ -160,8 +160,8 @@ export default function MyProfilePage() {
       router.replace('/login');
       return;
     }
-    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
-    const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
+    const cachedNavProfile = readPersistedCache('cupid_nav_profile');
+    const cachedProfile = readPersistedCache('cupid_my_profile_data');
     try {
       const checkCached = cachedProfile ? JSON.parse(cachedProfile) : cachedNavProfile ? JSON.parse(cachedNavProfile) : null;
       if (checkCached && isPlanExpired(checkCached)) {
@@ -172,11 +172,16 @@ export default function MyProfilePage() {
     } catch {}
     setAuthVerified(true);
 
-    // 1. Instantly load from cache
+    // 1. Instantly load from persisted cache so Settings/Profile shows immediately on cold open
     if (cachedProfile) {
       try {
         const parsed = JSON.parse(cachedProfile);
-        if (parsed) setProfile(parsed);
+        if (parsed) {
+          setProfile(parsed);
+          (parsed.photos || []).forEach((u: string) => {
+            if (u) preloadDecodedImage(u);
+          });
+        }
       } catch (e) {}
     }
 
@@ -207,7 +212,7 @@ export default function MyProfilePage() {
           interested_in: data.interested_in || fallbackInterested,
         };
         setProfile(enrichedProfile);
-        sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
+        writePersistedCache('cupid_my_profile_data', JSON.stringify(enrichedProfile));
         (enrichedProfile.photos || []).forEach((u: string) => {
           if (u) preloadDecodedImage(u);
         });
@@ -546,17 +551,8 @@ export default function MyProfilePage() {
     set('interests', arr);
   };
 
-  if (!authVerified) {
-    return <div style={{ minHeight: '100vh', background: '#FCFBF7' }} />;
-  }
-
-  if (!profile) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FCFAF6', position: 'relative' }}>
-        <QuestionPhotoBackground currentStep={2} />
-        <div style={{ width: 320, height: 400, borderRadius: 20, background: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(12px)', position: 'relative', zIndex: 10 }} />
-      </div>
-    );
+  if (!authVerified || !profile) {
+    return <CupidSplash />;
   }
 
   const completionPercent = calculateCompletion();
@@ -572,7 +568,6 @@ export default function MyProfilePage() {
       paddingBottom: 110,
     }}>
       <QuestionPhotoBackground currentStep={2} />
-      <Navbar active="profile" />
 
       <div className="cupid-tab-enter" style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
 
@@ -684,7 +679,7 @@ export default function MyProfilePage() {
         {/* VIEW TAB — ACCOUNT HUB (Screenshot 2) & SETTINGS SUBVIEW (Screenshot 3) */}
         {/* ═════════════════════════════════════════════════════════════════ */}
         {mainTab === 'view' && subView === 'hub' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="cupid-tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* My Elite Likes Feature Card (Accurately dynamic based on today's usage) */}
             <div style={{
               background: '#FFFFFF',
@@ -1143,7 +1138,7 @@ export default function MyProfilePage() {
         {/* EDIT TAB (Screenshot 1) */}
         {/* ═════════════════════════════════════════════════════════════════ */}
         {mainTab === 'edit' && subView !== 'settings' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="cupid-tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Notice Banner Card */}
             {showNoticeBanner && (
               <div style={{

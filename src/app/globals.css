@@ -805,3 +805,36 @@ textarea::-webkit-scrollbar-thumb:hover {
   backface-visibility: hidden;
 }
 
+@keyframes cupidShimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #F1ECE6 25%, #FAF7F3 50%, #F1ECE6 75%);
+  background-size: 200% 100%;
+  animation: cupidShimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes cupidSpin {
+  to { transform: rotate(360deg); }
+}
+
+.cupid-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 106, 57, 0.2);
+  border-top-color: #FF6A39;
+  animation: cupidSpin 0.72s linear infinite;
+}
+
+.cupid-btn-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  animation: cupidSpin 0.65s linear infinite;
+}
+

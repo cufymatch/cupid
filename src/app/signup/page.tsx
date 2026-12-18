@@ -2611,8 +2611,14 @@ export default function SignupPage() {
                 background: 'linear-gradient(90deg, #FF6A39 0%, #FF451A 100%)'
               }}
             >
-              <span>{loading ? 'Please wait...' : 'Continue'}</span>
-              <ArrowRight size={20} className="stroke-[2.5]" />
+              {loading ? (
+                <div className="cupid-btn-spinner" />
+              ) : (
+                <>
+                  <span>Continue</span>
+                  <ArrowRight size={20} className="stroke-[2.5]" />
+                </>
+              )}
             </button>
           ) : (
             <button

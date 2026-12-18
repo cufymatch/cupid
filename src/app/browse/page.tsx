@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
-import Navbar from '@/components/Navbar';
+import CupidSplash from '@/components/CupidSplash';
 import MatchModal from '@/components/MatchModal';
 import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesModal';
 import EliteLikeTutorialModal from '@/components/EliteLikeTutorialModal';
@@ -163,34 +163,28 @@ const BG = `
 export default function BrowsePage() {
   const router = useRouter();
   const [profiles, setProfiles] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_browse_profiles');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_browse_profiles');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
     return [];
   });
   const [idx, setIdx] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
-        if (cachedIdx) return parseInt(cachedIdx, 10) || 0;
-      } catch {}
-    }
+    try {
+      const cachedIdx = readPersistedCache('cupid_browse_idx');
+      if (cachedIdx) return parseInt(cachedIdx, 10) || 0;
+    } catch {}
     return 0;
   });
   const [imgIdx, setImgIdx] = useState(0);
   const [loading, setLoading] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_browse_profiles');
-        if (cached && JSON.parse(cached)?.length > 0) return false;
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_browse_profiles');
+      if (cached && JSON.parse(cached)?.length > 0) return false;
+    } catch {}
     return true;
   });
   const [myId, setMyId] = useState('');
@@ -289,8 +283,8 @@ export default function BrowsePage() {
       router.replace('/login');
       return;
     }
-    const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
-    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    const cachedProfiles = readPersistedCache('cupid_browse_profiles');
+    const cachedNavProfile = readPersistedCache('cupid_nav_profile');
     if (cachedNavProfile) {
       try {
         const parsedNav = JSON.parse(cachedNavProfile);
@@ -456,14 +450,14 @@ export default function BrowsePage() {
 
         // Restore index position based on previously viewed profile ID or index
         let targetIdx = 0;
-        const currentId = sessionStorage.getItem('cupid_browse_current_id');
-        const hasCache = sessionStorage.getItem('cupid_browse_profiles') !== null;
+        const currentId = readPersistedCache('cupid_browse_current_id');
+        const hasCache = readPersistedCache('cupid_browse_profiles') !== null;
         if (hasCache && currentId) {
           const idxFromId = filtered.findIndex((p: any) => p.id === currentId);
           if (idxFromId !== -1) {
             targetIdx = idxFromId;
           } else {
-            const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+            const cachedIdx = readPersistedCache('cupid_browse_idx');
             const parsedIdx = cachedIdx ? parseInt(cachedIdx) : 0;
             if (parsedIdx < filtered.length) {
               targetIdx = parsedIdx;
@@ -474,10 +468,10 @@ export default function BrowsePage() {
         setIdx(targetIdx);
         setImgIdx(0);
 
-        // Update caches
-        sessionStorage.setItem('cupid_browse_profiles', JSON.stringify(filtered));
-        sessionStorage.setItem('cupid_browse_idx', targetIdx.toString());
-        sessionStorage.setItem('cupid_browse_filters', JSON.stringify(activeFilters));
+        // Update caches cleanly in both sessionStorage and persistent localStorage
+        writePersistedCache('cupid_browse_profiles', JSON.stringify(filtered));
+        writePersistedCache('cupid_browse_idx', targetIdx.toString());
+        writePersistedCache('cupid_browse_filters', JSON.stringify(activeFilters));
       } catch (e) {
         console.error("Error fetching discover page data:", e);
       } finally {
@@ -505,8 +499,8 @@ export default function BrowsePage() {
   useEffect(() => {
     const currentProfile = profiles[idx];
     if (currentProfile) {
-      sessionStorage.setItem('cupid_browse_current_id', currentProfile.id);
-      sessionStorage.setItem('cupid_browse_idx', idx.toString());
+      writePersistedCache('cupid_browse_current_id', currentProfile.id);
+      writePersistedCache('cupid_browse_idx', idx.toString());
     }
   }, [idx, profiles]);
 
@@ -615,7 +609,7 @@ export default function BrowsePage() {
     setImgIdx(0);
     setIdx(i => {
       const nextIdx = i + 1;
-      sessionStorage.setItem('cupid_browse_idx', nextIdx.toString());
+      writePersistedCache('cupid_browse_idx', nextIdx.toString());
       return nextIdx;
     });
   };
@@ -878,21 +872,9 @@ export default function BrowsePage() {
   const afCount = Object.values(filters).filter(v=>v!=='').length;
   const p = profiles[idx];
 
-  if (!authVerified) return (
-    <div style={{ minHeight:'100vh', background: '#FCFBF7' }} />
-  );
+  if (!authVerified) return <CupidSplash />;
 
-  if (loading) return (
-    <div className="mesh-bg" style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <style>{BG}</style>
-      <div style={{ textAlign:'center' }}>
-        <div style={{ width: 64, height: 64, borderRadius: 20, margin: '0 auto 16px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(255,106,57,0.2)' }} className="animate-pulse">
-          <img src="/logo.png" alt="Cupid" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-        </div>
-        <p style={{ color:'#8C786E', fontSize: 14, fontWeight: 600 }}>Finding amazing people…</p>
-      </div>
-    </div>
-  );
+  if (loading) return <CupidSplash message="Finding amazing people…" />;
 
   return (
     <div style={{ minHeight:'100vh', fontFamily:'Plus Jakarta Sans, sans-serif', position:'relative', paddingBottom: 140, background: '#FCFAF6' }}>
@@ -905,7 +887,6 @@ export default function BrowsePage() {
       {flashBg && (
         <div className={flashBg === 'green' ? 'flash-green' : 'flash-red'} style={{ position:'fixed', inset:0, zIndex:1000, pointerEvents:'none', borderRadius:0 }} />
       )}
-      <Navbar active="browse" />
 
       <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 

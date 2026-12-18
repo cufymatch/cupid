@@ -445,7 +445,7 @@ export default function LoginPage() {
                 }}
               >
                 {loading ? (
-                  <span>Logging in...</span>
+                  <div className="cupid-btn-spinner" />
                 ) : (
                   <>
                     <span>Log In</span>

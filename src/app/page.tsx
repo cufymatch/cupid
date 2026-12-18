@@ -16,6 +16,7 @@ import MagneticButton from '@/components/MagneticButton';
 import type { BookCfg } from '@/components/ui/books-showcase';
 import FlipFadeText from '@/components/ui/flip-fade-text';
 import OnboardingCarousel from '@/components/OnboardingCarousel';
+import CupidSplash from '@/components/CupidSplash';
 
 const BooksShowcase = dynamic(() => import('@/components/ui/books-showcase'), { ssr: false });
 
@@ -536,16 +537,9 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Instant lightweight splash while checking session — prevents flashing Welcome screen before redirect
+  // Instant branded Cupid splash while checking session — prevents flashing Welcome screen or blank screen
   if (checkingAuth && (isAppMode || hasClientSession)) {
-    return (
-      <div className="fixed inset-0 w-full h-full bg-[#FCFBF7] flex items-center justify-center z-[99999]">
-        <ThemeColor color="#FCFBF7" />
-        <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-sm animate-pulse flex items-center justify-center">
-          <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
-        </div>
-      </div>
-    );
+    return <CupidSplash />;
   }
 
   return (

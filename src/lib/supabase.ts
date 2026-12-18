@@ -101,20 +101,50 @@ export function isProfileComplete(profile: any): boolean {
   return hasGender && hasAge && hasPhotos;
 }
 
+const CACHE_KEYS = [
+  'cupid_matches_data',
+  'cupid_browse_profiles',
+  'cupid_browse_idx',
+  'cupid_browse_current_id',
+  'cupid_browse_filters',
+  'cupid_my_profile_data',
+  'cupid_nav_profile',
+  'cupid_unread_likes',
+  'cupid_unread_msgs',
+];
+
+/** Reads a cached string from sessionStorage or persisted localStorage (for instant cold app open). */
+export function readPersistedCache(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const s = window.sessionStorage.getItem(key);
+    if (s !== null) return s;
+    const l = window.localStorage.getItem(`cache_${key}`);
+    if (l !== null) {
+      window.sessionStorage.setItem(key, l);
+      return l;
+    }
+  } catch {}
+  return null;
+}
+
+/** Writes a cached string to both sessionStorage and localStorage (survives Android cold restarts). */
+export function writePersistedCache(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(key, value);
+    window.localStorage.setItem(`cache_${key}`, value);
+  } catch {}
+}
+
 /** Clears cached profile/browse/matches session data without resetting native login state. */
 export function invalidateUserDataCaches(): void {
   if (typeof window === 'undefined') return;
   try {
-    [
-      'cupid_matches_data',
-      'cupid_browse_profiles',
-      'cupid_browse_idx',
-      'cupid_browse_current_id',
-      'cupid_my_profile_data',
-      'cupid_nav_profile',
-      'cupid_unread_likes',
-      'cupid_unread_msgs',
-    ].forEach((k) => window.sessionStorage.removeItem(k));
+    CACHE_KEYS.filter((k) => k !== 'cupid_browse_filters').forEach((k) => {
+      window.sessionStorage.removeItem(k);
+      window.localStorage.removeItem(`cache_${k}`);
+    });
   } catch {}
 }
 
@@ -142,17 +172,10 @@ export function hasStoredSession(): boolean {
 export function clearClientSessionCache(): void {
   if (typeof window === 'undefined') return;
   try {
-    [
-      'cupid_matches_data',
-      'cupid_browse_profiles',
-      'cupid_browse_idx',
-      'cupid_browse_current_id',
-      'cupid_browse_filters',
-      'cupid_my_profile_data',
-      'cupid_nav_profile',
-      'cupid_unread_likes',
-      'cupid_unread_msgs',
-    ].forEach((k) => window.sessionStorage.removeItem(k));
+    CACHE_KEYS.forEach((k) => {
+      window.sessionStorage.removeItem(k);
+      window.localStorage.removeItem(`cache_${k}`);
+    });
   } catch {}
   try {
     (window as any)?.CupidNativeBridge?.onLogout?.();

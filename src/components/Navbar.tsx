@@ -1,9 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
-import { supabase, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, clearClientSessionCache, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 
@@ -11,29 +11,46 @@ type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches'
 
 export default function Navbar({ active }: NavProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [currentSearch, setCurrentSearch] = useState('');
   const [hasNotification, setHasNotification] = useState(false);
   const [unreadLikesCount, setUnreadLikesCount] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return parseInt(sessionStorage.getItem('cupid_unread_likes') || '0', 10);
-    }
-    return 0;
+    const cached = readPersistedCache('cupid_unread_likes');
+    return cached ? parseInt(cached, 10) || 0 : 0;
   });
   const [unreadMsgsCount, setUnreadMsgsCount] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return parseInt(sessionStorage.getItem('cupid_unread_msgs') || '0', 10);
-    }
-    return 0;
+    const cached = readPersistedCache('cupid_unread_msgs');
+    return cached ? parseInt(cached, 10) || 0 : 0;
   });
   const [myProfile, setMyProfile] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_nav_profile');
-        if (cached) return JSON.parse(cached);
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_nav_profile');
+      if (cached) return JSON.parse(cached);
+    } catch {}
     return null;
   });
   const [showProfilePreview, setShowProfilePreview] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setCurrentSearch(window.location.search || '');
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncSearch = () => setCurrentSearch(window.location.search || '');
+    const handleMatchTab = (e: any) => {
+      if (e?.detail === 'likes') setCurrentSearch('?tab=likes');
+      else setCurrentSearch('?tab=matches');
+    };
+    window.addEventListener('popstate', syncSearch);
+    window.addEventListener('cupid-switch-match-tab', handleMatchTab);
+    return () => {
+      window.removeEventListener('popstate', syncSearch);
+      window.removeEventListener('cupid-switch-match-tab', handleMatchTab);
+    };
+  }, []);
 
   useEffect(() => {
     // Prefetch all key app routes immediately for 0ms lag-free transitions
@@ -62,7 +79,7 @@ export default function Navbar({ active }: NavProps) {
           .maybeSingle();
         if (profile) {
           setMyProfile(profile);
-          sessionStorage.setItem('cupid_nav_profile', JSON.stringify(profile));
+          writePersistedCache('cupid_nav_profile', JSON.stringify(profile));
         }
       } catch (err) {
         console.error("Error fetching my profile in navbar:", err);
@@ -121,8 +138,8 @@ export default function Navbar({ active }: NavProps) {
 
           setUnreadMsgsCount(unreadMsgs);
           setUnreadLikesCount(pendingLikesCount);
-          sessionStorage.setItem('cupid_unread_likes', pendingLikesCount.toString());
-          sessionStorage.setItem('cupid_unread_msgs', unreadMsgs.toString());
+          writePersistedCache('cupid_unread_likes', pendingLikesCount.toString());
+          writePersistedCache('cupid_unread_msgs', unreadMsgs.toString());
           setHasNotification(unreadMsgs > 0 || pendingLikesCount > 0);
         } catch (e) {
           console.error("Error checking notifications:", e);
@@ -224,16 +241,16 @@ export default function Navbar({ active }: NavProps) {
       if (key === 'chats' && (active === 'chats' || active === 'matches')) return true;
       if (key === 'settings' && (active === 'settings' || active === 'profile')) return true;
     }
-    if (typeof window !== 'undefined') {
-      const path = window.location.pathname;
-      const search = new URLSearchParams(window.location.search);
-      if (key === 'browse') return path === '/browse';
-      if (key === 'likes') return path === '/matches' && search.get('tab') === 'likes';
-      if (key === 'chats') return path.startsWith('/chat') || (path === '/matches' && search.get('tab') !== 'likes');
-      if (key === 'settings') return path === '/my-profile';
-    }
+    const path = pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
+    const search = new URLSearchParams(currentSearch || (typeof window !== 'undefined' ? window.location.search : ''));
+    if (key === 'browse') return path === '/browse';
+    if (key === 'likes') return path === '/matches' && search.get('tab') === 'likes';
+    if (key === 'chats') return path.startsWith('/chat') || (path === '/matches' && search.get('tab') !== 'likes');
+    if (key === 'settings') return path === '/my-profile';
     return false;
   };
+
+  const resolvedActive = getIsActive('browse') ? 'browse' : '';
 
   const styleTag = `
     .nav-desktop-links { display: flex; gap: 4px; }
@@ -266,7 +283,7 @@ export default function Navbar({ active }: NavProps) {
       <style>{styleTag}</style>
       
       {/* ─── Top Navbar (Sleek Happn-Style Top Bar) ─── */}
-      <nav className={`top-navbar-container ${active !== 'browse' ? 'top-navbar-hidden-on-mobile' : ''}`} style={{
+      <nav className={`top-navbar-container ${resolvedActive !== 'browse' ? 'top-navbar-hidden-on-mobile' : ''}`} style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
         background: 'rgba(253,248,245,0.94)', backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',

@@ -6,6 +6,7 @@ import PushInitializer from "@/components/PushInitializer";
 import MaintenanceWrapper from "@/components/MaintenanceWrapper";
 import CookieBanner from "@/components/CookieBanner";
 import InstallPwaBanner from "@/components/InstallPwaBanner";
+import PersistentNavShell from "@/components/PersistentNavShell";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -62,6 +63,7 @@ export default function RootLayout({
         <MaintenanceWrapper>
           <PushInitializer />
           {children}
+          <PersistentNavShell />
         </MaintenanceWrapper>
         <CookieBanner />
         <InstallPwaBanner />

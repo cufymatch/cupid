@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired } from '@/lib/supabase';
-import Navbar from '@/components/Navbar';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import CupidSplash from '@/components/CupidSplash';
 import MatchModal from '@/components/MatchModal';
 import ChatView from '@/components/ChatView';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
@@ -40,36 +40,30 @@ export default function MatchesPage() {
   });
   const [likesSubTab, setLikesSubTab] = useState<'likes' | 'matches'>('likes');
   const [matches, setMatches] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_matches_data');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed.matches)) return parsed.matches;
-        }
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_matches_data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed.matches)) return parsed.matches;
+      }
+    } catch {}
     return [];
   });
   const [likesYou, setLikesYou] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_matches_data');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed.likesYou)) return parsed.likesYou;
-        }
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_matches_data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed.likesYou)) return parsed.likesYou;
+      }
+    } catch {}
     return [];
   });
   const [loading, setLoading] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_matches_data');
-        if (cached) return false;
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_matches_data');
+      if (cached) return false;
+    } catch {}
     return true;
   });
   const [myId, setMyId] = useState('');
@@ -277,8 +271,8 @@ export default function MatchesPage() {
         if (p.photos?.[0]) preloadDecodedImage(p.photos[0]);
       });
       
-      // Persist in cache for instant sub-sequent loads
-      sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+      // Persist in persistent cache for instant cold app reopen & zero tab delay
+      writePersistedCache('cupid_matches_data', JSON.stringify({
         myId: user.id,
         matches: enrichedMatches,
         likesYou: incomingLikesList,
@@ -299,7 +293,7 @@ export default function MatchesPage() {
       router.replace('/login');
       return;
     }
-    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    const cachedNavProfile = readPersistedCache('cupid_nav_profile');
     if (cachedNavProfile) {
       try {
         if (isPlanExpired(JSON.parse(cachedNavProfile))) {
@@ -311,8 +305,8 @@ export default function MatchesPage() {
     }
     setAuthVerified(true);
 
-    // 1. Instantly load from cache synchronously before paint to prevent blank flash
-    const cached = sessionStorage.getItem('cupid_matches_data');
+    // 1. Instantly load from persisted cache synchronously before paint to prevent blank flash
+    const cached = readPersistedCache('cupid_matches_data');
     if (cached) {
       try {
         const { matches: cachedMatches, likesYou: cachedLikes } = JSON.parse(cached);
@@ -320,6 +314,12 @@ export default function MatchesPage() {
           setMatches(cachedMatches || []);
           setLikesYou(cachedLikes || []);
           setLoading(false);
+          (cachedMatches || []).slice(0, 8).forEach((m: any) => {
+            if (m.other?.photos?.[0]) preloadDecodedImage(m.other.photos[0]);
+          });
+          (cachedLikes || []).slice(0, 8).forEach((p: any) => {
+            if (p.photos?.[0]) preloadDecodedImage(p.photos[0]);
+          });
         }
       } catch (e) {
         console.error("Failed to parse cached matches data", e);
@@ -726,13 +726,12 @@ export default function MatchesPage() {
   const BG = `@keyframes meshMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}.mesh-bg{background:radial-gradient(ellipse at 0% 0%,#ffd6e8 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#ffe5c8 0%,transparent 50%),radial-gradient(ellipse at 50% 100%,#f0d6ff 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#ffc8b8 0%,transparent 50%),#FDF8F5;background-size:200% 200%;animation:meshMove 14s ease-in-out infinite}`;
 
   if (!authVerified) {
-    return <div style={{ minHeight: '100vh', background: '#FCFBF7' }} />;
+    return <CupidSplash />;
   }
 
   return (
     <div style={{ minHeight: activeChatMatch ? 'calc(100vh + 80px)' : '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
       <QuestionPhotoBackground currentStep={1} />
-      <Navbar active={activeTab === 'likes' ? 'likes' : 'chats'} />
       <style>{`
         .matches-page-content {
           padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 110px !important;
@@ -789,7 +788,7 @@ export default function MatchesPage() {
                   boxShadow: likesSubTab === 'likes' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
                 }}
               >
-                Likes You ({likesYou.length})
+                Likes You{!loading ? ` (${likesYou.length})` : ''}
               </button>
               <button 
                 onClick={() => setLikesSubTab('matches')} 
@@ -806,7 +805,7 @@ export default function MatchesPage() {
                   boxShadow: likesSubTab === 'matches' ? '0 4px 12px rgba(17, 24, 39, 0.18)' : 'none',
                 }}
               >
-                Matches ({matches.length})
+                Matches{!loading ? ` (${matches.length})` : ''}
               </button>
             </div>
           </div>
@@ -819,7 +818,7 @@ export default function MatchesPage() {
         ) : (
           <div>
             {/* MUTUAL MATCHES / CHATS TAB */}
-            <div style={{ display: (activeTab === 'matches' || (activeTab === 'likes' && likesSubTab === 'matches')) ? 'block' : 'none' }}>
+            <div className="cupid-tab-enter" style={{ display: (activeTab === 'matches' || (activeTab === 'likes' && likesSubTab === 'matches')) ? 'block' : 'none' }}>
               {matches.length === 0 ? (
                 <div style={{
                   textAlign: 'center',
@@ -1275,7 +1274,7 @@ export default function MatchesPage() {
             </div>
 
             {/* LIKES YOU TAB — always mounted, visibility toggled instantly via CSS */}
-            <div style={{ display: (activeTab === 'likes' && likesSubTab === 'likes') ? 'block' : 'none' }}>
+            <div className="cupid-tab-enter" style={{ display: (activeTab === 'likes' && likesSubTab === 'likes') ? 'block' : 'none' }}>
               {likesYou.length === 0 ? (
                 <div style={{
                   textAlign: 'center',
