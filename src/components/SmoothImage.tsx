@@ -42,12 +42,10 @@ export function isImageDecoded(src?: string | null): boolean {
 interface SmoothImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
   placeholderColor?: string;
+  /** When true, holds image at opacity 0 until img.decode() finishes (ideal for fullscreen backgrounds). Default false so grids/cards render immediately without grey blank delays. */
+  waitForDecode?: boolean;
 }
 
-/**
- * Renders an image only once fully loaded and decoded, fading in cleanly so slow connections
- * never paint scanline-by-scanline ("kat katke") tears.
- */
 export default function SmoothImage({
   src,
   alt = '',
@@ -56,14 +54,15 @@ export default function SmoothImage({
   onLoad,
   onError,
   placeholderColor,
+  waitForDecode = false,
   ...rest
 }: SmoothImageProps) {
-  const [ready, setReady] = useState<boolean>(() => decodedImageCache.has(src));
+  const [ready, setReady] = useState<boolean>(() => !waitForDecode || decodedImageCache.has(src));
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     if (!src) return;
-    if (decodedImageCache.has(src)) {
+    if (!waitForDecode || decodedImageCache.has(src)) {
       setReady(true);
       return;
     }
@@ -80,10 +79,16 @@ export default function SmoothImage({
         finish();
       }
     }
-  }, [src]);
+  }, [src, waitForDecode]);
 
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const el = e.currentTarget;
+    if (!waitForDecode) {
+      if (src) decodedImageCache.add(src);
+      setReady(true);
+      onLoad?.(e);
+      return;
+    }
     const markReady = () => {
       if (src) decodedImageCache.add(src);
       setReady(true);
@@ -112,7 +117,7 @@ export default function SmoothImage({
         backgroundColor: ready ? undefined : placeholderColor,
         ...style,
         opacity: ready ? (style?.opacity ?? 1) : 0,
-        transition: style?.transition || 'opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: style?.transition || 'opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
       }}

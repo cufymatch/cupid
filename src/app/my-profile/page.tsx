@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
+import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import toast from 'react-hot-toast';
 import {
   Camera,
@@ -207,6 +208,9 @@ export default function MyProfilePage() {
         };
         setProfile(enrichedProfile);
         sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(enrichedProfile));
+        (enrichedProfile.photos || []).forEach((u: string) => {
+          if (u) preloadDecodedImage(u);
+        });
 
         // Check Elite Like usage for today (local midnight + database metadata verification)
         const nowTime = new Date();
@@ -570,7 +574,7 @@ export default function MyProfilePage() {
       <QuestionPhotoBackground currentStep={2} />
       <Navbar active="profile" />
 
-      <div style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
+      <div className="cupid-tab-enter" style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
 
         {/* ─── Top Header Bar ─── */}
         <div style={{
@@ -1216,10 +1220,10 @@ export default function MyProfilePage() {
                     >
                       {url ? (
                         <>
-                          <img
+                          <SmoothImage
                             src={url}
                             alt=""
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                           />
                           {/* Top-Right Circular X button */}
                           <button

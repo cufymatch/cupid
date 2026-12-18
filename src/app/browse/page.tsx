@@ -907,7 +907,7 @@ export default function BrowsePage() {
       )}
       <Navbar active="browse" />
 
-      <div style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
+      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight:'100vh', display:'flex', flexDirection:'column', alignItems:'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 
         {/* Centered Discover Header */}
         <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>
@@ -935,6 +935,7 @@ export default function BrowsePage() {
               <SmoothImage
                 src="/cupid-seen-all-transparent.png"
                 alt="You've seen everyone"
+                waitForDecode={true}
                 style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
               />
             </div>
@@ -1008,7 +1009,18 @@ export default function BrowsePage() {
 
               {/* Left: big photo */}
               <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%', background:'#EFE9E1' }}>
-                <SmoothImage src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+                <SmoothImage
+                  src={getPhoto(p, imgIdx)}
+                  alt=""
+                  onError={(e) => {
+                    const imgEl = e.currentTarget;
+                    if (!imgEl.dataset.fallbackApplied) {
+                      imgEl.dataset.fallbackApplied = '1';
+                      imgEl.src = FALLBACKS[0];
+                    }
+                  }}
+                  style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }}
+                />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,transparent 70%,rgba(0,0,0,0.15))' }} />
                 {/* dots */}
                 {p.photos?.length>1&&(
@@ -1203,7 +1215,18 @@ export default function BrowsePage() {
               <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: `${mobileHeroHeight}px`, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', background: '#EFE9E1' }}>
 
 
-                <SmoothImage src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none',display:'block' }} />
+                <SmoothImage
+                  src={getPhoto(p, 0)}
+                  alt=""
+                  onError={(e) => {
+                    const imgEl = e.currentTarget;
+                    if (!imgEl.dataset.fallbackApplied) {
+                      imgEl.dataset.fallbackApplied = '1';
+                      imgEl.src = FALLBACKS[0];
+                    }
+                  }}
+                  style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none',display:'block' }}
+                />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
                 <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
                   <h3 style={{ fontSize:36,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>

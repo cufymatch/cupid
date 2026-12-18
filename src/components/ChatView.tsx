@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
+import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
 import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 import { ArrowLeft, Send, MapPin, MoreVertical, ShieldAlert, UserX, Reply, Smile, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -196,6 +196,8 @@ export default function ChatView({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isNearBottomRef = useRef<boolean>(true);
   const didInitialScrollRef = useRef<boolean>(!loading);
+  const messagesCountRef = useRef<number>(messages.length);
+  const isClosingRef = useRef<boolean>(false);
 
   // Direct-DOM swipe-to-reply refs (0 React re-renders during horizontal drag)
   const swipeStateRef = useRef<{
@@ -208,6 +210,14 @@ export default function ChatView({
   }>({ rowEl: null, iconEl: null, startX: 0, startY: 0, swiping: false, offset: 0 });
 
   const isClosing = internalClosing || forceClosing;
+
+  useEffect(() => {
+    messagesCountRef.current = messages.length;
+  }, [messages.length]);
+
+  useEffect(() => {
+    isClosingRef.current = isClosing;
+  }, [isClosing]);
 
   useEffect(() => {
     otherUserRef.current = otherUser;
@@ -328,7 +338,7 @@ export default function ChatView({
   useEffect(() => {
     let cancelled = false;
 
-    const init = async () => {
+    const runInitFetch = async (attempt: number): Promise<void> => {
       try {
         let userId = initialMyId || myId;
 
@@ -354,6 +364,13 @@ export default function ChatView({
 
         if (cancelled) return;
 
+        if (meRes.error && !meRes.data) {
+          throw meRes.error;
+        }
+        if (msgsRes.error && !msgsRes.data) {
+          throw msgsRes.error;
+        }
+
         const me = meRes.data;
         if (!me) {
           router.replace('/signup');
@@ -361,7 +378,7 @@ export default function ChatView({
         }
         setMyName(me.full_name || 'Someone');
 
-        if (isPlanExpired(me)) {
+        if (checkPlanExpired(me)) {
           invalidateUserDataCaches();
           setIsPlanExpired(true);
           toast.error('Your membership has expired! Renew your plan to view messages and chat.');
@@ -411,15 +428,23 @@ export default function ChatView({
         // Mark unread messages from partner as read (non-blocking)
         supabase.from('messages').update({ read: true }).eq('match_id', matchId).neq('sender_id', userId).eq('read', false).then();
       } catch (err: any) {
-        if (!cancelled) {
-          console.error('Chat init error:', err);
-          toast.error('Failed to load chat.');
-          setLoading(false);
+        if (cancelled || isClosingRef.current) return;
+        if (attempt === 0) {
+          await new Promise(resolve => setTimeout(resolve, 450));
+          if (!cancelled && !isClosingRef.current) {
+            return runInitFetch(1);
+          }
+          return;
         }
+        console.error('Chat init error:', err);
+        if (messagesCountRef.current === 0) {
+          toast.error('Failed to load chat.', { id: 'chat-load-error' });
+        }
+        setLoading(false);
       }
     };
 
-    init();
+    runInitFetch(0);
     return () => {
       cancelled = true;
     };

@@ -8,7 +8,7 @@ import ChatView from '@/components/ChatView';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
-import SmoothImage from '@/components/SmoothImage';
+import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 
 const formatLatestMessageText = (content: string) => {
@@ -268,6 +268,14 @@ export default function MatchesPage() {
       });
 
       setLikesYou(incomingLikesList);
+
+      // Warm top avatars & like cards immediately so switching between Likes and Chats shows photos instantly
+      enrichedMatches.slice(0, 8).forEach((m: any) => {
+        if (m.other?.photos?.[0]) preloadDecodedImage(m.other.photos[0]);
+      });
+      incomingLikesList.slice(0, 8).forEach((p: any) => {
+        if (p.photos?.[0]) preloadDecodedImage(p.photos[0]);
+      });
       
       // Persist in cache for instant sub-sequent loads
       sessionStorage.setItem('cupid_matches_data', JSON.stringify({
@@ -735,7 +743,7 @@ export default function MatchesPage() {
           }
         }
       `}</style>
-      <div className="matches-page-content" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
+      <div className="matches-page-content cupid-tab-enter" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
         
         {/* ─── CHATS HEADER (Only on Chats screen) ─── */}
         {activeTab === 'matches' && (
@@ -832,6 +840,7 @@ export default function MatchesPage() {
                     <SmoothImage
                       src="/cupid-empty-chats-transparent.png"
                       alt="No conversations yet"
+                      waitForDecode={true}
                       style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                     />
                   </div>
@@ -1287,6 +1296,7 @@ export default function MatchesPage() {
                     <SmoothImage
                       src="/cupid-empty-likes-transparent.png"
                       alt="You're new, no likes yet"
+                      waitForDecode={true}
                       style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                     />
                   </div>

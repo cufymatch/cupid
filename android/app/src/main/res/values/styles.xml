@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Cupid" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Cupid" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/cupid_orange</item>
         <item name="colorPrimaryVariant">@color/cupid_purple</item>
         <item name="colorOnPrimary">@color/white</item>

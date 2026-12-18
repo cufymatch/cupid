@@ -2,8 +2,8 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
-import { supabase, isProfileComplete, isMaleGender, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, invalidateUserDataCaches, hasStoredSession } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff, Download, Home, User, X } from 'lucide-react';
@@ -192,6 +192,7 @@ export default function LandingPage() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppMode, setIsAppMode] = useState(false);
   const [isNative, setIsNative] = useState(false);
+  const [hasClientSession, setHasClientSession] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [centerCollegeIdx, setCenterCollegeIdx] = useState(0);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -306,11 +307,14 @@ export default function LandingPage() {
     fetchAppConfig().then(setPrices);
   }, []);
 
-  // Check if standalone PWA mode, native app, or mobile viewport width
-  useEffect(() => {
+  // Check standalone PWA/native mode & stored session synchronously before first paint so Welcome never flashes for signed-in users
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     const checkAppMode = () => {
       const native = isNativeApp();
       setIsNative(native);
+      setHasClientSession(hasStoredSession());
 
       const isStandalone =
         native ||
@@ -532,8 +536,8 @@ export default function LandingPage() {
     };
   }, [isAppMode]);
 
-  // Instant lightweight splash while checking session
-  if (checkingAuth && isAppMode) {
+  // Instant lightweight splash while checking session — prevents flashing Welcome screen before redirect
+  if (checkingAuth && (isAppMode || hasClientSession)) {
     return (
       <div className="fixed inset-0 w-full h-full bg-[#FCFBF7] flex items-center justify-center z-[99999]">
         <ThemeColor color="#FCFBF7" />
