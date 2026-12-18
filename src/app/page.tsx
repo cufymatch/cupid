@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, isProfileComplete } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff, Download, Home, User, X } from 'lucide-react';
@@ -339,10 +339,12 @@ export default function LandingPage() {
     let mounted = true;
     const checkAuth = async () => {
       try {
+        let justExchangedOAuth = false;
         if (typeof window !== 'undefined') {
           const urlParams = new URLSearchParams(window.location.search);
           const oauthCode = urlParams.get('code');
           if (oauthCode) {
+            justExchangedOAuth = true;
             try {
               await supabase.auth.exchangeCodeForSession(oauthCode);
             } catch {}
@@ -364,16 +366,24 @@ export default function LandingPage() {
 
         const { data: profile } = await supabase
           .from('profiles')
-          .select('status')
+          .select('status, gender, age, photos, payment_screenshot')
           .eq('id', session.user.id)
           .maybeSingle();
 
         if (!mounted) return;
 
-        if (profile?.status === 'approved') {
+        if (!profile || !isProfileComplete(profile)) {
+          if (justExchangedOAuth) {
+            router.replace('/signup');
+          } else {
+            setCheckingAuth(false);
+          }
+        } else if (profile.status === 'approved') {
           router.replace('/browse');
-        } else if (profile?.status === 'pending' || profile?.status === 'rejected') {
-          router.replace('/pending');
+        } else if (profile.status === 'pending' || profile.status === 'rejected') {
+          const g = (profile.gender || '').toLowerCase();
+          const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
+          router.replace(profile.status === 'pending' && isM && !profile.payment_screenshot ? '/payment' : '/pending');
         } else {
           setCheckingAuth(false);
         }

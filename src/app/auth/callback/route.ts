@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
+import { isProfileComplete } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
   const requestUrl = new URL(req.url);
@@ -60,11 +61,11 @@ export async function GET(req: NextRequest) {
   } else {
     const { data: profile } = await supabase
       .from('profiles')
-      .select('status, gender, payment_screenshot, expires_at')
+      .select('status, gender, age, photos, payment_screenshot, expires_at')
       .eq('id', user.id)
       .maybeSingle();
 
-    if (!profile) {
+    if (!profile || !isProfileComplete(profile)) {
       targetPath = '/signup';
     } else if (profile.status === 'archived') {
       await supabase.auth.signOut();

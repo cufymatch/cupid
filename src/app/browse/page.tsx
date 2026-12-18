@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, isProfileComplete } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
@@ -334,7 +334,7 @@ export default function BrowsePage() {
         ]);
 
         const me = meRes.data;
-        if (!me) { router.push('/signup'); return; }
+        if (!me || !isProfileComplete(me)) { router.replace('/signup'); return; }
         setMyProfile(me);
         const isMaleUser = isMale(me.gender);
         const isExpired = me.status === 'expired' || (

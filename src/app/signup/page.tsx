@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
+import { supabase, isProfileComplete } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, Camera, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
@@ -616,6 +616,7 @@ export default function SignupPage() {
   const [signupEmailOrPhone, setSignupEmailOrPhone] = useState('');
   const [showSignupPass, setShowSignupPass] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [isOAuthUser, setIsOAuthUser] = useState(false);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -658,7 +659,7 @@ export default function SignupPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-        if (profile) {
+        if (profile && isProfileComplete(profile)) {
           if (profile.status === 'approved') {
             router.push('/browse');
             return;
@@ -747,20 +748,19 @@ export default function SignupPage() {
             setStep(1);
           }
         } else {
-          // User authenticated with Google OAuth or email, but no profile created yet!
-          const googleName = user.user_metadata?.full_name || user.user_metadata?.name || '';
-          const googleEmail = user.email || '';
-          if (googleName || googleEmail) {
-            setForm(p => ({
-              ...p,
-              full_name: googleName || p.full_name,
-              email: googleEmail || p.email
-            }));
-            if (googleEmail) setSignupEmailOrPhone(googleEmail);
-            if (googleName && googleEmail) {
-              setStep(1); // Jump straight to age & rest of questionnaire!
-            }
-          }
+          // New Google/OAuth user OR incomplete trigger skeleton row: prefill email & full name and start cleanly on Step 0 (phone)
+          setIsOAuthUser(true);
+          const googleName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
+          const googleEmail = profile?.email || user.email || '';
+          const existingPhone = profile?.phone || '';
+          setForm(p => ({
+            ...p,
+            full_name: googleName || p.full_name,
+            email: googleEmail || p.email,
+            phone: existingPhone || p.phone,
+          }));
+          if (googleEmail) setSignupEmailOrPhone(googleEmail);
+          setStep(0);
         }
       }
     };
@@ -1122,6 +1122,11 @@ export default function SignupPage() {
         toast.error('Please enter a valid email address');
         return;
       }
+      if (isOAuthUser) {
+        setDirection(1);
+        setStep(2);
+        return;
+      }
     }
 
     // Step 1: Password & Referral validation
@@ -1208,7 +1213,9 @@ export default function SignupPage() {
 
   const handleBackStep = () => {
     setDirection(-1);
-    if (step > 0) {
+    if (step === 2 && isOAuthUser) {
+      setStep(0);
+    } else if (step > 0) {
       setStep(s => s - 1);
     } else {
       router.push('/');
@@ -1370,35 +1377,44 @@ export default function SignupPage() {
                       />
                     </div>
 
-                    {/* Divider */}
-                    <div className="relative my-2 flex items-center justify-center">
-                      <div className="border-t border-black/10 w-full" />
-                      <span className="bg-transparent px-3 text-[11px] font-bold text-[#9CA3AF] tracking-widest uppercase">
-                        OR
-                      </span>
-                      <div className="border-t border-black/10 w-full" />
-                    </div>
+                    {isOAuthUser ? (
+                      <div className="w-full rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-2">
+                        <span>✓ Google account connected ({form.email || 'Verified'})</span>
+                        <span className="text-[11px] text-emerald-700/80">No password needed</span>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Divider */}
+                        <div className="relative my-2 flex items-center justify-center">
+                          <div className="border-t border-black/10 w-full" />
+                          <span className="bg-transparent px-3 text-[11px] font-bold text-[#9CA3AF] tracking-widest uppercase">
+                            OR
+                          </span>
+                          <div className="border-t border-black/10 w-full" />
+                        </div>
 
-                    {/* Google Sign In */}
-                    <button
-                      type="button"
-                      onClick={handleGoogleSignIn}
-                      disabled={googleLoading}
-                      className="w-full h-[52px] rounded-full bg-white/95 border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
-                    >
-                      <GoogleIcon size={19} />
-                      <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
-                    </button>
+                        {/* Google Sign In */}
+                        <button
+                          type="button"
+                          onClick={handleGoogleSignIn}
+                          disabled={googleLoading}
+                          className="w-full h-[52px] rounded-full bg-white/95 border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
+                        >
+                          <GoogleIcon size={19} />
+                          <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
+                        </button>
 
-                    {/* Login Link */}
-                    <div className="text-center pt-2">
-                      <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
-                        Already have an account?{' '}
-                        <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
-                          Log In
-                        </Link>
-                      </p>
-                    </div>
+                        {/* Login Link */}
+                        <div className="text-center pt-2">
+                          <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
+                            Already have an account?{' '}
+                            <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
+                              Log In
+                            </Link>
+                          </p>
+                        </div>
+                      </>
+                    )}
                   </motion.div>
                 </div>
               )}

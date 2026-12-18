@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, isProfileComplete } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -126,7 +126,27 @@ export default function LoginPage() {
         }
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user && mounted) {
-          router.replace('/browse');
+          if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+            router.replace('/admin/dashboard');
+            return;
+          }
+          const { data: existingProf } = await supabase
+            .from('profiles')
+            .select('status, gender, age, photos, payment_screenshot')
+            .eq('id', session.user.id)
+            .maybeSingle();
+          if (!mounted) return;
+          if (!existingProf || !isProfileComplete(existingProf)) {
+            router.replace('/signup');
+          } else if (existingProf.status === 'approved') {
+            router.replace('/browse');
+          } else if (existingProf.status === 'pending' || existingProf.status === 'rejected') {
+            const g = (existingProf.gender || '').toLowerCase();
+            const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
+            router.replace(existingProf.status === 'pending' && isM && !existingProf.payment_screenshot ? '/payment' : '/pending');
+          } else {
+            router.replace('/signup');
+          }
         }
       } catch (e) {}
     };
@@ -181,11 +201,11 @@ export default function LoginPage() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('status, gender, payment_screenshot')
+        .select('status, gender, age, photos, payment_screenshot')
         .eq('id', data.user.id)
-        .single();
+        .maybeSingle();
 
-      if (!profile) {
+      if (!profile || !isProfileComplete(profile)) {
         router.push('/signup');
         return;
       }

@@ -77,6 +77,14 @@ export type Like = {
   created_at: string;
 };
 
+export function isProfileComplete(profile: any): boolean {
+  if (!profile) return false;
+  const hasGender = typeof profile.gender === 'string' && profile.gender.trim().length > 0;
+  const hasAge = Number(profile.age) >= 18;
+  const hasPhotos = Array.isArray(profile.photos) && profile.photos.length > 0;
+  return hasGender && hasAge && hasPhotos;
+}
+
 /** Synchronously checks whether a Supabase auth cookie or storage token exists on client. */
 export function hasStoredSession(): boolean {
   if (typeof window === 'undefined') return false;

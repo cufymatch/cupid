@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, isProfileComplete } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Clock, CheckCircle2, ShieldCheck, Mail, AlertOctagon, RefreshCw, ArrowLeft, ArrowRight, UserCheck } from 'lucide-react';
@@ -18,6 +18,7 @@ export default function PendingPage() {
   const [status, setStatus] = useState<string>('pending');
   const [isSuspended, setIsSuspended] = useState(false);
   const [paymentScreenshot, setPaymentScreenshot] = useState<string | null>(null);
+  const [checkingProfile, setCheckingProfile] = useState(true);
 
   useEffect(() => {
     let subChannel: any = null;
@@ -32,9 +33,14 @@ export default function PendingPage() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('gender, status, expires_at, payment_screenshot, prompts, phone')
+        .select('gender, age, photos, status, expires_at, payment_screenshot, prompts, phone')
         .eq('id', user.id)
         .maybeSingle();
+
+      if (!profile || !isProfileComplete(profile)) {
+        router.replace('/signup');
+        return;
+      }
 
       if (profile) {
         setPaymentScreenshot(profile.payment_screenshot || null);
@@ -70,6 +76,7 @@ export default function PendingPage() {
           return;
         }
         setIsFree(!isMaleUser);
+        setCheckingProfile(false);
 
         // Real-time listener: The moment Admin approves from Admin Dashboard, redirect user!
         subChannel = supabase
@@ -99,6 +106,10 @@ export default function PendingPage() {
       if (subChannel) supabase.removeChannel(subChannel);
     };
   }, [router]);
+
+  if (checkingProfile) {
+    return <div className="min-h-screen bg-[#FCFAF6]" />;
+  }
 
   return (
     <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6] font-sans">

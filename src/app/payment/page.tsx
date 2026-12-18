@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, isProfileComplete } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import QRCode from 'qrcode';
 import { 
@@ -66,9 +66,14 @@ export default function PaymentPage() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('gender, status, phone, prompts, expires_at')
+        .select('gender, age, photos, status, phone, prompts, expires_at')
         .eq('id', user.id)
         .maybeSingle();
+
+      if (!profile || !isProfileComplete(profile)) {
+        router.replace('/signup');
+        return;
+      }
 
       if (profile) {
         setUserPhone(profile.phone || '');
