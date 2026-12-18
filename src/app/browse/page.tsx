@@ -11,6 +11,7 @@ import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesMo
 import EliteLikeTutorialModal from '@/components/EliteLikeTutorialModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
+import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 
 function CupidHeartIcon({ size = 26 }: { size?: number }) {
   return (
@@ -76,20 +77,20 @@ const BG = `
     100% { background-position: 0% 50%; }
   }
   @keyframes cardIn {
-    from { opacity: 0; transform: translateY(32px) scale(0.93) rotate(-1deg); }
-    to   { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+    from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.96); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
   @keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
   @keyframes swipeLeft {
-    0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
-    15%  { transform: translate(-18px, -8px) rotate(-3deg) scale(1.03); opacity: 1; }
-    100% { transform: translate(-160%, 80px) rotate(-28deg) scale(0.8); opacity: 0; }
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
+    15%  { transform: translate3d(-18px, -8px, 0) rotate(-3deg) scale(1.02); opacity: 1; }
+    100% { transform: translate3d(-145%, 70px, 0) rotate(-24deg) scale(0.84); opacity: 0; }
   }
   @keyframes swipeRight {
-    0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
-    15%  { transform: translate(18px, -8px) rotate(3deg) scale(1.03); opacity: 1; }
-    100% { transform: translate(160%, 80px) rotate(28deg) scale(0.8); opacity: 0; }
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
+    15%  { transform: translate3d(18px, -8px, 0) rotate(3deg) scale(1.02); opacity: 1; }
+    100% { transform: translate3d(145%, 70px, 0) rotate(24deg) scale(0.84); opacity: 0; }
   }
   @keyframes stampIn {
     0%   { opacity: 0; transform: scale(2.5) rotate(var(--stamp-rot)); }
@@ -129,9 +130,9 @@ const BG = `
   .mesh-bg {
     background: transparent;
   }
-  .card-anim { animation: cardIn 0.55s cubic-bezier(0.16,1,0.3,1) both; }
-  .swipe-left  { animation: swipeLeft  0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
-  .swipe-right { animation: swipeRight 0.58s cubic-bezier(0.55, 0, 0.45, 1) forwards; }
+  .card-anim { animation: cardIn 0.36s cubic-bezier(0.16,1,0.3,1) both; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .swipe-left  { animation: swipeLeft  0.54s cubic-bezier(0.45, 0, 0.35, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .swipe-right { animation: swipeRight 0.54s cubic-bezier(0.45, 0, 0.35, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .fade-in { animation: fadeIn 0.4s ease both; }
 
   .btn-like:hover { transform:scale(1.14)!important; box-shadow:0 14px 40px rgba(255,106,57,0.65)!important; }
@@ -212,6 +213,35 @@ export default function BrowsePage() {
   const holdTimerRef = useRef<any>(null);
   const holdStartTimeRef = useRef<number>(0);
   const cardKey = useRef(0);
+  const [mobileHeroHeight, setMobileHeroHeight] = useState<number>(440);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const h = Math.min(Math.round(window.innerHeight * 0.58), 480);
+    if (h > 260) setMobileHeroHeight(h);
+  }, []);
+
+  // Preload and decode upcoming profile cards in background so swipes show photos instantaneously even on slow net
+  useEffect(() => {
+    if (!profiles.length) return;
+    const current = profiles[idx];
+    const next1 = profiles[idx + 1];
+    const next2 = profiles[idx + 2];
+
+    const warmProfile = async () => {
+      const currentPhotos = (current?.photos || []).filter((u: string) => u && u.startsWith('http'));
+      for (const url of currentPhotos.slice(0, 3)) {
+        await preloadDecodedImage(url);
+      }
+      const next1Photos = (next1?.photos || []).filter((u: string) => u && u.startsWith('http'));
+      for (const url of next1Photos.slice(0, 2)) {
+        preloadDecodedImage(url);
+      }
+      const next2Hero = (next2?.photos || []).find((u: string) => u && u.startsWith('http'));
+      if (next2Hero) preloadDecodedImage(next2Hero);
+    };
+    warmProfile();
+  }, [profiles, idx]);
 
   // Listen for open-cupid-preferences custom event & URL param
   useEffect(() => {
@@ -666,7 +696,7 @@ export default function BrowsePage() {
     setTimeout(() => {
       next();
       setSwipeDirection(null);
-    }, 600);
+    }, 540);
   };
 
   const handlePassWithAnim = () => {
@@ -679,7 +709,7 @@ export default function BrowsePage() {
     setTimeout(() => {
       next();
       setSwipeDirection(null);
-    }, 600);
+    }, 540);
   };
 
   const startEliteHold = (e: React.PointerEvent | React.MouseEvent | React.TouchEvent) => {
@@ -831,7 +861,7 @@ export default function BrowsePage() {
       next();
       setSwipeDirection(null);
       setEliteBurstScore(null);
-    }, 600);
+    }, 540);
   };
 
   const FALLBACKS = [
@@ -902,7 +932,7 @@ export default function BrowsePage() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-              <img
+              <SmoothImage
                 src="/cupid-seen-all-transparent.png"
                 alt="You've seen everyone"
                 style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
@@ -977,8 +1007,8 @@ export default function BrowsePage() {
 
 
               {/* Left: big photo */}
-              <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%' }}>
-                <img src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
+              <div style={{ position:'relative', width:'52%', flexShrink:0, height:'100%', background:'#EFE9E1' }}>
+                <SmoothImage src={getPhoto(p, imgIdx)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to right,transparent 70%,rgba(0,0,0,0.15))' }} />
                 {/* dots */}
                 {p.photos?.length>1&&(
@@ -1170,10 +1200,10 @@ export default function BrowsePage() {
             <div key={`m-${cardKey.current}`} className={`card-anim ${swipeDirection === 'left' ? 'swipe-left' : swipeDirection === 'right' ? 'swipe-right' : ''}`} id="mobile-card" style={{ width:'100%', maxWidth:480, position:'relative', display: 'flex', flexDirection: 'column', gap: 16 }}>
               
               {/* Photo 1 (Main) */}
-              <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: '60vh', maxHeight: 480, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+              <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: `${mobileHeroHeight}px`, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', background: '#EFE9E1' }}>
 
 
-                <img src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none' }} />
+                <SmoothImage src={getPhoto(p, 0)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',pointerEvents:'none',userSelect:'none',display:'block' }} />
                 <div style={{ position:'absolute',inset:0,background:'linear-gradient(to bottom,rgba(0,0,0,0.02) 0%,transparent 40%,rgba(0,0,0,0.7) 75%,rgba(0,0,0,0.95) 100%)' }} />
                 <div style={{ position:'absolute',bottom:0,left:0,right:0,padding:'32px 24px 32px' }}>
                   <h3 style={{ fontSize:36,fontWeight:800,color:'white',fontFamily:'Georgia,serif',marginBottom:6, display: 'flex', alignItems: 'center', gap: 6, textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
@@ -1239,8 +1269,8 @@ export default function BrowsePage() {
 
                 {/* Photo 2 */}
                 {p.photos?.length > 1 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-                    <img src={getPhoto(p, 1)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                    <SmoothImage src={getPhoto(p, 1)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
@@ -1266,8 +1296,8 @@ export default function BrowsePage() {
 
                 {/* Photo 3 */}
                 {p.photos?.length > 2 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-                    <img src={getPhoto(p, 2)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                    <SmoothImage src={getPhoto(p, 2)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
@@ -1285,22 +1315,22 @@ export default function BrowsePage() {
 
                 {/* Photo 4 */}
                 {p.photos?.length > 3 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-                    <img src={getPhoto(p, 3)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                    <SmoothImage src={getPhoto(p, 3)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 5 */}
                 {p.photos?.length > 4 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-                    <img src={getPhoto(p, 4)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                    <SmoothImage src={getPhoto(p, 4)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 6 */}
                 {p.photos?.length > 5 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-                    <img src={getPhoto(p, 5)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }} />
+                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                    <SmoothImage src={getPhoto(p, 5)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 

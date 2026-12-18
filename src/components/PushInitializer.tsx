@@ -78,6 +78,11 @@ export default function PushInitializer() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Register service worker passively for fast cached static assets even before sign-in
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
     const syncUser = (uId: string) => {
       setUserId(uId);
       try {

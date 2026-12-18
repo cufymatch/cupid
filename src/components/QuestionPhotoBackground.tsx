@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 const QUESTION_BACKGROUNDS = [
   '/photos/back1_opt.jpg',
@@ -16,9 +17,34 @@ interface QuestionPhotoBackgroundProps {
 }
 
 export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBackgroundProps) {
-  const currentPhoto = QUESTION_BACKGROUNDS[currentStep % QUESTION_BACKGROUNDS.length] || QUESTION_BACKGROUNDS[0];
+  const safeIdx = Math.abs(currentStep) % QUESTION_BACKGROUNDS.length;
+  const currentPhoto = QUESTION_BACKGROUNDS[safeIdx] || QUESTION_BACKGROUNDS[0];
+  const nextPhoto = QUESTION_BACKGROUNDS[(safeIdx + 1) % QUESTION_BACKGROUNDS.length];
   const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+  const [readySrcs, setReadySrcs] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    QUESTION_BACKGROUNDS.forEach((src) => {
+      if (isImageDecoded(src)) initial[src] = true;
+    });
+    return initial;
+  });
   const lastWidthRef = useRef<number>(0);
+
+  // Decode active background first, then gently warm only the next photo so slow connections never choke
+  useEffect(() => {
+    let active = true;
+    preloadDecodedImage(currentPhoto).then(() => {
+      if (!active) return;
+      setReadySrcs((prev) => (prev[currentPhoto] ? prev : { ...prev, [currentPhoto]: true }));
+      preloadDecodedImage(nextPhoto).then(() => {
+        if (!active) return;
+        setReadySrcs((prev) => (prev[nextPhoto] ? prev : { ...prev, [nextPhoto]: true }));
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentPhoto, nextPhoto]);
 
   // Lock background height so Android keyboard open/close (adjustResize) never squashes or wobbles the background
   useEffect(() => {
@@ -52,6 +78,7 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
         height: lockedHeight ? `${lockedHeight}px` : '100lvh',
         transform: 'translate3d(0,0,0)',
         backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
       }}
     >
       {/* 1. Base Warm Linen Background */}
@@ -61,20 +88,33 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
       <div className="absolute -top-32 -right-32 w-[600px] h-[600px] bg-gradient-to-bl from-[#FF6A39]/18 via-[#FFB88C]/10 to-transparent blur-3xl" />
       <div className="absolute -bottom-32 -left-32 w-[600px] h-[600px] bg-gradient-to-tr from-[#581C3F]/14 via-[#FF5A26]/8 to-transparent blur-3xl" />
 
-      {/* 3. Persistent GPU crossfade stack — zero flash/glitch when stepping or opening keyboard */}
+      {/* 3. Persistent GPU crossfade stack — reveals only after full decode so slow net never tears */}
       {QUESTION_BACKGROUNDS.map((src) => {
-        const isActive = src === currentPhoto;
+        const isReady = !!readySrcs[src] || isImageDecoded(src);
+        const shouldMount = src === currentPhoto || src === nextPhoto || isReady;
+        if (!shouldMount) return null;
+        const isActive = src === currentPhoto && isReady;
         return (
           <img
             key={src}
             src={src}
             alt=""
             decoding="async"
+            onLoad={(e) => {
+              const el = e.currentTarget;
+              const mark = () => setReadySrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+              if (typeof el.decode === 'function') {
+                el.decode().then(mark).catch(mark);
+              } else {
+                mark();
+              }
+            }}
             className="absolute inset-0 w-full h-full object-cover object-center filter saturate-[1.12] contrast-[1.05]"
             style={{
               opacity: isActive ? 0.35 : 0,
               transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
               willChange: 'opacity',
+              transform: 'translate3d(0,0,0)',
             }}
           />
         );

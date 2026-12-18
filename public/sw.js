@@ -1,9 +1,62 @@
+const STATIC_CACHE = 'cupid-static-v2';
+
 self.addEventListener('install', function(event) {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', function(event) {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then(function(keys) {
+      return Promise.all(
+        keys
+          .filter(function(key) { return key !== STATIC_CACHE && key.startsWith('cupid-static-'); })
+          .map(function(key) { return caches.delete(key); })
+      );
+    }).then(function() {
+      return self.clients.claim();
+    })
+  );
+});
+
+function isStaticAssetRequest(url) {
+  if (url.origin !== self.location.origin) return false;
+  const p = url.pathname;
+  return (
+    p.startsWith('/photos/') ||
+    p.startsWith('/stickers/') ||
+    p === '/logo.png' ||
+    p === '/icon.png' ||
+    p === '/chat-bg.png' ||
+    p === '/signup.webp' ||
+    p === '/cupid-elite-logo.png' ||
+    p === '/cupid-empty-chats-transparent.png' ||
+    p === '/cupid-empty-likes-transparent.png' ||
+    p === '/cupid-seen-all-transparent.png'
+  );
+}
+
+self.addEventListener('fetch', function(event) {
+  if (event.request.method !== 'GET') return;
+  try {
+    const url = new URL(event.request.url);
+    if (!isStaticAssetRequest(url)) return;
+
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(function(cache) {
+        return cache.match(event.request).then(function(cached) {
+          const networkFetch = fetch(event.request).then(function(response) {
+            if (response && response.ok) {
+              cache.put(event.request, response.clone()).catch(function() {});
+            }
+            return response;
+          }).catch(function() {
+            return cached;
+          });
+          return cached || networkFetch;
+        });
+      })
+    );
+  } catch (e) {}
 });
 
 self.addEventListener('push', function(event) {

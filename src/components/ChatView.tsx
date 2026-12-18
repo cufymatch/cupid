@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
+import { supabase, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
+import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 import { ArrowLeft, Send, MapPin, MoreVertical, ShieldAlert, UserX, Reply, Smile, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -28,7 +29,7 @@ function parseMessageContent(content: string) {
         replyTo: parsed.replyTo,
         text: parsed.text
       };
-    } catch {}
+    } catch { }
   }
   return {
     isReply: false,
@@ -107,7 +108,7 @@ export default function ChatView({
             return parsed;
           }
         }
-      } catch {}
+      } catch { }
     }
     return initialMessages && initialMessages.length > 0 ? initialMessages : [];
   });
@@ -120,7 +121,7 @@ export default function ChatView({
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) return false;
         }
-      } catch {}
+      } catch { }
     }
     if (initialMessages && initialMessages.length > 0) return false;
     if (initialHasZeroMessages) return false;
@@ -141,7 +142,7 @@ export default function ChatView({
           const pm = JSON.parse(m);
           if (pm?.myId) return pm.myId;
         }
-      } catch {}
+      } catch { }
     }
     return '';
   });
@@ -155,7 +156,7 @@ export default function ChatView({
           const p = JSON.parse(nav);
           if (p?.full_name) return p.full_name;
         }
-      } catch {}
+      } catch { }
     }
     return 'Someone';
   });
@@ -170,7 +171,7 @@ export default function ChatView({
           const found = pm?.matches?.find((item: any) => item.id === matchId);
           if (found?.other) return found.other;
         }
-      } catch {}
+      } catch { }
     }
     return null;
   });
@@ -234,11 +235,16 @@ export default function ChatView({
     };
   }, [isOverlay]);
 
-  // Preload wallpaper image once so background texture paints without decode hitch
+  // Pre-decode wallpaper image off-thread so slow connections fade smoothly with zero scanline tearing
+  const [chatBgReady, setChatBgReady] = useState<boolean>(() => isImageDecoded('/chat-bg.png'));
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const img = new window.Image();
-    img.src = '/chat-bg.png';
+    let active = true;
+    preloadDecodedImage('/chat-bg.png').then(() => {
+      if (active) setChatBgReady(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Track currently active chat so push/toast notifications stay suppressed while open
@@ -247,7 +253,7 @@ export default function ChatView({
       (window as any).__activeChatMatchId = matchId;
       try {
         (window as any).CupidNativeBridge?.setActiveChatUrl?.('/chat/' + matchId);
-      } catch {}
+      } catch { }
     }
     return () => {
       if (typeof window !== 'undefined') {
@@ -256,7 +262,7 @@ export default function ChatView({
         }
         try {
           (window as any).CupidNativeBridge?.setActiveChatUrl?.(null);
-        } catch {}
+        } catch { }
       }
     };
   }, [matchId]);
@@ -355,7 +361,7 @@ export default function ChatView({
         }
         setMyName(me.full_name || 'Someone');
 
-        if (checkPlanExpired(me)) {
+        if (isPlanExpired(me)) {
           invalidateUserDataCaches();
           setIsPlanExpired(true);
           toast.error('Your membership has expired! Renew your plan to view messages and chat.');
@@ -380,7 +386,7 @@ export default function ChatView({
         setLoading(false);
         try {
           sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(freshMsgs.slice(-120)));
-        } catch {}
+        } catch { }
 
         if (!didInitialScrollRef.current || isNearBottomRef.current) {
           const el = msgAreaRef.current;
@@ -528,18 +534,22 @@ export default function ChatView({
     const msgEl = msgAreaRef.current;
     if (!container || !msgEl) return;
 
+    let rafId: number | null = null;
     const syncViewportAndPin = () => {
-      const vv = window.visualViewport;
-      if (vv && (Math.abs(vv.height - window.innerHeight) > 12 || vv.offsetTop > 0)) {
-        container.style.height = `${vv.height}px`;
-        container.style.top = `${vv.offsetTop}px`;
-      } else {
-        container.style.height = '';
-        container.style.top = '';
-      }
-      if (isNearBottomRef.current) {
-        msgEl.scrollTop = 0;
-      }
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const vv = window.visualViewport;
+        if (vv && (Math.abs(vv.height - window.innerHeight) > 12 || vv.offsetTop > 0)) {
+          container.style.height = `${vv.height}px`;
+          container.style.top = `${vv.offsetTop}px`;
+        } else {
+          container.style.height = '';
+          container.style.top = '';
+        }
+        if (isNearBottomRef.current) {
+          msgEl.scrollTop = 0;
+        }
+      });
     };
 
     let ro: ResizeObserver | null = null;
@@ -553,10 +563,13 @@ export default function ChatView({
     }
 
     window.visualViewport?.addEventListener('resize', syncViewportAndPin);
+    window.visualViewport?.addEventListener('scroll', syncViewportAndPin);
     window.addEventListener('resize', syncViewportAndPin);
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       ro?.disconnect();
       window.visualViewport?.removeEventListener('resize', syncViewportAndPin);
+      window.visualViewport?.removeEventListener('scroll', syncViewportAndPin);
       window.removeEventListener('resize', syncViewportAndPin);
     };
   }, []);
@@ -566,7 +579,7 @@ export default function ChatView({
     if (!loading) {
       try {
         sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(messages.slice(-120)));
-      } catch {}
+      } catch { }
       if (!didInitialScrollRef.current && messages.length > 0) {
         didInitialScrollRef.current = true;
         scrollToBottom(true);
@@ -621,7 +634,7 @@ export default function ChatView({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ recipientId: targetRecipientId, senderId: myId, type: 'message', senderName: myName, content: 'Sent you a sticker', url: `/chat/${matchId}` })
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch {
       toast.error('Failed to send sticker.');
@@ -688,7 +701,7 @@ export default function ChatView({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ recipientId: targetRecipientId, senderId: myId, type: 'message', senderName: myName, content, url: `/chat/${matchId}` })
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch {
       toast.error('Failed to send.');
@@ -1005,10 +1018,10 @@ export default function ChatView({
           overscroll-behavior: none;
           box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12);
           transition: ${isClosing
-            ? (isOverlay
-              ? 'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)'
-              : 'transform 0.15s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease-out')
-            : 'transform 0.23s cubic-bezier(0.22, 1, 0.36, 1)'};
+          ? (isOverlay
+            ? 'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)'
+            : 'transform 0.15s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease-out')
+          : 'transform 0.23s cubic-bezier(0.22, 1, 0.36, 1)'};
           will-change: transform;
           backface-visibility: hidden;
           -webkit-backface-visibility: hidden;
@@ -1031,14 +1044,15 @@ export default function ChatView({
           pointerEvents: isClosing ? 'none' : 'auto',
         }}
       >
-        {/* ── Authentic Chat Wallpaper Layer (GPU-promoted so scrolling/keyboard doesn't repaint wallpaper) ── */}
+        {/* ── Authentic Chat Wallpaper Layer (GPU-promoted + pre-decoded so scrolling/keyboard doesn't tear or repaint) ── */}
         <div style={{
           position: 'absolute',
           inset: 0,
-          backgroundImage: "url('/chat-bg.png')",
+          backgroundImage: chatBgReady ? "url('/chat-bg.png')" : 'none',
           backgroundRepeat: 'repeat',
           backgroundSize: '390px auto',
-          opacity: 0.45,
+          opacity: chatBgReady ? 0.45 : 0,
+          transition: 'opacity 0.28s ease-out',
           pointerEvents: 'none',
           transform: 'translate3d(0,0,0)',
           zIndex: 0,
@@ -1082,7 +1096,7 @@ export default function ChatView({
 
           <div onClick={() => otherUser?.id && router.push(`/profile/${otherUser.id}`)} style={{ display: 'flex', alignItems: 'center', gap: 11, flex: 1, cursor: 'pointer', minWidth: 0 }}>
             <div style={{ position: 'relative', flexShrink: 0 }}>
-              <img
+              <SmoothImage
                 src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
                 alt=""
                 style={{
@@ -1090,7 +1104,9 @@ export default function ChatView({
                   height: 40,
                   borderRadius: '50%',
                   objectFit: 'cover',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                  background: '#E5E7EB',
+                  display: 'block',
                 }}
               />
               {isOnline && (
@@ -1185,7 +1201,7 @@ export default function ChatView({
           id="chat-msgs"
           ref={msgAreaRef}
           onTouchStart={() => {
-            if (typeof window !== 'undefined' && window.scrollY < 10) {
+            if (!isOverlay && typeof window !== 'undefined' && window.scrollY < 10) {
               window.scrollTo(0, 24);
             }
           }}
@@ -1461,6 +1477,15 @@ export default function ChatView({
             value={newMsg}
             onChange={handleMsgChange}
             onKeyDown={handleKeyDown}
+            onFocus={() => {
+              if (isNearBottomRef.current && msgAreaRef.current) {
+                setTimeout(() => {
+                  if (msgAreaRef.current && isNearBottomRef.current) {
+                    msgAreaRef.current.scrollTop = 0;
+                  }
+                }, 260);
+              }
+            }}
             placeholder="Write something sweet..."
             rows={1}
             style={{

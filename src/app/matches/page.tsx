@@ -8,6 +8,7 @@ import ChatView from '@/components/ChatView';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
+import SmoothImage from '@/components/SmoothImage';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 
 const formatLatestMessageText = (content: string) => {
@@ -828,7 +829,7 @@ export default function MatchesPage() {
                     WebkitMaskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                     maskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                   }}>
-                    <img
+                    <SmoothImage
                       src="/cupid-empty-chats-transparent.png"
                       alt="No conversations yet"
                       style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
@@ -956,10 +957,10 @@ export default function MatchesPage() {
                             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.06)'}
                             onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                           >
-                            <img
+                            <SmoothImage
                               src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
                               alt={match.other?.full_name || 'Match'}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                             />
                           </div>
 
@@ -1108,10 +1109,10 @@ export default function MatchesPage() {
                         }}
                       >
                         {/* Full Bleed Profile Photo */}
-                        <img
+                        <SmoothImage
                           src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
                           alt={match.other?.full_name || 'Match'}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
 
                         {/* Top Floating Badges (Online Indicator & Unread Message Pill) */}
@@ -1283,7 +1284,7 @@ export default function MatchesPage() {
                     WebkitMaskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                     maskImage: 'radial-gradient(circle at center, black 60%, transparent 100%)',
                   }}>
-                    <img
+                    <SmoothImage
                       src="/cupid-empty-likes-transparent.png"
                       alt="You're new, no likes yet"
                       style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
@@ -1381,11 +1382,11 @@ export default function MatchesPage() {
                           background: '#E5E7EB',
                           boxShadow: isPassing ? 'none' : '0 4px 18px rgba(0, 0, 0, 0.08)',
                           border: '1px solid rgba(28, 25, 23, 0.08)',
-                          transform: isPassing ? 'scale(0.8) translateY(32px) rotate(-6deg)' : 'translateY(0)',
+                          transform: isPassing ? 'translate3d(0, 24px, 0) scale(0.88) rotate(-4deg)' : 'translate3d(0, 0, 0)',
                           opacity: isPassing ? 0 : 1,
-                          filter: isPassing ? 'blur(6px)' : 'none',
                           pointerEvents: (isMatching || isPassing) ? 'none' : 'auto',
-                          transition: 'transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, filter 0.3s ease, box-shadow 0.18s ease',
+                          willChange: 'transform, opacity',
+                          transition: 'transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s ease, box-shadow 0.18s ease',
                         }}
                         onMouseEnter={e => {
                           if (!isMatching && !isPassing) {
@@ -1401,10 +1402,10 @@ export default function MatchesPage() {
                         }}
                       >
                         {/* Full Bleed Profile Photo */}
-                        <img
+                        <SmoothImage
                           src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'}
                           alt={profile.full_name || 'Like'}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
 
                         {/* Top Floating Badge */}

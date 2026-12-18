@@ -12,6 +12,7 @@ import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 import ThemeColor from '@/components/ThemeColor';
 import VoicePromptRecorder from '@/components/VoicePromptRecorder';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
+import SmoothImage from '@/components/SmoothImage';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -140,7 +141,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
 
   useEffect(() => {
     setCurrentOffset(getTranslateY(snapIdx));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keep currentOffset and snapTo in refs to prevent stale closures in vanilla touch event handlers
@@ -169,25 +170,25 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
       setIsDragging(true);
       startTouchY = e.touches[0].clientY;
       startOffset = currentOffsetRef.current;
-      
+
       if (animRef.current) cancelAnimationFrame(animRef.current);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!localIsDragging) return;
-      
+
       // Unconditionally prevent default page scrolling
       e.preventDefault();
-      
+
       const touch = e.touches[0];
       const deltaY = touch.clientY - startTouchY;
       const raw = startOffset + deltaY;
-      
+
       const minT = getTranslateY(ages.length - 1);
       const maxT = getTranslateY(0);
       // Rubber-band resistance at extremes
       const clamped = Math.max(minT - 40, Math.min(maxT + 40, raw));
-      
+
       setCurrentOffset(clamped);
       currentOffsetRef.current = clamped; // immediate update for touchend sync
 
@@ -206,7 +207,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
       if (!localIsDragging) return;
       localIsDragging = false;
       setIsDragging(false);
-      
+
       const rawIdx = Math.round((getTranslateY(0) - currentOffsetRef.current) / ITEM_H);
       snapToRef.current(rawIdx);
     };
@@ -545,11 +546,10 @@ function CustomSelect({
               onChange(opt.value);
               setIsOpen(false);
             }}
-            className={`w-full text-left px-4 py-3 text-xs font-bold transition-colors ${
-              value === opt.value
-                ? 'bg-[#FF6A39]/10 text-[#FF6A39]'
-                : 'text-[#1C1917]/80 hover:bg-[#1C1917]/5'
-            }`}
+            className={`w-full text-left px-4 py-3 text-xs font-bold transition-colors ${value === opt.value
+              ? 'bg-[#FF6A39]/10 text-[#FF6A39]'
+              : 'text-[#1C1917]/80 hover:bg-[#1C1917]/5'
+              }`}
           >
             {opt.label}
           </button>
@@ -565,11 +565,10 @@ function CustomSelect({
         ref={buttonRef}
         type="button"
         onClick={handleToggle}
-        className={`w-full flex items-center justify-between text-left h-[58px] px-5 border-2 rounded-2xl transition-all duration-200 text-base sm:text-lg font-bold ${
-          isOpen
-            ? 'bg-white border-[#FF6A39] shadow-[0_0_0_4px_rgba(255,106,57,0.15)]'
-            : 'bg-white/90 border-black/10 hover:border-[#FF6A39]/40 hover:bg-white shadow-xs'
-        }`}
+        className={`w-full flex items-center justify-between text-left h-[58px] px-5 border-2 rounded-2xl transition-all duration-200 text-base sm:text-lg font-bold ${isOpen
+          ? 'bg-white border-[#FF6A39] shadow-[0_0_0_4px_rgba(255,106,57,0.15)]'
+          : 'bg-white/90 border-black/10 hover:border-[#FF6A39]/40 hover:bg-white shadow-xs'
+          }`}
       >
         <span className={value ? 'text-[#1C1917]' : 'text-[#1C1917]/35'}>
           {displayLabel}
@@ -625,7 +624,7 @@ export default function SignupPage() {
       try {
         clearClientSessionCache();
         await supabase.auth.signOut({ scope: 'local' });
-      } catch {}
+      } catch { }
       const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -650,6 +649,45 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
   const previewScrollRef = useRef<HTMLDivElement>(null);
+  const signupShellRef = useRef<HTMLDivElement>(null);
+  const [lockedShellHeight, setLockedShellHeight] = useState<number | null>(null);
+  const lastShellWidthRef = useRef<number>(0);
+
+  // Lock layout min-height so Android keyboard (adjustResize) never squashes header/progress/buttons
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastShellWidthRef.current = window.innerWidth;
+    setLockedShellHeight(window.innerHeight);
+
+    const handleResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (w !== lastShellWidthRef.current) {
+        lastShellWidthRef.current = w;
+        setLockedShellHeight(h);
+      } else {
+        setLockedShellHeight((prev) => (prev === null || h > prev ? h : prev));
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, []);
+
+  const handleSignupFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      setTimeout(() => {
+        try {
+          (e.target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {}
+      }, 240);
+    }
+  };
 
   useEffect(() => {
     if (step === 18 && previewScrollRef.current) {
@@ -667,7 +705,7 @@ export default function SignupPage() {
         try {
           const { data: { session } } = await supabase.auth.getSession();
           user = session?.user ?? null;
-        } catch {}
+        } catch { }
         if (!user) {
           const { data: { user: u } } = await supabase.auth.getUser();
           user = u ?? null;
@@ -777,7 +815,7 @@ export default function SignupPage() {
             setStep(0);
           }
         }
-      } catch {} finally {
+      } catch { } finally {
         if (!didRedirect) {
           setCheckingExisting(false);
         }
@@ -788,7 +826,9 @@ export default function SignupPage() {
 
   // Instant scroll-to-top on step change for buttery smooth transitions
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (signupShellRef.current) {
+      signupShellRef.current.scrollTop = 0;
+    } else if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, [step]);
@@ -895,7 +935,7 @@ export default function SignupPage() {
       const photos = [...p.photos, croppedFile].slice(0, 6);
       return { ...p, photos };
     });
-    
+
     setCropQueue(prev => prev.slice(1));
     setCurrentCropFile(null);
     setCropImageSrc(null);
@@ -976,7 +1016,7 @@ export default function SignupPage() {
           const { data: authData, error: authError } = await supabase.auth.signUp({
             email: form.email, password: form.password,
           });
-          
+
           if (authError) {
             if (authError.message.includes('already') || authError.status === 422 || authError.message.toLowerCase().includes('conflict')) {
               const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
@@ -987,7 +1027,7 @@ export default function SignupPage() {
                 throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
               }
               uid = logData.user!.id;
-              
+
               const { data: existingProfile } = await supabase.from('profiles').select('id, status, gender').eq('id', uid).maybeSingle();
               if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
                 toast.success('Account already exists! Logging in.');
@@ -1109,7 +1149,7 @@ export default function SignupPage() {
       if (hasInterestedInColumn) profilePayload.interested_in = form.interested_in;
 
       const { error: profErr } = await supabase.from('profiles').upsert(profilePayload);
-      
+
       if (profErr) {
         console.error('Profile insertion error:', profErr);
         throw new Error(profErr.message);
@@ -1234,7 +1274,7 @@ export default function SignupPage() {
     try {
       clearClientSessionCache();
       await supabase.auth.signOut({ scope: 'local' });
-    } catch {}
+    } catch { }
     if (typeof window !== 'undefined') {
       window.location.replace('/login');
       return;
@@ -1256,7 +1296,7 @@ export default function SignupPage() {
         try {
           clearClientSessionCache();
           await supabase.auth.signOut({ scope: 'local' });
-        } catch {}
+        } catch { }
         if (typeof window !== 'undefined') {
           window.location.replace('/login');
         } else {
@@ -1302,15 +1342,22 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]">
+    <div
+      ref={signupShellRef}
+      onFocusCapture={handleSignupFocusCapture}
+      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]"
+    >
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified locked background (stable during keyboard open & step transitions) */}
       <QuestionPhotoBackground currentStep={step} />
 
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-md mx-auto min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
-        
+      <div
+        className="relative z-10 w-full max-w-md mx-auto flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8"
+        style={{ minHeight: lockedShellHeight ? `${lockedShellHeight}px` : '100%' }}
+      >
+
         {/* Top Header & Navigation (Uniform across all 19 steps) */}
         <div className="w-full mb-5 sm:mb-6">
           <div className="flex items-center justify-between mb-4">
@@ -1350,1217 +1397,1206 @@ export default function SignupPage() {
         <div className="flex-1 flex flex-col justify-start relative">
           <div key={step} className="w-full">
 
-              {/* Step 0 — Can we get your number? */}
-              {step === 0 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Can we get your<br />number?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Cupid uses your phone number to verify authentic members (Compulsory).
-                    </p>
-                  </motion.div>
+            {/* Step 0 — Can we get your number? */}
+            {step === 0 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Can we get your<br />number?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Cupid uses your phone number to verify authentic members (Compulsory).
+                  </p>
+                </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-4 mt-1"
-                  >
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Phone Number <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="flex gap-2.5 items-center">
-                        <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
-                          +91
-                        </div>
-                        <input
-                          type="tel"
-                          value={form.phone}
-                          onChange={e => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
-                          placeholder="98765 43210"
-                          className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Email Address <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        value={form.email}
-                        onChange={e => set('email', e.target.value)}
-                        placeholder="you@email.com"
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                      />
-                    </div>
-
-                    {isOAuthUser ? (
-                      <div className="w-full rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-2">
-                        <span className="truncate">✓ Google: {form.email || 'Connected'}</span>
-                        <button
-                          type="button"
-                          onClick={handleSwitchAccount}
-                          className="text-[11px] font-extrabold text-[#FF5A26] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          Use another email
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        {/* Divider */}
-                        <div className="relative my-2 flex items-center justify-center">
-                          <div className="border-t border-black/10 w-full" />
-                          <span className="bg-transparent px-3 text-[11px] font-bold text-[#9CA3AF] tracking-widest uppercase">
-                            OR
-                          </span>
-                          <div className="border-t border-black/10 w-full" />
-                        </div>
-
-                        {/* Google Sign In */}
-                        <button
-                          type="button"
-                          onClick={handleGoogleSignIn}
-                          disabled={googleLoading}
-                          className="w-full h-[52px] rounded-full bg-white/95 border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
-                        >
-                          <GoogleIcon size={19} />
-                          <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
-                        </button>
-
-                        {/* Login Link */}
-                        <div className="text-center pt-2">
-                          <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
-                            Already have an account?{' '}
-                            <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
-                              Log In
-                            </Link>
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 1 — Create a password */}
-              {step === 1 && (
-                <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-4 mt-1"
+                >
                   <div>
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Create a<br />password
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Set a secure password so you can easily sign back in anytime.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-4 mt-1">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Password <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showSignupPass ? 'text' : 'password'}
-                          value={form.password}
-                          onChange={e => set('password', e.target.value)}
-                          placeholder="At least 6 characters"
-                          className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowSignupPass(!showSignupPass)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1 cursor-pointer"
-                          aria-label="Toggle password"
-                        >
-                          {showSignupPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Confirm Password <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showSignupPass ? 'text' : 'password'}
-                          value={form.confirmPassword}
-                          onChange={e => set('confirmPassword', e.target.value)}
-                          placeholder="Re-type your password"
-                          className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Referral Code <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={form.referral_code}
-                        onChange={e => set('referral_code', e.target.value.toUpperCase())}
-                        placeholder="Enter referral code"
-                        className="w-full h-[54px] px-5 rounded-2xl bg-white/80 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
-                      />
-                    </div>
-                    <div className="text-center pt-1">
-                      <button
-                        type="button"
-                        onClick={handleSwitchAccount}
-                        className="text-xs font-extrabold text-[#FF5A26] hover:underline cursor-pointer"
-                      >
-                        Already have an account? Log In / Switch Email
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Step 2 — What is your name? */}
-              {step === 2 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      What is your<br />name?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      This will be shown on your profile.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1"
-                  >
                     <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                      Full Name <span className="text-[#FF6A39]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={form.full_name}
-                      onChange={e => set('full_name', e.target.value)}
-                      placeholder="Enter your name"
-                      className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                    />
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 3 — How old are you? */}
-              {step === 3 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      How old are<br />you?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      You must be 18 or older to join Cupid.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1 flex flex-col items-center"
-                  >
-                    <div className="w-full max-w-[280px]">
-                      <DrumWheelPicker
-                        value={form.age || '25'}
-                        onChange={v => set('age', v)}
-                      />
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 4 — Gender & Dating Preference */}
-              {step === 4 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Gender &<br />preference
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Tell us about yourself and who you'd like to meet.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-5 mt-1"
-                  >
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        I am a <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {[
-                          { value: 'man', label: 'Man' },
-                          { value: 'woman', label: 'Woman' },
-                          { value: 'non-binary', label: 'Non-binary' }
-                        ].map(opt => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => set('gender', opt.value)}
-                            className={`h-[54px] rounded-2xl font-black text-sm border-2 transition-all cursor-pointer ${
-                              form.gender === opt.value
-                                ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
-                                : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Looking to meet <span className="text-[#FF6A39]">*</span>
-                      </label>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {[
-                          { value: 'woman', label: 'Women' },
-                          { value: 'man', label: 'Men' },
-                          { value: 'everyone', label: 'Everyone' }
-                        ].map(opt => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => set('interested_in', opt.value)}
-                            className={`h-[54px] rounded-2xl font-black text-sm border-2 transition-all cursor-pointer ${
-                              form.interested_in === opt.value
-                                ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
-                                : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 5 — Where do you live? */}
-              {step === 5 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Where do you<br />live?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Matches will be suggested nearby your location.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1"
-                  >
-                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                      Your City <span className="text-[#FF6A39]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={form.city}
-                      onChange={e => set('city', e.target.value)}
-                      placeholder="Delhi, Mumbai, Bengaluru..."
-                      className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
-                    />
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 6 — Write your bio */}
-              {step === 6 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Write your<br />bio
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Introduce yourself to your potential matches.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1"
-                  >
-                    <div className="flex justify-between items-center mb-2">
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider">
-                        Bio <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <span className="text-xs font-bold text-[#1C1917]/40">{form.bio.length}/300</span>
-                    </div>
-                    <textarea
-                      value={form.bio}
-                      onChange={e => set('bio', e.target.value.slice(0, 300))}
-                      placeholder="A little bit about what makes you smile..."
-                      rows={5}
-                      className="w-full p-5 rounded-2xl bg-white/95 border border-black/10 text-base sm:text-lg font-medium text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none resize-none shadow-xs"
-                    />
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 7 — Select your vitals */}
-              {step === 7 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Select your<br />vitals
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Height and Mother Tongue help matches connect better.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-4 mt-1"
-                  >
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Height <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <CustomSelect
-                        value={form.height}
-                        onChange={val => set('height', val)}
-                        options={["4'10\"","4'11\"","5'0\"","5'1\"","5'2\"","5'3\"","5'4\"","5'5\"","5'6\"","5'7\"","5'8\"","5'9\"","5'10\"","5'11\"","6'0\"","6'1\"","6'2\"","6'3\"","6'4\"","6'5\"+"]}
-                        placeholder="Select height"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Mother Tongue <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <CustomSelect
-                        value={form.mother_tongue}
-                        onChange={val => set('mother_tongue', val)}
-                        options={['Hindi','English','Bengali','Marathi','Tamil','Telugu','Gujarati','Kannada','Malayalam','Punjabi','Urdu','Odia','Other']}
-                        placeholder="Select mother tongue"
-                      />
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 8 — Work & Study */}
-              {step === 8 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Work &<br />study
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Share what you do and where you studied.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-4 mt-1"
-                  >
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Occupation <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={form.occupation}
-                        onChange={e => set('occupation', e.target.value)}
-                        placeholder="Software Engineer, Designer, Doctor..."
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        College / University <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={form.college_name}
-                        onChange={e => set('college_name', e.target.value)}
-                        placeholder="IIT, DU, BITS, etc."
-                        className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
-                      />
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 9 — What's your Instagram? */}
-              {step === 9 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      What's your<br />Instagram?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Helps us verify your authentic identity.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1"
-                  >
-                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                      Instagram Handle <span className="text-[#FF6A39]">*</span>
+                      Phone Number <span className="text-[#FF6A39]">*</span>
                     </label>
                     <div className="flex gap-2.5 items-center">
-                      <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-lg text-[#1C1917] shadow-xs">
-                        @
+                      <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
+                        +91
                       </div>
                       <input
-                        type="text"
-                        value={form.instagram_id.replace(/^@/, '')}
-                        onChange={e => set('instagram_id', '@' + e.target.value.replace(/^@/, ''))}
-                        placeholder="yourusername"
+                        type="tel"
+                        value={form.phone}
+                        onChange={e => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="98765 43210"
                         className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
                       />
                     </div>
-                  </motion.div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Email Address <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={e => set('email', e.target.value)}
+                      placeholder="you@email.com"
+                      className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                    />
+                  </div>
+
+                  {isOAuthUser ? (
+                    <div className="w-full rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-2">
+                      <span className="truncate">✓ Google: {form.email || 'Connected'}</span>
+                      <button
+                        type="button"
+                        onClick={handleSwitchAccount}
+                        className="text-[11px] font-extrabold text-[#FF5A26] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Use another email
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Divider */}
+                      <div className="relative my-2 flex items-center justify-center">
+                        <div className="border-t border-black/10 w-full" />
+                        <span className="bg-transparent px-3 text-[11px] font-bold text-[#9CA3AF] tracking-widest uppercase">
+                          OR
+                        </span>
+                        <div className="border-t border-black/10 w-full" />
+                      </div>
+
+                      {/* Google Sign In */}
+                      <button
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={googleLoading}
+                        className="w-full h-[52px] rounded-full bg-white/95 border border-black/10 shadow-xs flex items-center justify-center gap-3 text-sm font-bold text-[#1C1917] active:scale-95 hover:bg-white transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <GoogleIcon size={19} />
+                        <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
+                      </button>
+
+                      {/* Login Link */}
+                      <div className="text-center pt-2">
+                        <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
+                          Already have an account?{' '}
+                          <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
+                            Log In
+                          </Link>
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 1 — Create a password */}
+            {step === 1 && (
+              <div className="flex flex-col gap-6">
+                <div>
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Create a<br />password
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Set a secure password so you can easily sign back in anytime.
+                  </p>
                 </div>
-              )}
 
-              {/* Step 10 — Looking For */}
-              {step === 10 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      What are you<br />looking for?
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Be clear about your relationship goals.
-                    </p>
-                  </motion.div>
+                <div className="flex flex-col gap-4 mt-1">
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Password <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showSignupPass ? 'text' : 'password'}
+                        value={form.password}
+                        onChange={e => set('password', e.target.value)}
+                        placeholder="At least 6 characters"
+                        className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSignupPass(!showSignupPass)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1917] p-1 cursor-pointer"
+                        aria-label="Toggle password"
+                      >
+                        {showSignupPass ? <EyeOff size={19} className="stroke-[2.2]" /> : <Eye size={19} className="stroke-[2.2]" />}
+                      </button>
+                    </div>
+                  </div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-2.5 mt-1"
-                  >
-                    {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
-                      const isSelected = form.looking_for === opt;
-                      return (
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Confirm Password <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showSignupPass ? 'text' : 'password'}
+                        value={form.confirmPassword}
+                        onChange={e => set('confirmPassword', e.target.value)}
+                        placeholder="Re-type your password"
+                        className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Referral Code <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.referral_code}
+                      onChange={e => set('referral_code', e.target.value.toUpperCase())}
+                      placeholder="Enter referral code"
+                      className="w-full h-[54px] px-5 rounded-2xl bg-white/80 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
+                    />
+                  </div>
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={handleSwitchAccount}
+                      className="text-xs font-extrabold text-[#FF5A26] hover:underline cursor-pointer"
+                    >
+                      Already have an account? Log In / Switch Email
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2 — What is your name? */}
+            {step === 2 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    What is your<br />name?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    This will be shown on your profile.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1"
+                >
+                  <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                    Full Name <span className="text-[#FF6A39]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.full_name}
+                    onChange={e => set('full_name', e.target.value)}
+                    placeholder="Enter your name"
+                    className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                  />
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 3 — How old are you? */}
+            {step === 3 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    How old are<br />you?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    You must be 18 or older to join Cupid.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1 flex flex-col items-center"
+                >
+                  <div className="w-full max-w-[280px]">
+                    <DrumWheelPicker
+                      value={form.age || '25'}
+                      onChange={v => set('age', v)}
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 4 — Gender & Dating Preference */}
+            {step === 4 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Gender &<br />preference
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Tell us about yourself and who you'd like to meet.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-5 mt-1"
+                >
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      I am a <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        { value: 'man', label: 'Man' },
+                        { value: 'woman', label: 'Woman' },
+                        { value: 'non-binary', label: 'Non-binary' }
+                      ].map(opt => (
                         <button
-                          key={opt}
+                          key={opt.value}
                           type="button"
-                          onClick={() => set('looking_for', opt)}
-                          className={`w-full h-[58px] px-6 rounded-2xl font-bold text-base text-left flex items-center justify-between border-2 transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
-                              : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
-                          }`}
+                          onClick={() => set('gender', opt.value)}
+                          className={`h-[54px] rounded-2xl font-black text-sm border-2 transition-all cursor-pointer ${form.gender === opt.value
+                            ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
+                            : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
+                            }`}
                         >
-                          <span>{opt}</span>
-                          {isSelected && <Check size={18} className="text-white" />}
+                          {opt.label}
                         </button>
-                      );
-                    })}
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 11 — Love Style (Cupid Dating Questions) */}
-              {step === 11 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Your love<br />style
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Understanding how you express and receive love helps find real compatibility.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-5 mt-1"
-                  >
-                    {/* Question 1: Love Language */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Love Language <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {LOVE_LANGUAGES.map(opt => {
-                          const isSelected = form.love_language === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => set('love_language', isSelected ? '' : opt)}
-                              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
-                                  : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      ))}
                     </div>
+                  </div>
 
-                    {/* Question 2: Communication Style */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Communication Style <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {COMMUNICATION_STYLES.map(opt => {
-                          const isSelected = form.communication_style === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => set('communication_style', isSelected ? '' : opt)}
-                              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
-                                  : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 12 — Date Vibe (Cupid Dating Questions) */}
-              {step === 12 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Your ideal<br />vibe
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Tell potential matches what a great date and weekend look like to you.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-5 mt-1"
-                  >
-                    {/* Question 1: Ideal First Date */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Ideal First Date <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {IDEAL_DATES.map(opt => {
-                          const isSelected = form.ideal_date === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => set('ideal_date', isSelected ? '' : opt)}
-                              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
-                                  : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Question 2: Weekend Rhythm */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
-                        Weekend Rhythm <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {WEEKEND_RHYTHMS.map(opt => {
-                          const isSelected = form.weekend_rhythm === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => set('weekend_rhythm', isSelected ? '' : opt)}
-                              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
-                                  : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 13 — Lifestyle */}
-              {step === 13 && (
-                <div className="flex flex-col gap-5">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Your<br />lifestyle
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
-                      A few habits that define your daily life (Optional).
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-3 max-h-[440px] overflow-y-auto pr-1"
-                  >
-                    {[
-                      { label: 'Diet', key: 'diet', opts: ['Vegetarian', 'Non-veg', 'Vegan', 'Eggetarian'] },
-                      { label: 'Drinking', key: 'drinking', opts: ['Never', 'Socially', 'Regularly'] },
-                      { label: 'Smoking', key: 'smoking', opts: ['Never', 'Occasionally', 'Regularly'] },
-                      { label: 'Zodiac', key: 'zodiac', opts: ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'] },
-                    ].map(({ label, key, opts }) => (
-                      <div key={key} className="bg-white/85 border border-black/10 p-3.5 rounded-2xl">
-                        <label className="block text-[11px] font-black text-[#1C1917]/60 uppercase tracking-wider mb-2">
-                          {label}
-                        </label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {opts.map(o => {
-                            const isSelected = (form as any)[key] === o;
-                            return (
-                              <button
-                                key={o}
-                                type="button"
-                                onClick={() => set(key, o)}
-                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                                    : 'bg-white text-[#1C1917]/80 border-black/10 hover:border-black/25'
-                                }`}
-                              >
-                                {o}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 14 — Interests */}
-              {step === 14 && (
-                <div className="flex flex-col gap-5">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Your<br />interests
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
-                      Pick at least 3 things you love doing ({form.interests.length}/10 selected).
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1"
-                  >
-                    {INTERESTS.map(i => {
-                      const isSelected = form.interests.includes(i);
-                      return (
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Looking to meet <span className="text-[#FF6A39]">*</span>
+                    </label>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        { value: 'woman', label: 'Women' },
+                        { value: 'man', label: 'Men' },
+                        { value: 'everyone', label: 'Everyone' }
+                      ].map(opt => (
                         <button
-                          key={i}
+                          key={opt.value}
                           type="button"
-                          onClick={() => toggleInterest(i)}
-                          className={`px-4 py-2.5 rounded-full text-sm font-bold border-2 transition-all cursor-pointer flex items-center gap-2 ${
-                            isSelected
+                          onClick={() => set('interested_in', opt.value)}
+                          className={`h-[54px] rounded-2xl font-black text-sm border-2 transition-all cursor-pointer ${form.interested_in === opt.value
+                            ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
+                            : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
+                            }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 5 — Where do you live? */}
+            {step === 5 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Where do you<br />live?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Matches will be suggested nearby your location.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1"
+                >
+                  <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                    Your City <span className="text-[#FF6A39]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.city}
+                    onChange={e => set('city', e.target.value)}
+                    placeholder="Delhi, Mumbai, Bengaluru..."
+                    className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                  />
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 6 — Write your bio */}
+            {step === 6 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Write your<br />bio
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Introduce yourself to your potential matches.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1"
+                >
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider">
+                      Bio <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <span className="text-xs font-bold text-[#1C1917]/40">{form.bio.length}/300</span>
+                  </div>
+                  <textarea
+                    value={form.bio}
+                    onChange={e => set('bio', e.target.value.slice(0, 300))}
+                    placeholder="A little bit about what makes you smile..."
+                    rows={5}
+                    className="w-full p-5 rounded-2xl bg-white/95 border border-black/10 text-base sm:text-lg font-medium text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none resize-none shadow-xs"
+                  />
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 7 — Select your vitals */}
+            {step === 7 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Select your<br />vitals
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Height and Mother Tongue help matches connect better.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-4 mt-1"
+                >
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Height <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <CustomSelect
+                      value={form.height}
+                      onChange={val => set('height', val)}
+                      options={["4'10\"", "4'11\"", "5'0\"", "5'1\"", "5'2\"", "5'3\"", "5'4\"", "5'5\"", "5'6\"", "5'7\"", "5'8\"", "5'9\"", "5'10\"", "5'11\"", "6'0\"", "6'1\"", "6'2\"", "6'3\"", "6'4\"", "6'5\"+"]}
+                      placeholder="Select height"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Mother Tongue <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <CustomSelect
+                      value={form.mother_tongue}
+                      onChange={val => set('mother_tongue', val)}
+                      options={['Hindi', 'English', 'Bengali', 'Marathi', 'Tamil', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu', 'Odia', 'Other']}
+                      placeholder="Select mother tongue"
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 8 — Work & Study */}
+            {step === 8 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Work &<br />study
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Share what you do and where you studied.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-4 mt-1"
+                >
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Occupation <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.occupation}
+                      onChange={e => set('occupation', e.target.value)}
+                      placeholder="Software Engineer, Designer, Doctor..."
+                      className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      College / University <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.college_name}
+                      onChange={e => set('college_name', e.target.value)}
+                      placeholder="IIT, DU, BITS, etc."
+                      className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 9 — What's your Instagram? */}
+            {step === 9 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    What's your<br />Instagram?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Helps us verify your authentic identity.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1"
+                >
+                  <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                    Instagram Handle <span className="text-[#FF6A39]">*</span>
+                  </label>
+                  <div className="flex gap-2.5 items-center">
+                    <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-lg text-[#1C1917] shadow-xs">
+                      @
+                    </div>
+                    <input
+                      type="text"
+                      value={form.instagram_id.replace(/^@/, '')}
+                      onChange={e => set('instagram_id', '@' + e.target.value.replace(/^@/, ''))}
+                      placeholder="yourusername"
+                      className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 10 — Looking For */}
+            {step === 10 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    What are you<br />looking for?
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Be clear about your relationship goals.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-2.5 mt-1"
+                >
+                  {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
+                    const isSelected = form.looking_for === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => set('looking_for', opt)}
+                        className={`w-full h-[58px] px-6 rounded-2xl font-bold text-base text-left flex items-center justify-between border-2 transition-all cursor-pointer ${isSelected
+                          ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
+                          : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
+                          }`}
+                      >
+                        <span>{opt}</span>
+                        {isSelected && <Check size={18} className="text-white" />}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 11 — Love Style (Cupid Dating Questions) */}
+            {step === 11 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Your love<br />style
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Understanding how you express and receive love helps find real compatibility.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-5 mt-1"
+                >
+                  {/* Question 1: Love Language */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Love Language <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {LOVE_LANGUAGES.map(opt => {
+                        const isSelected = form.love_language === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => set('love_language', isSelected ? '' : opt)}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
                               ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
-                          }`}
-                        >
-                          {isSelected && <Check size={14} className="text-[#FF6A39]" />}
-                          <span>{i}</span>
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 15 — Prompts */}
-              {step === 15 && (
-                <div className="flex flex-col gap-5">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Show your<br />personality
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
-                      Answer 3 prompt questions for your profile.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1"
-                  >
-                    {form.prompts.map((p, i) => (
-                      <div key={i} className="bg-white/90 border border-black/10 rounded-2xl p-4 flex flex-col gap-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-[#1C1917] text-white text-[10px] font-black flex items-center justify-center">
-                            {i + 1}
-                          </span>
-                          <span className="text-xs font-bold text-[#1C1917]/70 uppercase tracking-wider">
-                            Prompt {i + 1}
-                          </span>
-                        </div>
-
-                        <CustomSelect
-                          value={p.question}
-                          onChange={val => {
-                            const prompts = [...form.prompts];
-                            prompts[i] = { ...prompts[i], question: val };
-                            set('prompts', prompts);
-                          }}
-                          options={PROMPTS_LIST}
-                          placeholder="Select a question"
-                        />
-
-                        <textarea
-                          value={p.answer}
-                          onChange={e => {
-                            const prompts = [...form.prompts];
-                            prompts[i] = { ...prompts[i], answer: e.target.value.slice(0, 150) };
-                            set('prompts', prompts);
-                          }}
-                          placeholder="Write your answer..."
-                          rows={2}
-                          className="w-full p-3.5 rounded-xl bg-white border border-black/10 text-sm font-medium text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none resize-none"
-                        />
-                      </div>
-                    ))}
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 16 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
-              {step === 16 && (
-                <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Record a<br />voice prompt
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                      Let matches hear your real voice, tone, and humor (Optional).
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-1"
-                  >
-                    <VoicePromptRecorder
-                      value={voiceData || undefined}
-                      onChange={setVoiceData}
-                    />
-                  </motion.div>
-                </div>
-              )}
-
-              {/* Step 17 — Photos */}
-              {step === 17 && (
-                <div className="flex flex-col gap-5">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      Add your<br />photos
-                    </h1>
-                    <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
-                      Upload at least 2 clear photos. Real faces only.
-                    </p>
-                  </motion.div>
-
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <div className="grid grid-cols-3 gap-2.5">
-                      {Array.from({ length: 6 }).map((_, i) => {
-                        const item = form.photos[i];
-                        const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
-                        const isMain = i === 0;
-                        return (
-                          <div
-                            key={i}
-                            onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}
-                            className={`aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 transition-all ${
-                              url
-                                ? isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'
-                                : 'border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2'
-                            }`}
+                              }`}
                           >
-                            {url ? (
-                              <>
-                                <img src={url} alt="" className="w-full h-full object-cover" />
-                                <button
-                                  type="button"
-                                  onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center"
-                                >
-                                  <X size={12} />
-                                </button>
-                                {isMain && (
-                                  <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
-                                    COVER
-                                  </div>
-                                )}
-                              </>
-                            ) : (
-                              <div className="flex flex-col items-center gap-1">
-                                <Camera size={18} className="text-[#1C1917]/40" />
-                                <span className="text-[10px] font-bold text-[#1C1917]/50">
-                                  {isMain ? 'Cover' : 'Add'}
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                            {opt}
+                          </button>
                         );
                       })}
                     </div>
-                    <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
-                  </motion.div>
-                </div>
-              )}
+                  </div>
 
-              {/* Step 18 — Preview */}
-              {step === 18 && (
-                <div className="flex flex-col gap-4">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <h1 className="font-dating-question text-[32px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
-                      You're ready,<br />{form.full_name ? form.full_name.split(' ')[0] : 'there'}!
-                    </h1>
-                    <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium leading-relaxed mt-1.5">
-                      Review your profile before finding your person.
-                    </p>
-                  </motion.div>
+                  {/* Question 2: Communication Style */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Communication Style <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {COMMUNICATION_STYLES.map(opt => {
+                        const isSelected = form.communication_style === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => set('communication_style', isSelected ? '' : opt)}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                              ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                              : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
+                              }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            )}
 
-                  {/* Profile Card Mockup — Exactly mirrors how other users see your profile on Cupid /browse */}
-                  <motion.div
-                    ref={previewScrollRef}
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="w-full max-h-[440px] sm:max-h-[500px] overflow-y-auto rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner scroll-smooth"
-                  >
-                    {/* 1. Main Cover Photo Card (Full bleed with overlay) */}
-                    <div className="w-full aspect-[4/5] min-h-[340px] max-h-[380px] rounded-[24px] overflow-hidden relative shadow-sm border border-black/5 flex-shrink-0 bg-neutral-200">
-                      {form.photos[0] ? (
-                        <img
-                          src={typeof form.photos[0] === 'string' ? form.photos[0] : URL.createObjectURL(form.photos[0])}
-                          alt="Cover"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-[#1C1917]/5 flex items-center justify-center text-xs font-bold text-[#1C1917]/40">
-                          No Cover Photo
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent 40% via-black/60 75% to-black/95 pointer-events-none" />
-                      <div className="absolute bottom-4 left-4 right-4 text-white z-10">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
-                            {form.full_name}{form.age ? `, ${form.age}` : ''}
-                          </h3>
-                          <ShieldCheck size={22} className="text-emerald-400 fill-emerald-950/40 shrink-0 drop-shadow-sm" />
-                        </div>
-                        <div className="flex items-center gap-2 text-white/90 text-xs sm:text-sm font-semibold mt-1 flex-wrap">
-                          {form.city && (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin size={12} className="text-[#FF6A39]" />
-                              {form.city}
-                            </span>
-                          )}
-                          {form.city && (form.occupation || form.college_name) && <span className="opacity-60">·</span>}
-                          {(form.occupation || form.college_name) && (
-                            <span className="inline-flex items-center gap-1">
-                              <Briefcase size={12} className="text-[#FF6A39]" />
-                              {form.occupation || form.college_name}
-                            </span>
-                          )}
-                        </div>
+            {/* Step 12 — Date Vibe (Cupid Dating Questions) */}
+            {step === 12 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Your ideal<br />vibe
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Tell potential matches what a great date and weekend look like to you.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-5 mt-1"
+                >
+                  {/* Question 1: Ideal First Date */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Ideal First Date <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {IDEAL_DATES.map(opt => {
+                        const isSelected = form.ideal_date === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => set('ideal_date', isSelected ? '' : opt)}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                              ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                              : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
+                              }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Question 2: Weekend Rhythm */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
+                      Weekend Rhythm <span className="text-[#1C1917]/40 font-normal lowercase">(optional)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {WEEKEND_RHYTHMS.map(opt => {
+                        const isSelected = form.weekend_rhythm === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => set('weekend_rhythm', isSelected ? '' : opt)}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                              ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                              : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
+                              }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 13 — Lifestyle */}
+            {step === 13 && (
+              <div className="flex flex-col gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Your<br />lifestyle
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
+                    A few habits that define your daily life (Optional).
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-3 max-h-[440px] overflow-y-auto pr-1"
+                >
+                  {[
+                    { label: 'Diet', key: 'diet', opts: ['Vegetarian', 'Non-veg', 'Vegan', 'Eggetarian'] },
+                    { label: 'Drinking', key: 'drinking', opts: ['Never', 'Socially', 'Regularly'] },
+                    { label: 'Smoking', key: 'smoking', opts: ['Never', 'Occasionally', 'Regularly'] },
+                    { label: 'Zodiac', key: 'zodiac', opts: ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'] },
+                  ].map(({ label, key, opts }) => (
+                    <div key={key} className="bg-white/85 border border-black/10 p-3.5 rounded-2xl">
+                      <label className="block text-[11px] font-black text-[#1C1917]/60 uppercase tracking-wider mb-2">
+                        {label}
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {opts.map(o => {
+                          const isSelected = (form as any)[key] === o;
+                          return (
+                            <button
+                              key={o}
+                              type="button"
+                              onClick={() => set(key, o)}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${isSelected
+                                ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                                : 'bg-white text-[#1C1917]/80 border-black/10 hover:border-black/25'
+                                }`}
+                            >
+                              {o}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
+                  ))}
+                </motion.div>
+              </div>
+            )}
 
-                    {/* 2. Playable Voice Prompt Preview */}
-                    {voiceData?.url && (
-                      <div className="w-full flex-shrink-0">
-                        <VoicePromptPlayer
-                          audioUrl={voiceData.url}
-                          promptQuestion={voiceData.question}
-                          duration={voiceData.duration}
-                          className="bg-white rounded-2xl border border-black/5 shadow-2xs"
-                        />
+            {/* Step 14 — Interests */}
+            {step === 14 && (
+              <div className="flex flex-col gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Your<br />interests
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
+                    Pick at least 3 things you love doing ({form.interests.length}/10 selected).
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1"
+                >
+                  {INTERESTS.map(i => {
+                    const isSelected = form.interests.includes(i);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => toggleInterest(i)}
+                        className={`px-4 py-2.5 rounded-full text-sm font-bold border-2 transition-all cursor-pointer flex items-center gap-2 ${isSelected
+                          ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
+                          : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
+                          }`}
+                      >
+                        {isSelected && <Check size={14} className="text-[#FF6A39]" />}
+                        <span>{i}</span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 15 — Prompts */}
+            {step === 15 && (
+              <div className="flex flex-col gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Show your<br />personality
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
+                    Answer 3 prompt questions for your profile.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1"
+                >
+                  {form.prompts.map((p, i) => (
+                    <div key={i} className="bg-white/90 border border-black/10 rounded-2xl p-4 flex flex-col gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[#1C1917] text-white text-[10px] font-black flex items-center justify-center">
+                          {i + 1}
+                        </span>
+                        <span className="text-xs font-bold text-[#1C1917]/70 uppercase tracking-wider">
+                          Prompt {i + 1}
+                        </span>
+                      </div>
+
+                      <CustomSelect
+                        value={p.question}
+                        onChange={val => {
+                          const prompts = [...form.prompts];
+                          prompts[i] = { ...prompts[i], question: val };
+                          set('prompts', prompts);
+                        }}
+                        options={PROMPTS_LIST}
+                        placeholder="Select a question"
+                      />
+
+                      <textarea
+                        value={p.answer}
+                        onChange={e => {
+                          const prompts = [...form.prompts];
+                          prompts[i] = { ...prompts[i], answer: e.target.value.slice(0, 150) };
+                          set('prompts', prompts);
+                        }}
+                        placeholder="Write your answer..."
+                        rows={2}
+                        className="w-full p-3.5 rounded-xl bg-white border border-black/10 text-sm font-medium text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none resize-none"
+                      />
+                    </div>
+                  ))}
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 16 — Voice Prompt (Cufy/Hinge Interactive Voice Note) */}
+            {step === 16 && (
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Record a<br />voice prompt
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                    Let matches hear your real voice, tone, and humor (Optional).
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-1"
+                >
+                  <VoicePromptRecorder
+                    value={voiceData || undefined}
+                    onChange={setVoiceData}
+                  />
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 17 — Photos */}
+            {step === 17 && (
+              <div className="flex flex-col gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    Add your<br />photos
+                  </h1>
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
+                    Upload at least 2 clear photos. Real faces only.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {Array.from({ length: 6 }).map((_, i) => {
+                      const item = form.photos[i];
+                      const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
+                      const isMain = i === 0;
+                      return (
+                        <div
+                          key={i}
+                          onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}
+                          className={`aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 transition-all ${url
+                            ? isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'
+                            : 'border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2'
+                            }`}
+                        >
+                          {url ? (
+                            <>
+                              <img src={url} alt="" className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center"
+                              >
+                                <X size={12} />
+                              </button>
+                              {isMain && (
+                                <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
+                                  COVER
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center gap-1">
+                              <Camera size={18} className="text-[#1C1917]/40" />
+                              <span className="text-[10px] font-bold text-[#1C1917]/50">
+                                {isMain ? 'Cover' : 'Add'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
+                </motion.div>
+              </div>
+            )}
+
+            {/* Step 18 — Preview */}
+            {step === 18 && (
+              <div className="flex flex-col gap-4">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <h1 className="font-dating-question text-[32px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+                    You're ready,<br />{form.full_name ? form.full_name.split(' ')[0] : 'there'}!
+                  </h1>
+                  <p className="font-dating-subtitle text-xs sm:text-sm text-[#1C1917]/70 font-medium leading-relaxed mt-1.5">
+                    Review your profile before finding your person.
+                  </p>
+                </motion.div>
+
+                {/* Profile Card Mockup — Exactly mirrors how other users see your profile on Cupid /browse */}
+                <motion.div
+                  ref={previewScrollRef}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-full max-h-[440px] sm:max-h-[500px] overflow-y-auto rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner scroll-smooth"
+                >
+                  {/* 1. Main Cover Photo Card (Full bleed with overlay) */}
+                  <div className="w-full aspect-[4/5] min-h-[340px] max-h-[380px] rounded-[24px] overflow-hidden relative shadow-sm border border-black/5 flex-shrink-0 bg-neutral-200">
+                    {form.photos[0] ? (
+                      <img
+                        src={typeof form.photos[0] === 'string' ? form.photos[0] : URL.createObjectURL(form.photos[0])}
+                        alt="Cover"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-[#1C1917]/5 flex items-center justify-center text-xs font-bold text-[#1C1917]/40">
+                        No Cover Photo
                       </div>
                     )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent 40% via-black/60 75% to-black/95 pointer-events-none" />
+                    <div className="absolute bottom-4 left-4 right-4 text-white z-10">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
+                          {form.full_name}{form.age ? `, ${form.age}` : ''}
+                        </h3>
+                        <ShieldCheck size={22} className="text-emerald-400 fill-emerald-950/40 shrink-0 drop-shadow-sm" />
+                      </div>
+                      <div className="flex items-center gap-2 text-white/90 text-xs sm:text-sm font-semibold mt-1 flex-wrap">
+                        {form.city && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin size={12} className="text-[#FF6A39]" />
+                            {form.city}
+                          </span>
+                        )}
+                        {form.city && (form.occupation || form.college_name) && <span className="opacity-60">·</span>}
+                        {(form.occupation || form.college_name) && (
+                          <span className="inline-flex items-center gap-1">
+                            <Briefcase size={12} className="text-[#FF6A39]" />
+                            {form.occupation || form.college_name}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                    {/* 3. Lifestyle & Dating Details Pills (Unified style matching /browse) */}
-                    {(() => {
-                      const tags = [
-                        form.looking_for ? { label: `Looking for ${form.looking_for}`, isPrimary: true } : null,
-                        form.love_language ? { label: form.love_language } : null,
-                        form.ideal_date ? { label: form.ideal_date } : null,
-                        form.communication_style ? { label: form.communication_style } : null,
-                        form.weekend_rhythm ? { label: form.weekend_rhythm } : null,
-                        form.height ? { label: `${form.height} cm` } : null,
-                        form.education ? { label: form.education } : null,
-                        form.religion ? { label: form.religion } : null,
-                        form.zodiac ? { label: form.zodiac } : null,
-                        form.diet ? { label: form.diet } : null,
-                        form.drinking ? { label: `Drinks: ${form.drinking}` } : null,
-                        form.smoking ? { label: `Smokes: ${form.smoking}` } : null,
-                      ].filter(Boolean) as { label: string; isPrimary?: boolean }[];
+                  {/* 2. Playable Voice Prompt Preview */}
+                  {voiceData?.url && (
+                    <div className="w-full flex-shrink-0">
+                      <VoicePromptPlayer
+                        audioUrl={voiceData.url}
+                        promptQuestion={voiceData.question}
+                        duration={voiceData.duration}
+                        className="bg-white rounded-2xl border border-black/5 shadow-2xs"
+                      />
+                    </div>
+                  )}
 
-                      return tags.length > 0 ? (
-                        <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-4 border border-black/5 shadow-2xs flex flex-wrap gap-2 flex-shrink-0">
-                          {tags.map((t, i) => (
-                            <span
-                              key={i}
-                              className={`rounded-full px-3 py-1.5 text-xs font-bold inline-flex items-center ${
-                                t.isPrimary
-                                  ? 'bg-[#FFF5F2] border border-[#FF6A39]/20 text-[#FF6A39]'
-                                  : 'bg-white border border-black/10 text-[#374151] shadow-2xs'
+                  {/* 3. Lifestyle & Dating Details Pills (Unified style matching /browse) */}
+                  {(() => {
+                    const tags = [
+                      form.looking_for ? { label: `Looking for ${form.looking_for}`, isPrimary: true } : null,
+                      form.love_language ? { label: form.love_language } : null,
+                      form.ideal_date ? { label: form.ideal_date } : null,
+                      form.communication_style ? { label: form.communication_style } : null,
+                      form.weekend_rhythm ? { label: form.weekend_rhythm } : null,
+                      form.height ? { label: `${form.height} cm` } : null,
+                      form.education ? { label: form.education } : null,
+                      form.religion ? { label: form.religion } : null,
+                      form.zodiac ? { label: form.zodiac } : null,
+                      form.diet ? { label: form.diet } : null,
+                      form.drinking ? { label: `Drinks: ${form.drinking}` } : null,
+                      form.smoking ? { label: `Smokes: ${form.smoking}` } : null,
+                    ].filter(Boolean) as { label: string; isPrimary?: boolean }[];
+
+                    return tags.length > 0 ? (
+                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-4 border border-black/5 shadow-2xs flex flex-wrap gap-2 flex-shrink-0">
+                        {tags.map((t, i) => (
+                          <span
+                            key={i}
+                            className={`rounded-full px-3 py-1.5 text-xs font-bold inline-flex items-center ${t.isPrimary
+                              ? 'bg-[#FFF5F2] border border-[#FF6A39]/20 text-[#FF6A39]'
+                              : 'bg-white border border-black/10 text-[#374151] shadow-2xs'
                               }`}
-                            >
-                              {t.label}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null;
-                    })()}
-
-                    {/* 4. Prompt 1 (Hinge-style feed card) */}
-                    {form.prompts?.[0]?.answer?.trim() && (
-                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
-                          {form.prompts[0].question}
-                        </p>
-                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
-                          "{form.prompts[0].answer}"
-                        </p>
+                          >
+                            {t.label}
+                          </span>
+                        ))}
                       </div>
-                    )}
+                    ) : null;
+                  })()}
 
-                    {/* 5. Photo 2 (Secondary photo card) */}
-                    {form.photos[1] && (
-                      <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
-                        <img
-                          src={typeof form.photos[1] === 'string' ? form.photos[1] : URL.createObjectURL(form.photos[1])}
-                          alt="Photo 2"
-                          className="w-full h-full object-cover"
-                        />
+                  {/* 4. Prompt 1 (Hinge-style feed card) */}
+                  {form.prompts?.[0]?.answer?.trim() && (
+                    <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                      <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                        {form.prompts[0].question}
+                      </p>
+                      <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                        "{form.prompts[0].answer}"
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 5. Photo 2 (Secondary photo card) */}
+                  {form.photos[1] && (
+                    <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
+                      <img
+                        src={typeof form.photos[1] === 'string' ? form.photos[1] : URL.createObjectURL(form.photos[1])}
+                        alt="Photo 2"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  {/* 6. Bio Quote Card */}
+                  {form.bio?.trim() && (
+                    <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                      <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                        About Me
+                      </p>
+                      <p className="text-sm font-medium text-[#1C1917]/85 leading-relaxed italic">
+                        "{form.bio}"
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 7. Prompt 2 Card */}
+                  {form.prompts?.[1]?.answer?.trim() && (
+                    <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                      <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                        {form.prompts[1].question}
+                      </p>
+                      <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                        "{form.prompts[1].answer}"
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 8. Photo 3 */}
+                  {form.photos[2] && (
+                    <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0 bg-[#EFE9E1]">
+                      <SmoothImage
+                        src={typeof form.photos[2] === 'string' ? form.photos[2] : URL.createObjectURL(form.photos[2])}
+                        alt="Photo 3"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  {/* 9. Prompt 3 Card */}
+                  {form.prompts?.[2]?.answer?.trim() && (
+                    <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                      <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
+                        {form.prompts[2].question}
+                      </p>
+                      <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                        "{form.prompts[2].answer}"
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 10. Additional Photos (Photos 4, 5, 6) */}
+                  {form.photos.slice(3).map((photo, idx) => (
+                    <div key={idx} className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0 bg-[#EFE9E1]">
+                      <SmoothImage
+                        src={typeof photo === 'string' ? photo : URL.createObjectURL(photo)}
+                        alt={`Photo ${idx + 4}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ))}
+
+                  {/* 11. Interests */}
+                  {form.interests?.length > 0 && (
+                    <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                      <p className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider mb-2.5">
+                        Interests
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {form.interests.map(t => (
+                          <span
+                            key={t}
+                            className="bg-white border border-black/10 rounded-full px-3 py-1 text-xs font-bold text-[#1C1917]/75 shadow-2xs"
+                          >
+                            {t}
+                          </span>
+                        ))}
                       </div>
-                    )}
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            )}
 
-                    {/* 6. Bio Quote Card */}
-                    {form.bio?.trim() && (
-                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
-                          About Me
-                        </p>
-                        <p className="text-sm font-medium text-[#1C1917]/85 leading-relaxed italic">
-                          "{form.bio}"
-                        </p>
-                      </div>
-                    )}
-
-                    {/* 7. Prompt 2 Card */}
-                    {form.prompts?.[1]?.answer?.trim() && (
-                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
-                          {form.prompts[1].question}
-                        </p>
-                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
-                          "{form.prompts[1].answer}"
-                        </p>
-                      </div>
-                    )}
-
-                    {/* 8. Photo 3 */}
-                    {form.photos[2] && (
-                      <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
-                        <img
-                          src={typeof form.photos[2] === 'string' ? form.photos[2] : URL.createObjectURL(form.photos[2])}
-                          alt="Photo 3"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-
-                    {/* 9. Prompt 3 Card */}
-                    {form.prompts?.[2]?.answer?.trim() && (
-                      <div className="bg-white rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                        <p className="text-[11px] font-bold text-[#FF6A39] uppercase tracking-wider mb-2">
-                          {form.prompts[2].question}
-                        </p>
-                        <p className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
-                          "{form.prompts[2].answer}"
-                        </p>
-                      </div>
-                    )}
-
-                    {/* 10. Additional Photos (Photos 4, 5, 6) */}
-                    {form.photos.slice(3).map((photo, idx) => (
-                      <div key={idx} className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
-                        <img
-                          src={typeof photo === 'string' ? photo : URL.createObjectURL(photo)}
-                          alt={`Photo ${idx + 4}`}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ))}
-
-                    {/* 11. Interests */}
-                    {form.interests?.length > 0 && (
-                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                        <p className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider mb-2.5">
-                          Interests
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {form.interests.map(t => (
-                            <span
-                              key={t}
-                              className="bg-white border border-black/10 rounded-full px-3 py-1 text-xs font-bold text-[#1C1917]/75 shadow-2xs"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </motion.div>
-                </div>
-              )}
-
-            </div>
+          </div>
         </div>
 
         {/* Pinned Bottom Button Bar (Uniform across all 19 steps) */}

@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight, MessageSquare } from 'lucide-react';
+import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 
 interface MatchModalProps {
   isOpen: boolean;
@@ -140,9 +141,13 @@ export default function MatchModal({
   const matchPhoto = matchedProfile?.photos?.[0] || '/photos/front1.jpg';
   const userPhoto = currentUserProfile?.photos?.[0] || '/photos/front2.jpg';
 
-  // Sound, Haptics & Local Notification when modal opens
+  // Sound, Haptics & Pre-decode match photos when modal opens
   useEffect(() => {
     if (!isOpen || !matchedProfile) return;
+
+    preloadDecodedImage(userPhoto);
+    preloadDecodedImage(matchPhoto);
+    preloadDecodedImage('/cupid-elite-logo.png');
 
     // 1. Play celebratory sound
     playMatchCelebrationSound();
@@ -182,15 +187,16 @@ export default function MatchModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/70 backdrop-blur-md overflow-y-auto">
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/75 overflow-y-auto">
         {/* Soft Ambient Warm Glow */}
         <div className="absolute inset-0 bg-radial from-[#FF6A39]/20 via-transparent to-transparent pointer-events-none" />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.92, y: 24 }}
+          initial={{ opacity: 0, scale: 0.94, y: 18 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.92, y: 24 }}
-          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          exit={{ opacity: 0, scale: 0.94, y: 18 }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+          style={{ willChange: 'transform, opacity', backfaceVisibility: 'hidden' }}
           className="relative w-full max-w-[360px] sm:max-w-[400px] bg-[#FCFBF7] rounded-[38px] sm:rounded-[44px] px-6 py-8 sm:px-8 sm:py-9 border border-black/10 shadow-[0_32px_90px_rgba(28,25,23,0.38)] flex flex-col items-center text-center overflow-hidden"
         >
           {/* Subtle Warm Background Gradient Accent inside card */}
@@ -217,7 +223,7 @@ export default function MatchModal({
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
               className="absolute w-[130px] sm:w-[145px] h-[190px] sm:h-[212px] rounded-[24px] sm:rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_12px_32px_rgba(28,25,23,0.18)] z-10"
             >
-              <img
+              <SmoothImage
                 src={userPhoto}
                 alt="You"
                 className="w-full h-full object-cover object-center"
@@ -234,7 +240,7 @@ export default function MatchModal({
               transition={{ duration: 0.48, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
               className="absolute w-[130px] sm:w-[145px] h-[190px] sm:h-[212px] rounded-[24px] sm:rounded-[28px] border-[2.5px] border-[#1C1917] overflow-hidden bg-stone-200 shadow-[0_16px_36px_rgba(28,25,23,0.22)] z-20"
             >
-              <img
+              <SmoothImage
                 src={matchPhoto}
                 alt={matchName}
                 className="w-full h-full object-cover object-center"
@@ -251,7 +257,7 @@ export default function MatchModal({
               transition={{ duration: 0.42, delay: 0.18, type: 'spring', stiffness: 350, damping: 18 }}
               className="absolute z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#1C1917] border-2 border-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] flex items-center justify-center p-1.5"
             >
-              <img
+              <SmoothImage
                 src="/cupid-elite-logo.png"
                 alt="Cupid"
                 className="w-6 h-6 object-contain"

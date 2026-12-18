@@ -7,6 +7,7 @@ import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
+import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 function GoogleIcon({ size = 20 }: { size?: number }) {
   return (
@@ -40,7 +41,7 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [logoClicks, setLogoClicks] = useState(0);
   const [lockedBgHeight, setLockedBgHeight] = useState<number | null>(null);
-  const [bgReady, setBgReady] = useState(false);
+  const [bgReady, setBgReady] = useState<boolean>(() => isImageDecoded('/photos/back2_opt.jpg'));
   const bgImgRef = useRef<HTMLImageElement | null>(null);
   const lastWidthRef = useRef<number>(0);
 
@@ -69,20 +70,16 @@ export default function LoginPage() {
     };
   }, []);
 
-  // Pre-decode login images if already cached for zero abrupt pop-in
+  // Pre-decode login images off-thread before reveal so slow connections never tear
   useEffect(() => {
-    if (bgImgRef.current?.complete) {
-      setBgReady(true);
-    }
-    if (typeof window !== 'undefined') {
-      ['/photos/back2_opt.jpg', '/photos/logo.png'].forEach((src) => {
-        const img = new Image();
-        img.src = src;
-        if (typeof img.decode === 'function') {
-          img.decode().catch(() => {});
-        }
-      });
-    }
+    let active = true;
+    preloadDecodedImage('/photos/back2_opt.jpg').then(() => {
+      if (active) setBgReady(true);
+    });
+    preloadDecodedImage('/photos/logo.png');
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleLogoClick = () => {
@@ -149,7 +146,7 @@ export default function LoginPage() {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     };
     checkAuth();
     const onPageShow = () => setGoogleLoading(false);
@@ -252,7 +249,7 @@ export default function LoginPage() {
       try {
         clearClientSessionCache();
         await supabase.auth.signOut({ scope: 'local' });
-      } catch {}
+      } catch { }
       const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -290,8 +287,22 @@ export default function LoginPage() {
     }
   };
 
+  const handleLoginFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      setTimeout(() => {
+        try {
+          (e.target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {}
+      }, 260);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]">
+    <div
+      onFocusCapture={handleLoginFocusCapture}
+      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]"
+    >
       <ThemeColor color="#FAF5EE" />
 
       {/* Height-locked, GPU-composited blurred background artwork (immune to keyboard resize wobble) */}
@@ -308,15 +319,23 @@ export default function LoginPage() {
             src="/photos/back2_opt.jpg"
             alt=""
             loading="eager"
-            decoding="sync"
-            onLoad={() => setBgReady(true)}
-            className={`w-full h-full object-cover object-center transition-opacity duration-300 ease-out ${
-              bgReady ? 'opacity-80' : 'opacity-0'
-            }`}
+            decoding="async"
+            onLoad={(e) => {
+              const el = e.currentTarget;
+              const mark = () => setBgReady(true);
+              if (typeof el.decode === 'function') {
+                el.decode().then(mark).catch(mark);
+              } else {
+                mark();
+              }
+            }}
+            className={`w-full h-full object-cover object-center transition-opacity duration-300 ease-out ${bgReady ? 'opacity-80' : 'opacity-0'
+              }`}
             style={{
               filter: 'blur(5px)',
               transform: 'translate3d(0,0,0) scale(1.06)',
               willChange: 'opacity',
+              backfaceVisibility: 'hidden',
             }}
           />
           {/* Soft frosted warm overlay for pristine contrast without extra GPU backdrop-blur flicker */}
@@ -324,8 +343,11 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Screen container: min-h-full keeps bottom footer anchored normally, while flex-col without center-overflow prevents top logo clipping when keyboard opens */}
-      <div className="min-h-full w-full flex flex-col relative z-10">
+      {/* Screen container: keeps full pre-keyboard height so opening keyboard scrolls cleanly without crushing footer */}
+      <div
+        className="w-full flex flex-col relative z-10"
+        style={{ minHeight: lockedBgHeight ? `${lockedBgHeight}px` : '100%' }}
+      >
         <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
           {/* Top Header with Back button and Centered Transparent Logo */}
           <div>

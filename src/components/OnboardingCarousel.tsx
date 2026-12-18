@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
+import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 export interface OnboardingSlide {
   id: string;
@@ -51,36 +52,31 @@ const SLIDES: OnboardingSlide[] = [
   },
 ];
 
-// SaaS-level spring and transition physics
+// SaaS-level spring and transition physics (pure GPU transform/opacity — zero expensive CSS blur)
 const slideVariants: Variants = {
   enter: (direction: number) => ({
-    x: direction > 0 ? 280 : -280,
+    x: direction > 0 ? 160 : -160,
     opacity: 0,
-    scale: 0.94,
-    filter: 'blur(6px)',
+    scale: 0.97,
   }),
   center: {
     x: 0,
     opacity: 1,
     scale: 1,
-    filter: 'blur(0px)',
     transition: {
-      x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
-      opacity: { duration: 0.28, ease: 'easeOut' },
-      scale: { type: 'spring' as const, stiffness: 320, damping: 26 },
-      filter: { duration: 0.22 },
+      x: { type: 'spring' as const, stiffness: 360, damping: 32, mass: 0.7 },
+      opacity: { duration: 0.24, ease: 'easeOut' },
+      scale: { type: 'spring' as const, stiffness: 340, damping: 30 },
     },
   },
   exit: (direction: number) => ({
-    x: direction > 0 ? -280 : 280,
+    x: direction > 0 ? -160 : 160,
     opacity: 0,
-    scale: 0.94,
-    filter: 'blur(6px)',
+    scale: 0.97,
     transition: {
-      x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.75 },
-      opacity: { duration: 0.2, ease: 'easeIn' },
-      scale: { duration: 0.2 },
-      filter: { duration: 0.18 },
+      x: { duration: 0.18, ease: 'easeIn' },
+      opacity: { duration: 0.16, ease: 'easeIn' },
+      scale: { duration: 0.18 },
     },
   }),
 };
@@ -103,18 +99,33 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
     to: 0,
   });
   const [isNavigating, setIsNavigating] = useState(false);
+  const [loadedSlides, setLoadedSlides] = useState<Record<number, boolean>>(() => {
+    const init: Record<number, boolean> = {};
+    SLIDES.forEach((s, idx) => {
+      if (isImageDecoded(s.image)) init[idx] = true;
+    });
+    return init;
+  });
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
-  // Preload and pre-decode all slide images immediately for zero pop-in or flash
+  // Prioritized pre-decode: slide 0 first for slow connections, then remaining slides seamlessly
   useEffect(() => {
-    SLIDES.forEach((slide) => {
-      const img = new Image();
-      img.src = slide.image;
-      if (typeof img.decode === 'function') {
-        img.decode().catch(() => {});
-      }
+    let active = true;
+    preloadDecodedImage(SLIDES[0].image).then(() => {
+      if (!active) return;
+      setLoadedSlides((prev) => (prev[0] ? prev : { ...prev, 0: true }));
+      SLIDES.slice(1).forEach((slide, offset) => {
+        const idx = offset + 1;
+        preloadDecodedImage(slide.image).then(() => {
+          if (!active) return;
+          setLoadedSlides((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+        });
+      });
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const slideIndex = ((currentSlide % SLIDES.length) + SLIDES.length) % SLIDES.length;
@@ -258,7 +269,8 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
         <div className="relative w-full h-full z-0">
           {SLIDES.map((s, idx) => {
-            const isActive = idx === slideIndex;
+            const isReady = !!loadedSlides[idx] || isImageDecoded(s.image);
+            const isActive = idx === slideIndex && isReady;
             const isQuickExit = !isActive && quickExitIndex === idx;
             return (
               <motion.div
@@ -266,35 +278,45 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
                 initial={false}
                 animate={{
                   opacity: isActive ? 1 : 0,
-                  scale: isActive ? 1 : 1.025,
+                  scale: isActive ? 1 : 1.02,
                 }}
                 transition={{
                   opacity: isActive
-                    ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                    ? { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
                     : isQuickExit
-                      ? { duration: 0.25, ease: 'easeOut' }
-                      : { duration: 0.14, delay: 0.42, ease: 'easeOut' },
+                      ? { duration: 0.22, ease: 'easeOut' }
+                      : { duration: 0.14, delay: 0.36, ease: 'easeOut' },
                   scale: isActive
-                    ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+                    ? { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
                     : isQuickExit
-                      ? { duration: 0.25, ease: 'easeOut' }
-                      : { duration: 0.14, delay: 0.42 },
+                      ? { duration: 0.22, ease: 'easeOut' }
+                      : { duration: 0.14, delay: 0.36 },
                 }}
                 style={{
                   zIndex: layerZ[idx],
                   willChange: 'opacity, transform',
                   transformOrigin: 'center center',
                   backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
                 }}
                 className="absolute inset-0 w-full h-full"
               >
                 <img
                   src={s.image}
                   alt={s.imageAlt}
-                  loading="eager"
-                  fetchPriority={idx === 0 ? 'high' : 'auto'}
-                  decoding="sync"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
+                  decoding="async"
                   draggable={false}
+                  onLoad={(e) => {
+                    const el = e.currentTarget;
+                    const mark = () => setLoadedSlides((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+                    if (typeof el.decode === 'function') {
+                      el.decode().then(mark).catch(mark);
+                    } else {
+                      mark();
+                    }
+                  }}
                   className={`w-full h-full object-cover ${s.imagePosition}`}
                 />
               </motion.div>
@@ -402,9 +424,9 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
               >
                 {/* Bold Dating App Headline (No badges or heart symbols) */}
                 <motion.h1
-                  initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ delay: 0.08, type: 'spring', stiffness: 320, damping: 28 }}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.06, type: 'spring', stiffness: 340, damping: 30 }}
                   className="text-[42px] sm:text-[50px] font-black text-[#1C1917] tracking-[-0.035em] leading-[1.04]"
                 >
                   {slide.headlineTop}
