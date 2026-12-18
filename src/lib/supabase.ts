@@ -114,34 +114,82 @@ const CACHE_KEYS = [
   'cupid_unread_msgs',
 ];
 
-/** Reads a cached string from sessionStorage or persisted localStorage (for instant cold app open). */
-export function readPersistedCache(key: string): string | null {
-  if (typeof window === 'undefined') return null;
+const memoryDataCache = new Map<string, string>();
+let cleanedLegacyStorage = false;
+
+function scrubLegacySensitiveStorage(): void {
+  if (cleanedLegacyStorage || typeof window === 'undefined') return;
+  cleanedLegacyStorage = true;
   try {
-    const s = window.sessionStorage.getItem(key);
-    if (s !== null) return s;
-    const l = window.localStorage.getItem(`cache_${key}`);
-    if (l !== null) {
-      window.sessionStorage.setItem(key, l);
-      return l;
+    CACHE_KEYS.filter((k) => k !== 'cupid_browse_filters').forEach((k) => {
+      window.sessionStorage.removeItem(k);
+      window.localStorage.removeItem(`cache_${k}`);
+    });
+    window.localStorage.removeItem('cache_cupid_browse_filters');
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith('cupid_chat_msgs_')) {
+        window.sessionStorage.removeItem(k);
+      }
+    }
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const k = window.localStorage.key(i);
+      if (k && (k.startsWith('cache_cupid_') || k.startsWith('cupid_chat_msgs_'))) {
+        window.localStorage.removeItem(k);
+      }
     }
   } catch {}
+}
+
+/** Reads a cached string from strict in-memory store (or non-sensitive filter prefs in sessionStorage). */
+export function readPersistedCache(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  scrubLegacySensitiveStorage();
+  const mem = memoryDataCache.get(key);
+  if (mem !== undefined) return mem;
+  if (key === 'cupid_browse_filters') {
+    try {
+      const s = window.sessionStorage.getItem(key);
+      if (s !== null) {
+        memoryDataCache.set(key, s);
+        return s;
+      }
+    } catch {}
+  }
   return null;
 }
 
-/** Writes a cached string to both sessionStorage and localStorage (survives Android cold restarts). */
+/** Writes cached private/chat/profile data strictly in-memory; only non-sensitive filter state hits sessionStorage. */
 export function writePersistedCache(key: string, value: string): void {
   if (typeof window === 'undefined') return;
+  scrubLegacySensitiveStorage();
+  memoryDataCache.set(key, value);
+  if (key === 'cupid_browse_filters') {
+    try {
+      window.sessionStorage.setItem(key, value);
+    } catch {}
+  }
+}
+
+/** Removes a single key from in-memory and storage caches. */
+export function removePersistedCache(key: string): void {
+  memoryDataCache.delete(key);
+  if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(key, value);
-    window.localStorage.setItem(`cache_${key}`, value);
+    window.sessionStorage.removeItem(key);
+    window.localStorage.removeItem(`cache_${key}`);
   } catch {}
 }
 
 /** Clears cached profile/browse/matches session data without resetting native login state. */
 export function invalidateUserDataCaches(): void {
-  if (typeof window === 'undefined') return;
   invalidateSwrPrefix();
+  const savedFilters = memoryDataCache.get('cupid_browse_filters');
+  memoryDataCache.clear();
+  if (savedFilters !== undefined) {
+    memoryDataCache.set('cupid_browse_filters', savedFilters);
+  }
+  if (typeof window === 'undefined') return;
   try {
     CACHE_KEYS.filter((k) => k !== 'cupid_browse_filters').forEach((k) => {
       window.sessionStorage.removeItem(k);
@@ -172,6 +220,7 @@ export function hasStoredSession(): boolean {
 
 /** Clears cached authenticated view state and resets native Android last-visited route. */
 export function clearClientSessionCache(): void {
+  memoryDataCache.clear();
   if (typeof window === 'undefined') return;
   invalidateSwrPrefix();
   try {
@@ -179,6 +228,16 @@ export function clearClientSessionCache(): void {
       window.sessionStorage.removeItem(k);
       window.localStorage.removeItem(`cache_${k}`);
     });
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith('cupid_chat_msgs_')) window.sessionStorage.removeItem(k);
+    }
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const k = window.localStorage.key(i);
+      if (k && (k.startsWith('cache_cupid_') || k.startsWith('cupid_chat_msgs_'))) {
+        window.localStorage.removeItem(k);
+      }
+    }
   } catch {}
   try {
     (window as any)?.CupidNativeBridge?.onLogout?.();

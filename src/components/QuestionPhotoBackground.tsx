@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 const QUESTION_BACKGROUNDS = [
@@ -16,7 +16,7 @@ interface QuestionPhotoBackgroundProps {
   currentStep: number;
 }
 
-export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBackgroundProps) {
+const QuestionPhotoBackground = memo(function QuestionPhotoBackground({ currentStep }: QuestionPhotoBackgroundProps) {
   const safeIdx = Math.abs(currentStep) % QUESTION_BACKGROUNDS.length;
   const currentPhoto = QUESTION_BACKGROUNDS[safeIdx] || QUESTION_BACKGROUNDS[0];
   const nextPhoto = QUESTION_BACKGROUNDS[(safeIdx + 1) % QUESTION_BACKGROUNDS.length];
@@ -90,9 +90,15 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
       {/* 1. Base Warm Linen Background */}
       <div className="absolute inset-0 bg-[#FCFBF7]" />
 
-      {/* 2. Soft Ambient Warm Glow */}
-      <div className="absolute -top-32 -right-32 w-[600px] h-[600px] bg-gradient-to-bl from-[#FF6A39]/18 via-[#FFB88C]/10 to-transparent blur-3xl" />
-      <div className="absolute -bottom-32 -left-32 w-[600px] h-[600px] bg-gradient-to-tr from-[#581C3F]/14 via-[#FF5A26]/8 to-transparent blur-3xl" />
+      {/* 2. Soft Ambient Warm Glow — radial gradients avoid expensive full-screen blur filters */}
+      <div
+        className="absolute -top-32 -right-32 w-[600px] h-[600px]"
+        style={{ background: 'radial-gradient(circle, rgba(255,106,57,0.16) 0%, rgba(255,184,140,0.08) 45%, transparent 72%)' }}
+      />
+      <div
+        className="absolute -bottom-32 -left-32 w-[600px] h-[600px]"
+        style={{ background: 'radial-gradient(circle, rgba(88,28,63,0.13) 0%, rgba(255,90,38,0.07) 45%, transparent 72%)' }}
+      />
 
       {/* 3. Persistent GPU crossfade stack — reveals only after full decode so slow net never tears */}
       {QUESTION_BACKGROUNDS.map((src) => {
@@ -119,7 +125,7 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
             style={{
               opacity: isActive ? 0.35 : 0,
               transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
-              willChange: 'opacity',
+              willChange: src === currentPhoto ? 'opacity' : 'auto',
               transform: 'translate3d(0,0,0)',
             }}
           />
@@ -130,4 +136,6 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
       <div className="absolute inset-0 bg-gradient-to-b from-[#FCFBF7]/75 via-[#FCFBF7]/55 to-[#FCFBF7]/85" />
     </div>
   );
-}
+});
+
+export default QuestionPhotoBackground;

@@ -107,12 +107,10 @@ export const parsePreferences = (str?: string): string[] => {
 export default function MyProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('cupid_my_profile_data');
-        if (cached) return JSON.parse(cached);
-      } catch {}
-    }
+    try {
+      const cached = readPersistedCache('cupid_my_profile_data');
+      if (cached) return JSON.parse(cached);
+    } catch { }
     return null;
   });
 
@@ -211,7 +209,7 @@ export default function MyProfilePage() {
         router.replace('/payment');
         return;
       }
-    } catch {}
+    } catch { }
     setAuthVerified(true);
 
     // 1. Instantly load from persisted cache so Settings/Profile shows immediately on cold open
@@ -224,7 +222,7 @@ export default function MyProfilePage() {
             if (u) preloadDecodedImage(u);
           });
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 2. Fetch fresh user profile in background
@@ -387,7 +385,7 @@ export default function MyProfilePage() {
       } else {
         const updated = { ...profile, looking_for: joined };
         setProfile(updated);
-        sessionStorage.setItem('cupid_my_profile_data', JSON.stringify(updated));
+        writePersistedCache('cupid_my_profile_data', JSON.stringify(updated));
         toast.success('Dating preferences updated! ✨');
         setShowPreferencesModal(false);
       }
@@ -598,8 +596,8 @@ export default function MyProfilePage() {
     const arr = profile.interests?.includes(i)
       ? profile.interests.filter((x: string) => x !== i)
       : (profile.interests?.length || 0) < 10
-      ? [...(profile.interests || []), i]
-      : profile.interests;
+        ? [...(profile.interests || []), i]
+        : profile.interests;
     set('interests', arr);
   };
 
@@ -2049,56 +2047,56 @@ export default function MyProfilePage() {
               }}
               onClick={e => e.stopPropagation()}
             >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>My Account Data</h3>
-              <button onClick={() => setShowDataModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={14} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>My Account Data</h3>
+                <button onClick={() => setShowDataModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, color: '#4B5563', marginBottom: 20 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                  <span style={{ fontWeight: 600 }}>User ID:</span>
+                  <span style={{ fontFamily: 'monospace', color: '#111827' }}>{profile.id?.slice(0, 16)}...</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                  <span style={{ fontWeight: 600 }}>Name:</span>
+                  <span style={{ color: '#111827' }}>{profile.full_name}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                  <span style={{ fontWeight: 600 }}>Age:</span>
+                  <span style={{ color: '#111827' }}>{profile.age}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
+                  <span style={{ fontWeight: 600 }}>Account Status:</span>
+                  <span style={{ color: '#10B981', fontWeight: 700 }}>{profile.status}</span>
+                </div>
+              </div>
+
+              <button
+                className="cupid-press"
+                onClick={() => {
+                  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(profile, null, 2));
+                  const dlAnchorElem = document.createElement('a');
+                  dlAnchorElem.setAttribute("href", dataStr);
+                  dlAnchorElem.setAttribute("download", `cupid_profile_data.json`);
+                  dlAnchorElem.click();
+                  toast.success('Profile data exported successfully');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: 999,
+                  background: '#111827',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 750,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                Export JSON Data
               </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, color: '#4B5563', marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
-                <span style={{ fontWeight: 600 }}>User ID:</span>
-                <span style={{ fontFamily: 'monospace', color: '#111827' }}>{profile.id?.slice(0, 16)}...</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
-                <span style={{ fontWeight: 600 }}>Name:</span>
-                <span style={{ color: '#111827' }}>{profile.full_name}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
-                <span style={{ fontWeight: 600 }}>Age:</span>
-                <span style={{ color: '#111827' }}>{profile.age}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: '#F9FAFB', borderRadius: 12 }}>
-                <span style={{ fontWeight: 600 }}>Account Status:</span>
-                <span style={{ color: '#10B981', fontWeight: 700 }}>{profile.status}</span>
-              </div>
-            </div>
-
-            <button
-              className="cupid-press"
-              onClick={() => {
-                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(profile, null, 2));
-                const dlAnchorElem = document.createElement('a');
-                dlAnchorElem.setAttribute("href", dataStr);
-                dlAnchorElem.setAttribute("download", `cupid_profile_data.json`);
-                dlAnchorElem.click();
-                toast.success('Profile data exported successfully');
-              }}
-              style={{
-                width: '100%',
-                padding: '12px',
-                borderRadius: 999,
-                background: '#111827',
-                color: '#FFFFFF',
-                border: 'none',
-                fontWeight: 750,
-                fontSize: 13,
-                cursor: 'pointer',
-              }}
-            >
-              Export JSON Data
-            </button>
             </motion.div>
           </motion.div>
         )}
@@ -2140,45 +2138,45 @@ export default function MyProfilePage() {
               }}
               onClick={e => e.stopPropagation()}
             >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>Cupid Help Center</h3>
-              <button onClick={() => setShowHelpModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={14} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>Cupid Help Center</h3>
+                <button onClick={() => setShowHelpModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, fontSize: 13, color: '#4B5563' }}>
+                <div>
+                  <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How does Elite Like work?</h4>
+                  <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
+                    Press & hold the Elite Like button on someone’s card to charge your interest meter from 1% to 100%. Release whenever ready! You get 1 free Elite Like every day.
+                  </p>
+                </div>
+                <div>
+                  <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How do matches work?</h4>
+                  <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
+                    When two people like each other, it's an instant match! Tap their profile square in the Matches tab to view their full profile or tap the chat icon to talk.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                className="cupid-press"
+                onClick={() => setShowHelpModal(false)}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: 999,
+                  background: '#111827',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 750,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
               </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, fontSize: 13, color: '#4B5563' }}>
-              <div>
-                <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How does Elite Like work?</h4>
-                <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
-                  Press & hold the Elite Like button on someone’s card to charge your interest meter from 1% to 100%. Release whenever ready! You get 1 free Elite Like every day.
-                </p>
-              </div>
-              <div>
-                <h4 style={{ fontSize: 13, fontWeight: 800, color: '#111827', margin: '0 0 4px' }}>How do matches work?</h4>
-                <p style={{ margin: 0, lineHeight: 1.4, color: '#6B7280' }}>
-                  When two people like each other, it's an instant match! Tap their profile square in the Matches tab to view their full profile or tap the chat icon to talk.
-                </p>
-              </div>
-            </div>
-
-            <button
-              className="cupid-press"
-              onClick={() => setShowHelpModal(false)}
-              style={{
-                width: '100%',
-                padding: '12px',
-                borderRadius: 999,
-                background: '#111827',
-                color: '#FFFFFF',
-                border: 'none',
-                fontWeight: 750,
-                fontSize: 13,
-                cursor: 'pointer',
-              }}
-            >
-              Close
-            </button>
             </motion.div>
           </motion.div>
         )}
@@ -2222,41 +2220,41 @@ export default function MyProfilePage() {
               }}
               onClick={e => e.stopPropagation()}
             >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>
-                {legalModalType === 'terms' ? 'Terms of Service' : legalModalType === 'privacy' ? 'Privacy Policy' : 'Cookie Policy'}
-              </h3>
-              <button onClick={() => setLegalModalType(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={14} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>
+                  {legalModalType === 'terms' ? 'Terms of Service' : legalModalType === 'privacy' ? 'Privacy Policy' : 'Cookie Policy'}
+                </h3>
+                <button onClick={() => setLegalModalType(null)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div style={{ fontSize: 13, color: '#4B5563', lineHeight: 1.6, marginBottom: 20 }}>
+                <p>
+                  Welcome to Cupid. By using our platform, you agree to treat all members with respect, maintain genuine identity, and adhere to community guidelines.
+                </p>
+                <p>
+                  Your privacy and security are paramount. Personal photos, geolocation data, and messages are encrypted and never sold to third parties.
+                </p>
+              </div>
+
+              <button
+                className="cupid-press"
+                onClick={() => setLegalModalType(null)}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: 999,
+                  background: '#111827',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontWeight: 750,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
               </button>
-            </div>
-
-            <div style={{ fontSize: 13, color: '#4B5563', lineHeight: 1.6, marginBottom: 20 }}>
-              <p>
-                Welcome to Cupid. By using our platform, you agree to treat all members with respect, maintain genuine identity, and adhere to community guidelines.
-              </p>
-              <p>
-                Your privacy and security are paramount. Personal photos, geolocation data, and messages are encrypted and never sold to third parties.
-              </p>
-            </div>
-
-            <button
-              className="cupid-press"
-              onClick={() => setLegalModalType(null)}
-              style={{
-                width: '100%',
-                padding: '12px',
-                borderRadius: 999,
-                background: '#111827',
-                color: '#FFFFFF',
-                border: 'none',
-                fontWeight: 750,
-                fontSize: 13,
-                cursor: 'pointer',
-              }}
-            >
-              Close
-            </button>
             </motion.div>
           </motion.div>
         )}
@@ -2300,101 +2298,101 @@ export default function MyProfilePage() {
               }}
               onClick={e => e.stopPropagation()}
             >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-              <AlertTriangle size={20} color="#DC2626" />
-              <h3 style={{ fontSize: 17, fontWeight: 800, color: '#DC2626', margin: 0 }}>
-                Deactivate My Account
-              </h3>
-            </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <AlertTriangle size={20} color="#DC2626" />
+                <h3 style={{ fontSize: 17, fontWeight: 800, color: '#DC2626', margin: 0 }}>
+                  Deactivate My Account
+                </h3>
+              </div>
 
-            <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 16px', lineHeight: 1.5 }}>
-              Deleting your account is <strong>permanent</strong>. All matches, messages, and profile details will be permanently erased.
-            </p>
+              <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 16px', lineHeight: 1.5 }}>
+                Deleting your account is <strong>permanent</strong>. All matches, messages, and profile details will be permanently erased.
+              </p>
 
-            <p style={{ fontSize: 12, fontWeight: 700, color: '#111827', margin: '0 0 8px' }}>
-              Why are you leaving?
-            </p>
+              <p style={{ fontSize: 12, fontWeight: 700, color: '#111827', margin: '0 0 8px' }}>
+                Why are you leaving?
+              </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-              {[
-                "I found someone on Cupid",
-                "I want a break",
-                "Not enough matches nearby",
-                "Other"
-              ].map((r) => (
-                <div
-                  key={r}
-                  onClick={() => setDeletionReason(r)}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                {[
+                  "I found someone on Cupid",
+                  "I want a break",
+                  "Not enough matches nearby",
+                  "Other"
+                ].map((r) => (
+                  <div
+                    key={r}
+                    onClick={() => setDeletionReason(r)}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      border: deletionReason === r ? '2px solid #DC2626' : '1px solid #E5E7EB',
+                      background: deletionReason === r ? '#FEF2F2' : '#F9FAFB',
+                      color: deletionReason === r ? '#DC2626' : '#374151',
+                      fontSize: 13,
+                      fontWeight: deletionReason === r ? 700 : 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {r}
+                  </div>
+                ))}
+              </div>
+
+              {deletionReason === 'Other' && (
+                <input
+                  value={otherReason}
+                  onChange={e => setOtherReason(e.target.value)}
+                  placeholder="Please describe..."
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 12, boxSizing: 'border-box' }}
+                />
+              )}
+
+              <p style={{ fontSize: 12, color: '#9CA3AF', margin: '0 0 6px' }}>Type <strong>CONFIRM</strong> to delete:</p>
+              <input
+                value={deleteConfirm}
+                onChange={e => setDeleteConfirm(e.target.value)}
+                placeholder="CONFIRM"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 16, boxSizing: 'border-box' }}
+              />
+
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  className="cupid-press"
+                  onClick={() => setShowDeactivateModal(false)}
                   style={{
-                    padding: '10px 14px',
-                    borderRadius: 12,
-                    border: deletionReason === r ? '2px solid #DC2626' : '1px solid #E5E7EB',
-                    background: deletionReason === r ? '#FEF2F2' : '#F9FAFB',
-                    color: deletionReason === r ? '#DC2626' : '#374151',
+                    flex: 1,
+                    padding: '12px',
+                    borderRadius: 999,
+                    background: '#F3F4F6',
+                    color: '#374151',
+                    border: 'none',
+                    fontWeight: 700,
                     fontSize: 13,
-                    fontWeight: deletionReason === r ? 700 : 500,
                     cursor: 'pointer',
                   }}
                 >
-                  {r}
-                </div>
-              ))}
-            </div>
-
-            {deletionReason === 'Other' && (
-              <input
-                value={otherReason}
-                onChange={e => setOtherReason(e.target.value)}
-                placeholder="Please describe..."
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 12, boxSizing: 'border-box' }}
-              />
-            )}
-
-            <p style={{ fontSize: 12, color: '#9CA3AF', margin: '0 0 6px' }}>Type <strong>CONFIRM</strong> to delete:</p>
-            <input
-              value={deleteConfirm}
-              onChange={e => setDeleteConfirm(e.target.value)}
-              placeholder="CONFIRM"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #E5E7EB', fontSize: 13, marginBottom: 16, boxSizing: 'border-box' }}
-            />
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                className="cupid-press"
-                onClick={() => setShowDeactivateModal(false)}
-                style={{
-                  flex: 1,
-                  padding: '12px',
-                  borderRadius: 999,
-                  background: '#F3F4F6',
-                  color: '#374151',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="cupid-press"
-                onClick={handleDeleteAccount}
-                disabled={deleteConfirm !== 'CONFIRM' || !deletionReason || deleting}
-                style={{
-                  flex: 1.4,
-                  padding: '12px',
-                  borderRadius: 999,
-                  background: deleteConfirm === 'CONFIRM' && deletionReason ? '#DC2626' : '#E5E7EB',
-                  color: deleteConfirm === 'CONFIRM' && deletionReason ? '#FFFFFF' : '#9CA3AF',
-                  border: 'none',
-                  fontWeight: 750,
-                  fontSize: 13,
-                  cursor: deleteConfirm === 'CONFIRM' && deletionReason ? 'pointer' : 'not-allowed',
-                }}
-              >
-                {deleting ? 'Deleting...' : 'Delete Permanently'}
-              </button>
-            </div>
+                  Cancel
+                </button>
+                <button
+                  className="cupid-press"
+                  onClick={handleDeleteAccount}
+                  disabled={deleteConfirm !== 'CONFIRM' || !deletionReason || deleting}
+                  style={{
+                    flex: 1.4,
+                    padding: '12px',
+                    borderRadius: 999,
+                    background: deleteConfirm === 'CONFIRM' && deletionReason ? '#DC2626' : '#E5E7EB',
+                    color: deleteConfirm === 'CONFIRM' && deletionReason ? '#FFFFFF' : '#9CA3AF',
+                    border: 'none',
+                    fontWeight: 750,
+                    fontSize: 13,
+                    cursor: deleteConfirm === 'CONFIRM' && deletionReason ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  {deleting ? 'Deleting...' : 'Delete Permanently'}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -2440,197 +2438,197 @@ export default function MyProfilePage() {
               }}
               onClick={e => e.stopPropagation()}
             >
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE9DE 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#FF6A39',
-                }}>
-                  <SlidersHorizontal size={20} color="#FF6A39" />
+              {/* Modal Header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE9DE 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#FF6A39',
+                  }}>
+                    <SlidersHorizontal size={20} color="#FF6A39" />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: 18, fontWeight: 850, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
+                      Dating Preferences
+                    </h3>
+                    <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', fontWeight: 500 }}>
+                      Select what you're looking for on Cupid
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: 18, fontWeight: 850, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
-                    Dating Preferences
-                  </h3>
-                  <p style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 0', fontWeight: 500 }}>
-                    Select what you're looking for on Cupid
-                  </p>
-                </div>
+                <button
+                  className="cupid-press cupid-hover-gray"
+                  onClick={() => setShowPreferencesModal(false)}
+                  style={{
+                    background: '#F3F4F6',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: 32,
+                    height: 32,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#6B7280',
+                    transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
+                  }}
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                className="cupid-press cupid-hover-gray"
-                onClick={() => setShowPreferencesModal(false)}
-                style={{
-                  background: '#F3F4F6',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: 32,
-                  height: 32,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#6B7280',
-                  transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
-                }}
-              >
-                <X size={16} />
-              </button>
-            </div>
 
-            {/* Subtitle / Counter */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 14px',
-              borderRadius: 14,
-              background: '#F9FAFB',
-              margin: '12px 0 14px',
-              border: '1px solid #F3F4F6',
-            }}>
-              <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>
-                Multi-select enabled:
-              </span>
-              <span style={{
-                fontSize: 12,
-                fontWeight: 750,
-                color: tempPreferences.length > 0 ? '#FF6A39' : '#9CA3AF',
+              {/* Subtitle / Counter */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: '#F9FAFB',
+                margin: '12px 0 14px',
+                border: '1px solid #F3F4F6',
               }}>
-                {tempPreferences.length} selected
-              </span>
-            </div>
+                <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 600 }}>
+                  Multi-select enabled:
+                </span>
+                <span style={{
+                  fontSize: 12,
+                  fontWeight: 750,
+                  color: tempPreferences.length > 0 ? '#FF6A39' : '#9CA3AF',
+                }}>
+                  {tempPreferences.length} selected
+                </span>
+              </div>
 
-            {/* Scrollable Options List */}
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              overflowY: 'auto',
-              maxHeight: '48vh',
-              paddingRight: 4,
-              marginBottom: 18,
-            }}>
-              {DATING_PREFERENCE_OPTIONS.map((opt) => {
-                const isSelected = tempPreferences.includes(opt.label) || tempPreferences.includes(opt.id);
-                return (
-                  <div
-                    key={opt.id}
-                    className="cupid-press"
-                    onClick={() => {
-                      if (isSelected) {
-                        setTempPreferences(prev => prev.filter(x => x !== opt.label && x !== opt.id));
-                      } else {
-                        setTempPreferences(prev => [...prev, opt.label]);
-                      }
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '12px 14px',
-                      borderRadius: 16,
-                      border: isSelected ? '1.5px solid #FF6A39' : '1px solid rgba(0,0,0,0.08)',
-                      background: isSelected ? '#FFF7F4' : '#FFFFFF',
-                      cursor: 'pointer',
-                      transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                      <span style={{ fontSize: 22, flexShrink: 0 }}>{opt.icon}</span>
-                      <div style={{ minWidth: 0 }}>
-                        <p style={{
-                          fontSize: 14,
-                          fontWeight: 750,
-                          color: isSelected ? '#111827' : '#374151',
-                          margin: 0,
-                          letterSpacing: '-0.01em',
-                        }}>
-                          {opt.label}
-                        </p>
-                        <p style={{
-                          fontSize: 11.5,
-                          color: isSelected ? '#C2410C' : '#6B7280',
-                          margin: '2px 0 0',
-                          lineHeight: 1.35,
-                          fontWeight: 500,
-                        }}>
-                          {opt.desc}
-                        </p>
+              {/* Scrollable Options List */}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                overflowY: 'auto',
+                maxHeight: '48vh',
+                paddingRight: 4,
+                marginBottom: 18,
+              }}>
+                {DATING_PREFERENCE_OPTIONS.map((opt) => {
+                  const isSelected = tempPreferences.includes(opt.label) || tempPreferences.includes(opt.id);
+                  return (
+                    <div
+                      key={opt.id}
+                      className="cupid-press"
+                      onClick={() => {
+                        if (isSelected) {
+                          setTempPreferences(prev => prev.filter(x => x !== opt.label && x !== opt.id));
+                        } else {
+                          setTempPreferences(prev => [...prev, opt.label]);
+                        }
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '12px 14px',
+                        borderRadius: 16,
+                        border: isSelected ? '1.5px solid #FF6A39' : '1px solid rgba(0,0,0,0.08)',
+                        background: isSelected ? '#FFF7F4' : '#FFFFFF',
+                        cursor: 'pointer',
+                        transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
+                        gap: 12,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <span style={{ fontSize: 22, flexShrink: 0 }}>{opt.icon}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <p style={{
+                            fontSize: 14,
+                            fontWeight: 750,
+                            color: isSelected ? '#111827' : '#374151',
+                            margin: 0,
+                            letterSpacing: '-0.01em',
+                          }}>
+                            {opt.label}
+                          </p>
+                          <p style={{
+                            fontSize: 11.5,
+                            color: isSelected ? '#C2410C' : '#6B7280',
+                            margin: '2px 0 0',
+                            lineHeight: 1.35,
+                            fontWeight: 500,
+                          }}>
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Checkbox indicator */}
+                      <div style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 8,
+                        border: isSelected ? 'none' : '2px solid #D1D5DB',
+                        background: isSelected ? '#FF6A39' : 'transparent',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
+                      }}>
+                        {isSelected && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    {/* Checkbox indicator */}
-                    <div style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 8,
-                      border: isSelected ? 'none' : '2px solid #D1D5DB',
-                      background: isSelected ? '#FF6A39' : 'transparent',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
-                    }}>
-                      {isSelected && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Bottom Actions */}
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                onClick={() => setTempPreferences([])}
-                style={{
-                  padding: '13px 18px',
-                  borderRadius: 999,
-                  background: '#F3F4F6',
-                  color: '#4B5563',
-                  border: 'none',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'background 0.15s ease',
-                }}
-              >
-                Clear all
-              </button>
-              <button
-                onClick={handleSavePreferences}
-                disabled={savingPreferences}
-                style={{
-                  flex: 1,
-                  padding: '13px 20px',
-                  borderRadius: 999,
-                  background: 'linear-gradient(135deg, #FF5A36 0%, #FF7A50 100%)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  fontSize: 14,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  boxShadow: '0 4px 16px rgba(255, 90, 54, 0.35)',
-                  transition: 'transform 0.15s ease',
-                }}
-              >
-                <Save size={16} />
-                <span>{savingPreferences ? 'Saving...' : 'Save Preferences'}</span>
-              </button>
-            </div>
+              {/* Bottom Actions */}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  onClick={() => setTempPreferences([])}
+                  style={{
+                    padding: '13px 18px',
+                    borderRadius: 999,
+                    background: '#F3F4F6',
+                    color: '#4B5563',
+                    border: 'none',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'background 0.15s ease',
+                  }}
+                >
+                  Clear all
+                </button>
+                <button
+                  onClick={handleSavePreferences}
+                  disabled={savingPreferences}
+                  style={{
+                    flex: 1,
+                    padding: '13px 20px',
+                    borderRadius: 999,
+                    background: 'linear-gradient(135deg, #FF5A36 0%, #FF7A50 100%)',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    fontSize: 14,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    boxShadow: '0 4px 16px rgba(255, 90, 54, 0.35)',
+                    transition: 'transform 0.15s ease',
+                  }}
+                >
+                  <Save size={16} />
+                  <span>{savingPreferences ? 'Saving...' : 'Save Preferences'}</span>
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

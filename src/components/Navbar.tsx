@@ -277,8 +277,8 @@ export default function Navbar({ active }: NavProps) {
         display: flex !important;
         position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
         background: rgba(255,255,255,0.95);
-        backdrop-filter: blur(28px);
-        -webkit-backdrop-filter: blur(28px);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
         border-top: 1px solid rgba(28,25,23,0.08);
         padding: 8px 24px calc(14px + env(safe-area-inset-bottom, 0px));
         justify-content: space-around;
@@ -296,8 +296,8 @@ export default function Navbar({ active }: NavProps) {
       {/* ─── Top Navbar (Sleek Happn-Style Top Bar) ─── */}
       <nav className={`top-navbar-container ${resolvedActive !== 'browse' ? 'top-navbar-hidden-on-mobile' : ''}`} style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        background: 'rgba(253,248,245,0.94)', backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        background: 'rgba(253,248,245,0.95)', backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
         borderBottom: '1px solid rgba(28,25,23,0.07)',
         padding: '0 16px', height: 64,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',

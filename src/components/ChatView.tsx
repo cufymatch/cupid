@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
+import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches, readPersistedCache } from '@/lib/supabase';
+import { getSwrEntry, setSwrEntry } from '@/lib/swrCache';
 import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 import { ArrowLeft, Send, MapPin, MoreVertical, ShieldAlert, UserX, Reply, Smile, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -91,38 +92,23 @@ export default function ChatView({
 }: ChatViewProps) {
   const router = useRouter();
 
-  // Synchronous initial state hydration — zero intermediate skeleton/jump frames
+  // Synchronous initial state hydration strictly from in-memory SWR cache (no disk storage of chat content)
   const [messages, setMessages] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = sessionStorage.getItem(`cupid_chat_msgs_${matchId}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            // Merge any newer prefetched messages missing from cache
-            if (initialMessages && initialMessages.length > 0) {
-              const seen = new Set(parsed.map((m: any) => m.id));
-              const extras = initialMessages.filter((m: any) => !seen.has(m.id));
-              return extras.length > 0 ? [...parsed, ...extras] : parsed;
-            }
-            return parsed;
-          }
-        }
-      } catch { }
+    const cached = getSwrEntry<any[]>(`cupid_chat_msgs_${matchId}`)?.data;
+    if (Array.isArray(cached) && cached.length > 0) {
+      if (initialMessages && initialMessages.length > 0) {
+        const seen = new Set(cached.map((m: any) => m.id));
+        const extras = initialMessages.filter((m: any) => !seen.has(m.id));
+        return extras.length > 0 ? [...cached, ...extras] : cached;
+      }
+      return cached;
     }
     return initialMessages && initialMessages.length > 0 ? initialMessages : [];
   });
 
   const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = sessionStorage.getItem(`cupid_chat_msgs_${matchId}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return false;
-        }
-      } catch { }
-    }
+    const cached = getSwrEntry<any[]>(`cupid_chat_msgs_${matchId}`)?.data;
+    if (Array.isArray(cached)) return false;
     if (initialMessages && initialMessages.length > 0) return false;
     if (initialHasZeroMessages) return false;
     return true;
@@ -130,49 +116,43 @@ export default function ChatView({
 
   const [myId, setMyId] = useState<string>(() => {
     if (initialMyId) return initialMyId;
-    if (typeof window !== 'undefined') {
-      try {
-        const nav = sessionStorage.getItem('cupid_nav_profile');
-        if (nav) {
-          const p = JSON.parse(nav);
-          if (p?.id) return p.id;
-        }
-        const m = sessionStorage.getItem('cupid_matches_data');
-        if (m) {
-          const pm = JSON.parse(m);
-          if (pm?.myId) return pm.myId;
-        }
-      } catch { }
-    }
+    try {
+      const nav = readPersistedCache('cupid_nav_profile');
+      if (nav) {
+        const p = JSON.parse(nav);
+        if (p?.id) return p.id;
+      }
+      const m = readPersistedCache('cupid_matches_data');
+      if (m) {
+        const pm = JSON.parse(m);
+        if (pm?.myId) return pm.myId;
+      }
+    } catch { }
     return '';
   });
 
   const [myName, setMyName] = useState<string>(() => {
     if (initialMyName) return initialMyName;
-    if (typeof window !== 'undefined') {
-      try {
-        const nav = sessionStorage.getItem('cupid_nav_profile');
-        if (nav) {
-          const p = JSON.parse(nav);
-          if (p?.full_name) return p.full_name;
-        }
-      } catch { }
-    }
+    try {
+      const nav = readPersistedCache('cupid_nav_profile');
+      if (nav) {
+        const p = JSON.parse(nav);
+        if (p?.full_name) return p.full_name;
+      }
+    } catch { }
     return 'Someone';
   });
 
   const [otherUser, setOtherUser] = useState<any>(() => {
     if (initialOtherUser) return initialOtherUser;
-    if (typeof window !== 'undefined') {
-      try {
-        const m = sessionStorage.getItem('cupid_matches_data');
-        if (m) {
-          const pm = JSON.parse(m);
-          const found = pm?.matches?.find((item: any) => item.id === matchId);
-          if (found?.other) return found.other;
-        }
-      } catch { }
-    }
+    try {
+      const m = readPersistedCache('cupid_matches_data');
+      if (m) {
+        const pm = JSON.parse(m);
+        const found = pm?.matches?.find((item: any) => item.id === matchId);
+        if (found?.other) return found.other;
+      }
+    } catch { }
     return null;
   });
 
@@ -401,9 +381,7 @@ export default function ChatView({
           return [...freshMsgs, ...extraTemps];
         });
         setLoading(false);
-        try {
-          sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(freshMsgs.slice(-120)));
-        } catch { }
+        setSwrEntry(`cupid_chat_msgs_${matchId}`, freshMsgs.slice(-120));
 
         if (!didInitialScrollRef.current || isNearBottomRef.current) {
           const el = msgAreaRef.current;
@@ -602,9 +580,7 @@ export default function ChatView({
   /* ── Keep cached messages synced & scroll on new messages ── */
   useEffect(() => {
     if (!loading) {
-      try {
-        sessionStorage.setItem(`cupid_chat_msgs_${matchId}`, JSON.stringify(messages.slice(-120)));
-      } catch { }
+      setSwrEntry(`cupid_chat_msgs_${matchId}`, messages.slice(-120));
       if (!didInitialScrollRef.current && messages.length > 0) {
         didInitialScrollRef.current = true;
         scrollToBottom(true);

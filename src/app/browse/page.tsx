@@ -2,7 +2,7 @@
 import { useEffect, useState, useRef, useCallback, memo } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache, removePersistedCache } from '@/lib/supabase';
 import { fetchWithSwr, getSwrEntry, setSwrEntry, invalidateSwrPrefix, hasColdBooted, markColdBooted } from '@/lib/swrCache';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
@@ -891,13 +891,13 @@ export default function BrowsePage() {
       setAuthVerified(true);
     }
 
-    // 1. Instantly load browse profiles from sessionStorage cache if available
+    // 1. Instantly load browse profiles from in-memory cache if available
     if (cachedProfiles) {
       try {
         const parsed = JSON.parse(cachedProfiles);
         if (parsed && parsed.length > 0) {
           setProfiles(parsed);
-          const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+          const cachedIdx = readPersistedCache('cupid_browse_idx');
           setIdx(cachedIdx ? parseInt(cachedIdx) : 0);
           setLoading(false);
         }
@@ -1228,9 +1228,9 @@ export default function BrowsePage() {
 
     setIdx(targetIdx);
     setImgIdx(0);
-    sessionStorage.setItem('cupid_browse_profiles', JSON.stringify(filtered));
-    sessionStorage.setItem('cupid_browse_idx', targetIdx.toString());
-    sessionStorage.setItem('cupid_browse_filters', JSON.stringify(f));
+    writePersistedCache('cupid_browse_profiles', JSON.stringify(filtered));
+    writePersistedCache('cupid_browse_idx', targetIdx.toString());
+    writePersistedCache('cupid_browse_filters', JSON.stringify(f));
   };
 
   const next = () => {
@@ -1593,8 +1593,8 @@ export default function BrowsePage() {
               <button
                 className="cupid-press"
                 onClick={() => {
-                  sessionStorage.removeItem('cupid_browse_profiles');
-                  sessionStorage.removeItem('cupid_browse_idx');
+                  removePersistedCache('cupid_browse_profiles');
+                  removePersistedCache('cupid_browse_idx');
                   load(myId, liked, filters);
                 }}
                 style={{
@@ -1948,7 +1948,7 @@ export default function BrowsePage() {
               borderRadius: '50%',
               background: `radial-gradient(circle, rgba(255, 90, 54, ${0.18 + (eliteScore / 100) * 0.28}) 0%, rgba(225, 29, 72, ${0.09 + (eliteScore / 100) * 0.18}) 42%, transparent 72%)`,
               transform: `scale(${0.9 + (eliteScore / 100) * 0.35}) translateZ(0)`,
-              willChange: 'transform',
+              willChange: isHoldingElite ? 'transform' : 'auto',
               pointerEvents: 'none',
             }}
           />
@@ -1974,7 +1974,7 @@ export default function BrowsePage() {
                 background: `radial-gradient(circle at center, rgba(255, 120, 50, ${0.32 + (eliteScore / 100) * 0.38}) 0%, rgba(255, 70, 30, ${0.18 + (eliteScore / 100) * 0.25}) 40%, rgba(225, 29, 72, 0.08) 60%, transparent 75%)`,
                 pointerEvents: 'none',
                 transform: `scale(${0.85 + (eliteScore / 100) * 0.3}) translateZ(0)`,
-                willChange: 'transform',
+                willChange: isHoldingElite ? 'transform' : 'auto',
               }}
             />
 
@@ -2000,7 +2000,7 @@ export default function BrowsePage() {
                 inset: 0,
                 overflow: 'hidden',
                 transform: `translate3d(0, ${100 - eliteScore}%, 0)`,
-                willChange: 'transform',
+                willChange: isHoldingElite ? 'transform' : 'auto',
                 pointerEvents: 'none',
               }}
             >
@@ -2033,7 +2033,7 @@ export default function BrowsePage() {
                   boxShadow: '0 0 14px #FF5A36, 0 0 28px #FFA41C',
                   pointerEvents: 'none',
                   transform: `translate3d(0, -${(eliteScore / 100) * 170}px, 0)`,
-                  willChange: 'transform',
+                  willChange: isHoldingElite ? 'transform' : 'auto',
                 }}
               />
             )}
@@ -2099,7 +2099,7 @@ export default function BrowsePage() {
                 boxShadow: '0 0 12px rgba(255, 90, 54, 0.8)',
                 transformOrigin: 'left center',
                 transform: `scaleX(${eliteScore / 100}) translateZ(0)`,
-                willChange: 'transform',
+                willChange: isHoldingElite ? 'transform' : 'auto',
               }}
             />
           </div>
