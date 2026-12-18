@@ -20,6 +20,7 @@ import {
   Flame,
 } from 'lucide-react';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
+import { ProfileDetailSkeleton } from '@/components/AppSkeletons';
 
 export default function ProfileViewPage() {
   const params = useParams();
@@ -136,19 +137,7 @@ export default function ProfileViewPage() {
   };
 
   if (!profile) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#FAF7F2',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div style={{ width: 64, height: 64, borderRadius: 20, overflow: 'hidden' }} className="animate-pulse">
-          <img src="/logo.png" alt="Cupid" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-        </div>
-      </div>
-    );
+    return <ProfileDetailSkeleton />;
   }
 
   const photos = profile.photos || [];

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
 import CupidSplash from '@/components/CupidSplash';
+import { BrowseSkeleton } from '@/components/AppSkeletons';
 import MatchModal from '@/components/MatchModal';
 import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesModal';
 import EliteLikeTutorialModal from '@/components/EliteLikeTutorialModal';
@@ -874,7 +875,7 @@ export default function BrowsePage() {
 
   if (!authVerified) return <CupidSplash />;
 
-  if (loading) return <CupidSplash message="Finding amazing people…" />;
+  if (loading) return <BrowseSkeleton heroHeight={mobileHeroHeight} />;
 
   return (
     <div style={{ minHeight:'100vh', fontFamily:'Plus Jakarta Sans, sans-serif', position:'relative', paddingBottom: 140, background: '#FCFAF6' }}>
@@ -1273,7 +1274,7 @@ export default function BrowsePage() {
 
                 {/* Photo 2 */}
                 {p.photos?.length > 1 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
                     <SmoothImage src={getPhoto(p, 1)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
@@ -1300,7 +1301,7 @@ export default function BrowsePage() {
 
                 {/* Photo 3 */}
                 {p.photos?.length > 2 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
                     <SmoothImage src={getPhoto(p, 2)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
@@ -1319,21 +1320,21 @@ export default function BrowsePage() {
 
                 {/* Photo 4 */}
                 {p.photos?.length > 3 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
                     <SmoothImage src={getPhoto(p, 3)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 5 */}
                 {p.photos?.length > 4 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
                     <SmoothImage src={getPhoto(p, 4)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 6 */}
                 {p.photos?.length > 5 && (
-                  <div style={{ width: '100%', height: 400, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
                     <SmoothImage src={getPhoto(p, 5)} alt="" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}

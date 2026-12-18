@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
-import CupidSplash from '@/components/CupidSplash';
+import { ProfileSkeleton } from '@/components/AppSkeletons';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import toast from 'react-hot-toast';
 import {
@@ -552,7 +552,7 @@ export default function MyProfilePage() {
   };
 
   if (!authVerified || !profile) {
-    return <CupidSplash />;
+    return <ProfileSkeleton />;
   }
 
   const completionPercent = calculateCompletion();

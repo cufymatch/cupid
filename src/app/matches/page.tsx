@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import CupidSplash from '@/components/CupidSplash';
+import { MatchesSkeleton } from '@/components/AppSkeletons';
 import MatchModal from '@/components/MatchModal';
 import ChatView from '@/components/ChatView';
 import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Sparkles, Flame, Zap, ChevronRight } from 'lucide-react';
@@ -812,9 +813,7 @@ export default function MatchesPage() {
         )}
 
         {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 80, borderRadius: 16 }} />)}
-          </div>
+          <MatchesSkeleton mode={activeTab === 'likes' && likesSubTab === 'likes' ? 'likes' : 'chats'} />
         ) : (
           <div>
             {/* MUTUAL MATCHES / CHATS TAB */}
