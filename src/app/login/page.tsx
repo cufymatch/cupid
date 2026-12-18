@@ -136,16 +136,16 @@ export default function LoginPage() {
             .eq('id', session.user.id)
             .maybeSingle();
           if (!mounted) return;
-          if (!existingProf || !isProfileComplete(existingProf)) {
-            router.replace('/signup');
-          } else if (existingProf.status === 'approved') {
-            router.replace('/browse');
-          } else if (existingProf.status === 'pending' || existingProf.status === 'rejected') {
-            const g = (existingProf.gender || '').toLowerCase();
-            const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
-            router.replace(existingProf.status === 'pending' && isM && !existingProf.payment_screenshot ? '/payment' : '/pending');
-          } else {
-            router.replace('/signup');
+          // Only auto-redirect away from /login if user ALREADY finished creating their profile;
+          // incomplete OAuth users must be allowed to stay on /login to switch emails or log in cleanly.
+          if (existingProf && isProfileComplete(existingProf)) {
+            if (existingProf.status === 'approved') {
+              router.replace('/browse');
+            } else if (existingProf.status === 'pending' || existingProf.status === 'rejected') {
+              const g = (existingProf.gender || '').toLowerCase();
+              const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
+              router.replace(existingProf.status === 'pending' && isM && !existingProf.payment_screenshot ? '/payment' : '/pending');
+            }
           }
         }
       } catch (e) {}
@@ -250,7 +250,7 @@ export default function LoginPage() {
           redirectTo: `${redirectOrigin}/auth/callback`,
           queryParams: {
             access_type: 'offline',
-            prompt: 'consent'
+            prompt: 'select_account'
           }
         }
       });

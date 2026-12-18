@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase, isProfileComplete } from '@/lib/supabase';
+import { supabase, isProfileComplete, clearClientSessionCache } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, Camera, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
@@ -617,6 +617,7 @@ export default function SignupPage() {
   const [showSignupPass, setShowSignupPass] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [isOAuthUser, setIsOAuthUser] = useState(false);
+  const [checkingExisting, setCheckingExisting] = useState(true);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -628,7 +629,7 @@ export default function SignupPage() {
           redirectTo: `${redirectOrigin}/auth/callback`,
           queryParams: {
             access_type: 'offline',
-            prompt: 'consent'
+            prompt: 'select_account'
           }
         }
       });
@@ -656,112 +657,115 @@ export default function SignupPage() {
     fetchAppConfig().then(setPrices);
 
     const checkExistingUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-        if (profile && isProfileComplete(profile)) {
-          if (profile.status === 'approved') {
-            router.push('/browse');
-            return;
-          }
-          if (profile.status === 'expired') {
-            router.push('/payment');
-            return;
-          }
-          if (profile.status === 'pending') {
-            const isMale = (g: string) => {
-              if (!g) return false;
-              const lower = g.toLowerCase();
-              return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-            };
-            // Females are 100% free lifetime; only males pay
-            if (isMale(profile.gender) && !profile.payment_screenshot) {
-              router.push('/payment');
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+          if (profile && isProfileComplete(profile)) {
+            if (profile.status === 'approved') {
+              router.replace('/browse');
               return;
             }
-            router.push('/pending');
-            return;
-          }
-          if (profile.status === 'rejected') {
-            const emailPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_email')?.answer || user.email || '';
-            const phonePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_phone')?.answer || '';
-            const interestPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_interested_in')?.answer || 'everyone';
-            const collegePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_college')?.answer || '';
-            const instagramPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_instagram')?.answer || '';
-            const loveLangPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_love_language')?.answer || '';
-            const commStylePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_communication_style')?.answer || '';
-            const idealDatePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_ideal_date')?.answer || '';
-            const weekendPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_weekend_rhythm')?.answer || '';
-            const voiceUrlPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_url')?.answer || '';
-            const voiceQPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_prompt')?.answer || '';
-            const voiceDurPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_duration')?.answer || '';
-
-            const standardPrompts = profile.prompts?.filter((p: any) => !p.question.startsWith('_metadata_')) || [];
-            const promptsState = [
-              { question: standardPrompts[0]?.question || PROMPTS_LIST[0], answer: standardPrompts[0]?.answer || '' },
-              { question: standardPrompts[1]?.question || PROMPTS_LIST[1], answer: standardPrompts[1]?.answer || '' },
-              { question: standardPrompts[2]?.question || PROMPTS_LIST[2], answer: standardPrompts[2]?.answer || '' },
-            ];
-
-            if (voiceUrlPrompt) {
-              setVoiceData({
-                blob: null,
-                question: voiceQPrompt || 'Voice prompt',
-                duration: voiceDurPrompt || '0:15',
-                url: voiceUrlPrompt
-              });
+            if (profile.status === 'expired') {
+              router.replace('/payment');
+              return;
             }
+            if (profile.status === 'pending') {
+              const isMale = (g: string) => {
+                if (!g) return false;
+                const lower = g.toLowerCase();
+                return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+              };
+              if (isMale(profile.gender) && !profile.payment_screenshot) {
+                router.replace('/payment');
+                return;
+              }
+              router.replace('/pending');
+              return;
+            }
+            if (profile.status === 'rejected') {
+              const emailPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_email')?.answer || user.email || '';
+              const phonePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_phone')?.answer || '';
+              const interestPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_interested_in')?.answer || 'everyone';
+              const collegePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_college')?.answer || '';
+              const instagramPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_instagram')?.answer || '';
+              const loveLangPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_love_language')?.answer || '';
+              const commStylePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_communication_style')?.answer || '';
+              const idealDatePrompt = profile.prompts?.find((p: any) => p.question === '_metadata_ideal_date')?.answer || '';
+              const weekendPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_weekend_rhythm')?.answer || '';
+              const voiceUrlPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_url')?.answer || '';
+              const voiceQPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_prompt')?.answer || '';
+              const voiceDurPrompt = profile.prompts?.find((p: any) => p.question === '_metadata_voice_duration')?.answer || '';
 
+              const standardPrompts = profile.prompts?.filter((p: any) => !p.question.startsWith('_metadata_')) || [];
+              const promptsState = [
+                { question: standardPrompts[0]?.question || PROMPTS_LIST[0], answer: standardPrompts[0]?.answer || '' },
+                { question: standardPrompts[1]?.question || PROMPTS_LIST[1], answer: standardPrompts[1]?.answer || '' },
+                { question: standardPrompts[2]?.question || PROMPTS_LIST[2], answer: standardPrompts[2]?.answer || '' },
+              ];
+
+              if (voiceUrlPrompt) {
+                setVoiceData({
+                  blob: null,
+                  question: voiceQPrompt || 'Voice prompt',
+                  duration: voiceDurPrompt || '0:15',
+                  url: voiceUrlPrompt
+                });
+              }
+
+              setForm(p => ({
+                ...p,
+                email: emailPrompt,
+                phone: phonePrompt,
+                full_name: profile.full_name || '',
+                age: String(profile.age || ''),
+                gender: profile.gender || '',
+                interested_in: interestPrompt,
+                city: profile.city || '',
+                bio: profile.bio || '',
+                height: profile.height || '',
+                occupation: profile.occupation || '',
+                education: profile.education || '',
+                religion: profile.religion || '',
+                drinking: profile.drinking || '',
+                smoking: profile.smoking || '',
+                diet: profile.diet || '',
+                zodiac: profile.zodiac || '',
+                pets: profile.pets || '',
+                political_views: profile.political_views || '',
+                looking_for: profile.looking_for || '',
+                mother_tongue: profile.mother_tongue || '',
+                love_language: loveLangPrompt,
+                communication_style: commStylePrompt,
+                ideal_date: idealDatePrompt,
+                weekend_rhythm: weekendPrompt,
+                interests: profile.interests || [],
+                prompts: promptsState,
+                photos: profile.photos || [],
+                college_name: collegePrompt,
+                instagram_id: instagramPrompt
+              }));
+
+              setStep(1);
+            }
+          } else {
+            // New Google/OAuth user OR incomplete trigger skeleton row: prefill email & full name and start cleanly on Step 0 (phone)
+            setIsOAuthUser(true);
+            const googleName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
+            const googleEmail = profile?.email || user.email || '';
+            const existingPhone = profile?.phone || '';
             setForm(p => ({
               ...p,
-              email: emailPrompt,
-              phone: phonePrompt,
-              full_name: profile.full_name || '',
-              age: String(profile.age || ''),
-              gender: profile.gender || '',
-              interested_in: interestPrompt,
-              city: profile.city || '',
-              bio: profile.bio || '',
-              height: profile.height || '',
-              occupation: profile.occupation || '',
-              education: profile.education || '',
-              religion: profile.religion || '',
-              drinking: profile.drinking || '',
-              smoking: profile.smoking || '',
-              diet: profile.diet || '',
-              zodiac: profile.zodiac || '',
-              pets: profile.pets || '',
-              political_views: profile.political_views || '',
-              looking_for: profile.looking_for || '',
-              mother_tongue: profile.mother_tongue || '',
-              love_language: loveLangPrompt,
-              communication_style: commStylePrompt,
-              ideal_date: idealDatePrompt,
-              weekend_rhythm: weekendPrompt,
-              interests: profile.interests || [],
-              prompts: promptsState,
-              photos: profile.photos || [],
-              college_name: collegePrompt,
-              instagram_id: instagramPrompt
+              full_name: googleName || p.full_name,
+              email: googleEmail || p.email,
+              phone: existingPhone || p.phone,
             }));
-
-            setStep(1);
+            if (googleEmail) setSignupEmailOrPhone(googleEmail);
+            setStep(0);
           }
-        } else {
-          // New Google/OAuth user OR incomplete trigger skeleton row: prefill email & full name and start cleanly on Step 0 (phone)
-          setIsOAuthUser(true);
-          const googleName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
-          const googleEmail = profile?.email || user.email || '';
-          const existingPhone = profile?.phone || '';
-          setForm(p => ({
-            ...p,
-            full_name: googleName || p.full_name,
-            email: googleEmail || p.email,
-            phone: existingPhone || p.phone,
-          }));
-          if (googleEmail) setSignupEmailOrPhone(googleEmail);
-          setStep(0);
         }
+      } catch {} finally {
+        setCheckingExisting(false);
       }
     };
     checkExistingUser();
@@ -1211,14 +1215,34 @@ export default function SignupPage() {
     setStep(s => s + 1);
   };
 
-  const handleBackStep = () => {
+  const handleSwitchAccount = async () => {
+    try {
+      clearClientSessionCache();
+      await supabase.auth.signOut();
+    } catch {}
+    setIsOAuthUser(false);
+    setSignupEmailOrPhone('');
+    setForm(p => ({ ...p, email: '', full_name: '', phone: '' }));
+    setStep(0);
+  };
+
+  const handleBackStep = async () => {
     setDirection(-1);
     if (step === 2 && isOAuthUser) {
       setStep(0);
     } else if (step > 0) {
       setStep(s => s - 1);
     } else {
-      router.push('/');
+      // Leaving signup before completing profile: sign out any incomplete OAuth session so user isn't trapped back here
+      if (isOAuthUser) {
+        try {
+          clearClientSessionCache();
+          await supabase.auth.signOut();
+        } catch {}
+        router.replace('/login');
+      } else {
+        router.replace('/');
+      }
     }
   };
 
@@ -1251,31 +1275,19 @@ export default function SignupPage() {
     return false;
   };
 
+  if (checkingExisting) {
+    return <div className="min-h-screen bg-[#FCFBF7]" />;
+  }
+
   return (
-    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]">
+    <div className="min-h-[100dvh] relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6]">
       <ThemeColor color="#FAF5EE" />
 
-      {/* Soft blurred background artwork layer (gentle, dreamy, not harsh) */}
-      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
-        <img
-          src="/photos/back1_opt.jpg"
-          alt=""
-          className="w-full h-full object-cover object-center filter blur-[5px] scale-105 opacity-80"
-        />
-        {/* Soft frosted warm overlay for pristine contrast & modern dating app feel */}
-        <div className="absolute inset-0 bg-[#FCFAF6]/45 backdrop-blur-[1.5px]" />
-      </div>
-
-      {/* Background for all steps */}
+      {/* Unified locked background (stable during keyboard open & step transitions) */}
       <QuestionPhotoBackground currentStep={step} />
 
       {/* Main Container */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8"
-      >
+      <div className="relative z-10 w-full max-w-md mx-auto min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
         
         {/* Top Header & Navigation (Uniform across all 19 steps) */}
         <div className="w-full mb-5 sm:mb-6">
@@ -1313,16 +1325,8 @@ export default function SignupPage() {
         </div>
 
         {/* Question & Input Area (DIRECTLY ON BACKGROUND — NO WHITE CARD BOX) */}
-        <div className="flex-1 flex flex-col justify-start overflow-hidden relative">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full"
-            >
+        <div className="flex-1 flex flex-col justify-start relative">
+          <div key={step} className="w-full">
 
               {/* Step 0 — Can we get your number? */}
               {step === 0 && (
@@ -1379,8 +1383,14 @@ export default function SignupPage() {
 
                     {isOAuthUser ? (
                       <div className="w-full rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-2">
-                        <span>✓ Google account connected ({form.email || 'Verified'})</span>
-                        <span className="text-[11px] text-emerald-700/80">No password needed</span>
+                        <span className="truncate">✓ Google: {form.email || 'Connected'}</span>
+                        <button
+                          type="button"
+                          onClick={handleSwitchAccount}
+                          className="text-[11px] font-extrabold text-[#FF5A26] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Use another email
+                        </button>
                       </div>
                     ) : (
                       <>
@@ -2528,8 +2538,7 @@ export default function SignupPage() {
                 </div>
               )}
 
-            </motion.div>
-          </AnimatePresence>
+            </div>
         </div>
 
         {/* Pinned Bottom Button Bar (Uniform across all 19 steps) */}
@@ -2570,7 +2579,7 @@ export default function SignupPage() {
           </p>
         </div>
 
-      </motion.div>
+      </div>
 
       {cropImageSrc && currentCropFile && (
         <ImageCropper

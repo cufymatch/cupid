@@ -259,10 +259,13 @@ export default function BrowsePage() {
       router.replace('/login');
       return;
     }
-    setAuthVerified(true);
+    const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
+    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    if (cachedProfiles || cachedNavProfile) {
+      setAuthVerified(true);
+    }
 
     // 1. Instantly load browse profiles from sessionStorage cache if available
-    const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
     if (cachedProfiles) {
       try {
         const parsed = JSON.parse(cachedProfiles);
