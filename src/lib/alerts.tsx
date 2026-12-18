@@ -182,8 +182,6 @@ function SwipeableAlertCard({
       tabIndex={0}
       style={{
         background: 'rgba(255, 255, 255, 0.98)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
         borderRadius: 20,
         padding: '12px 18px',
         boxShadow:
@@ -201,7 +199,7 @@ function SwipeableAlertCard({
         cursor: 'pointer',
         opacity,
         transform: transformStyle,
-        transition: isSwiping ? 'none' : 'all 0.26s cubic-bezier(0.16, 1, 0.3, 1)',
+        transition: isSwiping ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         touchAction: 'pan-x pan-y',

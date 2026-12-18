@@ -759,7 +759,7 @@ export default function ChatView({
       } else {
         router.replace('/matches');
       }
-    }, 150);
+    }, 250);
   }, [isClosing, isOverlay, onClose, router]);
 
   const fmt = (ts: string) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -1006,10 +1006,10 @@ export default function ChatView({
   }
 
   const containerTransform = isClosing
-    ? (isOverlay ? 'translate3d(100%, 0, 0)' : 'translate3d(28px, 0, 0)')
+    ? (isOverlay ? 'translate3d(100%, 0, 0)' : 'translate3d(24px, 0, 0)')
     : entered
       ? 'translate3d(0, 0, 0)'
-      : 'translate3d(100%, 0, 0)';
+      : 'translate3d(28px, 0, 0)';
 
   return (
     <>
@@ -1043,11 +1043,9 @@ export default function ChatView({
           overscroll-behavior: none;
           box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12);
           transition: ${isClosing
-          ? (isOverlay
-            ? 'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)'
-            : 'transform 0.15s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease-out')
-          : 'transform 0.23s cubic-bezier(0.22, 1, 0.36, 1)'};
-          will-change: transform;
+          ? 'transform 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'transform 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)'};
+          will-change: ${(entered && !isClosing) ? 'auto' : 'transform, opacity'};
           backface-visibility: hidden;
           -webkit-backface-visibility: hidden;
         }
@@ -1065,7 +1063,7 @@ export default function ChatView({
         id="chat-container"
         style={{
           transform: containerTransform,
-          opacity: isClosing && !isOverlay ? 0 : 1,
+          opacity: isClosing ? 0 : (entered ? 1 : 0),
           pointerEvents: isClosing ? 'none' : 'auto',
         }}
       >

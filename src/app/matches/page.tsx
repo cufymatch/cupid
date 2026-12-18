@@ -569,6 +569,9 @@ export default function MatchesPage() {
     isClosingChatRef.current = false;
     setIsClosingChat(false);
     setActiveChatMatch(chatObj);
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = 'hidden';
+    }
 
     if (typeof window !== 'undefined') {
       const currentHash = window.location.hash || '';
@@ -598,13 +601,16 @@ export default function MatchesPage() {
       isClosingChatRef.current = false;
       setActiveChatMatch(null);
       setIsClosingChat(false);
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = '';
+      }
 
       if (!fromPopstate && typeof window !== 'undefined' && window.location.hash.startsWith('#chat=')) {
         ignoreNextPopstateRef.current = true;
         window.history.back();
         setTimeout(() => { ignoreNextPopstateRef.current = false; }, 220);
       }
-    }, 210);
+    }, 250);
   }, []);
 
   const handleChatMessageActivity = useCallback((chatId: string, latestMsg: any) => {
@@ -741,10 +747,12 @@ export default function MatchesPage() {
     };
     window.addEventListener('cupid-new-message-received', handleNewMessageEvent);
 
-    // Re-sync when user returns to app/tab
+    // Re-sync only if 60s+ stale when returning to tab (throttles revalidateOnFocus)
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        scheduleLoadData();
+        if (Date.now() - lastLoadTimeRef.current >= 60_000) {
+          scheduleLoadData(false);
+        }
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -986,7 +994,7 @@ export default function MatchesPage() {
           }
         }
       `}</style>
-      <div className="matches-page-content cupid-tab-enter" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
+      <div key={activeTab} className="matches-page-content cupid-tab-enter" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
         
         {/* ─── CHATS HEADER (Only on Chats screen) ─── */}
         {activeTab === 'matches' && (

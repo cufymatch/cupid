@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import { fetchWithSwr, setSwrEntry, hasColdBooted, markColdBooted } from '@/lib/swrCache';
@@ -139,6 +141,32 @@ export default function MyProfilePage() {
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | 'cookies' | null>(null);
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const tabScrollRef = useRef<{ edit: number; hub: number; settings: number }>({ edit: 0, hub: 0, settings: 0 });
+
+  const switchSectionWithScroll = useCallback((nextMain: 'edit' | 'view', nextSub: 'hub' | 'settings') => {
+    if (typeof window !== 'undefined') {
+      const currentKey = subView === 'settings' ? 'settings' : mainTab === 'edit' ? 'edit' : 'hub';
+      tabScrollRef.current[currentKey] = window.scrollY;
+    }
+    setMainTab(nextMain);
+    setSubView(nextSub);
+    if (typeof window !== 'undefined') {
+      const targetKey = nextSub === 'settings' ? 'settings' : nextMain === 'edit' ? 'edit' : 'hub';
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: tabScrollRef.current[targetKey] || 0, behavior: 'auto' });
+      });
+    }
+  }, [mainTab, subView]);
+
+  const anyModalOpen = Boolean(showDataModal || showHelpModal || legalModalType || showDeactivateModal || showPreferencesModal);
+  useEffect(() => {
+    if (!anyModalOpen || typeof document === 'undefined') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [anyModalOpen]);
 
   // Account deletion states
   const [deleteConfirm, setDeleteConfirm] = useState('');
@@ -614,9 +642,10 @@ export default function MyProfilePage() {
           marginBottom: 12,
         }}>
           <button
+            className="cupid-press"
             onClick={() => {
               if (subView === 'settings') {
-                setSubView('hub');
+                switchSectionWithScroll('view', 'hub');
               } else {
                 router.push('/browse');
               }
@@ -634,6 +663,7 @@ export default function MyProfilePage() {
               color: '#111827',
               cursor: 'pointer',
               boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+              transition: 'transform var(--motion-fast) var(--ease-out)',
             }}
           >
             <ChevronLeft size={20} />
@@ -671,7 +701,8 @@ export default function MyProfilePage() {
             marginBottom: 20,
           }}>
             <button
-              onClick={() => setMainTab('edit')}
+              className="cupid-press"
+              onClick={() => switchSectionWithScroll('edit', 'hub')}
               style={{
                 flex: 1,
                 padding: '12px 0',
@@ -683,13 +714,14 @@ export default function MyProfilePage() {
                 fontWeight: mainTab === 'edit' ? 800 : 600,
                 color: mainTab === 'edit' ? '#111827' : '#9CA3AF',
                 cursor: 'pointer',
-                transition: 'all 0.15s ease',
+                transition: 'color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), transform var(--motion-fast) var(--ease-out)',
               }}
             >
               Edit
             </button>
             <button
-              onClick={() => setMainTab('view')}
+              className="cupid-press"
+              onClick={() => switchSectionWithScroll('view', 'hub')}
               style={{
                 flex: 1,
                 padding: '12px 0',
@@ -701,7 +733,7 @@ export default function MyProfilePage() {
                 fontWeight: mainTab === 'view' ? 800 : 600,
                 color: mainTab === 'view' ? '#111827' : '#9CA3AF',
                 cursor: 'pointer',
-                transition: 'all 0.15s ease',
+                transition: 'color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), transform var(--motion-fast) var(--ease-out)',
               }}
             >
               View
@@ -914,7 +946,8 @@ export default function MyProfilePage() {
 
               {/* Settings */}
               <div
-                onClick={() => setSubView('settings')}
+                className="cupid-press"
+                onClick={() => switchSectionWithScroll('view', 'settings')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -960,7 +993,7 @@ export default function MyProfilePage() {
         {/* SUBVIEW === 'SETTINGS' (Screenshot 3) */}
         {/* ═════════════════════════════════════════════════════════════════ */}
         {subView === 'settings' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="cupid-tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* Top Card: User ID & Account Actions */}
             <div style={{
               background: '#FFFFFF',
@@ -1174,41 +1207,50 @@ export default function MyProfilePage() {
         {mainTab === 'edit' && subView !== 'settings' && (
           <div className="cupid-tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Notice Banner Card */}
-            {showNoticeBanner && (
-              <div style={{
-                background: '#FFFFFF',
-                borderRadius: 24,
-                padding: '18px 20px',
-                border: '1px solid rgba(0,0,0,0.06)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-              }}>
-                <p style={{
-                  fontSize: 14,
-                  fontWeight: 700,
-                  color: '#111827',
-                  margin: '0 0 14px',
-                  lineHeight: 1.4,
-                }}>
-                  Some profile changes may affect when you can meet new people on Cupid.
-                </p>
-                <button
-                  onClick={() => setShowNoticeBanner(false)}
+            <AnimatePresence initial={false}>
+              {showNoticeBanner && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                  transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
                   style={{
-                    padding: '8px 26px',
-                    borderRadius: 999,
-                    background: '#111827',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontWeight: 750,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    transition: 'background 0.15s ease',
+                    background: '#FFFFFF',
+                    borderRadius: 24,
+                    padding: '18px 20px',
+                    border: '1px solid rgba(0,0,0,0.06)',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
                   }}
                 >
-                  OK
-                </button>
-              </div>
-            )}
+                  <p style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: '#111827',
+                    margin: '0 0 14px',
+                    lineHeight: 1.4,
+                  }}>
+                    Some profile changes may affect when you can meet new people on Cupid.
+                  </p>
+                  <button
+                    className="cupid-press"
+                    onClick={() => setShowNoticeBanner(false)}
+                    style={{
+                      padding: '8px 26px',
+                      borderRadius: 999,
+                      background: '#111827',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      fontWeight: 750,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      transition: 'transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out)',
+                    }}
+                  >
+                    OK
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Section: My Photos & Videos (6-Slot Grid) */}
             <div>
@@ -1957,26 +1999,41 @@ export default function MyProfilePage() {
       )}
 
       {/* ─── My Data Modal ─── */}
-      {showDataModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(6px)',
-          zIndex: 100000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        }} onClick={() => setShowDataModal(false)}>
-          <div style={{
-            background: '#FFFFFF',
-            borderRadius: 28,
-            padding: 24,
-            maxWidth: 400,
-            width: '100%',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
-          }} onClick={e => e.stopPropagation()}>
+      <AnimatePresence>
+        {showDataModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(17, 24, 39, 0.56)',
+              zIndex: 100000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+              overscrollBehavior: 'contain',
+            }}
+            onClick={() => setShowDataModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 28,
+                padding: 24,
+                maxWidth: 400,
+                width: '100%',
+                boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+              }}
+              onClick={e => e.stopPropagation()}
+            >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>My Account Data</h3>
               <button onClick={() => setShowDataModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2004,6 +2061,7 @@ export default function MyProfilePage() {
             </div>
 
             <button
+              className="cupid-press"
               onClick={() => {
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(profile, null, 2));
                 const dlAnchorElem = document.createElement('a');
@@ -2026,31 +2084,47 @@ export default function MyProfilePage() {
             >
               Export JSON Data
             </button>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ─── Help Center Modal ─── */}
-      {showHelpModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(6px)',
-          zIndex: 100000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        }} onClick={() => setShowHelpModal(false)}>
-          <div style={{
-            background: '#FFFFFF',
-            borderRadius: 28,
-            padding: 24,
-            maxWidth: 400,
-            width: '100%',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
-          }} onClick={e => e.stopPropagation()}>
+      <AnimatePresence>
+        {showHelpModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(17, 24, 39, 0.56)',
+              zIndex: 100000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+              overscrollBehavior: 'contain',
+            }}
+            onClick={() => setShowHelpModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 28,
+                padding: 24,
+                maxWidth: 400,
+                width: '100%',
+                boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+              }}
+              onClick={e => e.stopPropagation()}
+            >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>Cupid Help Center</h3>
               <button onClick={() => setShowHelpModal(false)} style={{ background: '#F3F4F6', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2074,6 +2148,7 @@ export default function MyProfilePage() {
             </div>
 
             <button
+              className="cupid-press"
               onClick={() => setShowHelpModal(false)}
               style={{
                 width: '100%',
@@ -2089,33 +2164,49 @@ export default function MyProfilePage() {
             >
               Close
             </button>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ─── Legal Notice Modal ─── */}
-      {legalModalType && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(6px)',
-          zIndex: 100000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        }} onClick={() => setLegalModalType(null)}>
-          <div style={{
-            background: '#FFFFFF',
-            borderRadius: 28,
-            padding: 24,
-            maxWidth: 420,
-            width: '100%',
-            maxHeight: '80vh',
-            overflowY: 'auto',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
-          }} onClick={e => e.stopPropagation()}>
+      <AnimatePresence>
+        {legalModalType && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(17, 24, 39, 0.56)',
+              zIndex: 100000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+              overscrollBehavior: 'contain',
+            }}
+            onClick={() => setLegalModalType(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 28,
+                padding: 24,
+                maxWidth: 420,
+                width: '100%',
+                maxHeight: '80vh',
+                overflowY: 'auto',
+                boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
+              }}
+              onClick={e => e.stopPropagation()}
+            >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>
                 {legalModalType === 'terms' ? 'Terms of Service' : legalModalType === 'privacy' ? 'Privacy Policy' : 'Cookie Policy'}
@@ -2135,6 +2226,7 @@ export default function MyProfilePage() {
             </div>
 
             <button
+              className="cupid-press"
               onClick={() => setLegalModalType(null)}
               style={{
                 width: '100%',
@@ -2150,33 +2242,49 @@ export default function MyProfilePage() {
             >
               Close
             </button>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ─── Deactivate / Delete Account Modal ─── */}
-      {showDeactivateModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 100000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        }} onClick={() => setShowDeactivateModal(false)}>
-          <div style={{
-            background: '#FFFFFF',
-            borderRadius: 28,
-            padding: 24,
-            maxWidth: 420,
-            width: '100%',
-            maxHeight: '85vh',
-            overflowY: 'auto',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
-          }} onClick={e => e.stopPropagation()}>
+      <AnimatePresence>
+        {showDeactivateModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(17, 24, 39, 0.62)',
+              zIndex: 100000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+              overscrollBehavior: 'contain',
+            }}
+            onClick={() => setShowDeactivateModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 28,
+                padding: 24,
+                maxWidth: 420,
+                width: '100%',
+                maxHeight: '85vh',
+                overflowY: 'auto',
+                boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
+              }}
+              onClick={e => e.stopPropagation()}
+            >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <AlertTriangle size={20} color="#DC2626" />
               <h3 style={{ fontSize: 17, fontWeight: 800, color: '#DC2626', margin: 0 }}>
@@ -2237,6 +2345,7 @@ export default function MyProfilePage() {
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button
+                className="cupid-press"
                 onClick={() => setShowDeactivateModal(false)}
                 style={{
                   flex: 1,
@@ -2253,6 +2362,7 @@ export default function MyProfilePage() {
                 Cancel
               </button>
               <button
+                className="cupid-press"
                 onClick={handleDeleteAccount}
                 disabled={deleteConfirm !== 'CONFIRM' || !deletionReason || deleting}
                 style={{
@@ -2270,42 +2380,51 @@ export default function MyProfilePage() {
                 {deleting ? 'Deleting...' : 'Delete Permanently'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ─── Dating Preferences Multiselect Modal ─── */}
-      {showPreferencesModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.65)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            zIndex: 100000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-          onClick={() => setShowPreferencesModal(false)}
-        >
-          <div
+      <AnimatePresence>
+        {showPreferencesModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
             style={{
-              background: '#FFFFFF',
-              borderRadius: 28,
-              padding: '24px 22px',
-              maxWidth: 440,
-              width: '100%',
-              maxHeight: '90vh',
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(17, 24, 39, 0.58)',
+              zIndex: 100000,
               display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
-              position: 'relative',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+              overscrollBehavior: 'contain',
             }}
-            onClick={e => e.stopPropagation()}
+            onClick={() => setShowPreferencesModal(false)}
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
+              style={{
+                background: '#FFFFFF',
+                borderRadius: 28,
+                padding: '24px 22px',
+                maxWidth: 440,
+                width: '100%',
+                maxHeight: '90vh',
+                display: 'flex',
+                flexDirection: 'column',
+                boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
+                position: 'relative',
+              }}
+              onClick={e => e.stopPropagation()}
+            >
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -2497,9 +2616,10 @@ export default function MyProfilePage() {
                 <span>{savingPreferences ? 'Saving...' : 'Save Preferences'}</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

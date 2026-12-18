@@ -794,8 +794,8 @@ textarea::-webkit-scrollbar-thumb:hover {
 
 @keyframes cupidTabEnter {
   from {
-    opacity: 0.72;
-    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -804,7 +804,7 @@ textarea::-webkit-scrollbar-thumb:hover {
 }
 
 .cupid-tab-enter {
-  animation: cupidTabEnter var(--motion-base) var(--ease-out) both;
+  animation: cupidTabEnter 200ms var(--ease-out) both;
   backface-visibility: hidden;
 }
 
