@@ -1190,6 +1190,7 @@ export default function MyProfilePage() {
 
             {/* Big Black Log Out Pill Button */}
             <button
+              className="cupid-press cupid-hover-dark"
               onClick={async () => {
                 clearClientSessionCache();
                 await supabase.auth.signOut();
@@ -1205,11 +1206,9 @@ export default function MyProfilePage() {
                 fontSize: 15,
                 fontWeight: 800,
                 cursor: 'pointer',
-                transition: 'background 0.15s ease, transform 0.15s ease',
+                transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
                 boxShadow: '0 6px 20px rgba(0,0,0,0.18)',
               }}
-              onMouseEnter={e => e.currentTarget.style.background = '#000000'}
-              onMouseLeave={e => e.currentTarget.style.background = '#111827'}
             >
               Log out
             </button>
@@ -1547,7 +1546,7 @@ export default function MyProfilePage() {
                     resize: 'none',
                     outline: 'none',
                     boxSizing: 'border-box',
-                    transition: 'all 0.2s ease',
+                    transition: 'border-color var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out)',
                   }}
                   onFocus={e => {
                     e.currentTarget.style.borderColor = '#111827';
@@ -1575,7 +1574,7 @@ export default function MyProfilePage() {
                     borderRadius: 16,
                     padding: '0 12px',
                     boxSizing: 'border-box',
-                    transition: 'all 0.2s ease',
+                    transition: 'border-color var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out)',
                   }}>
                     <MapPin size={16} color="#9CA3AF" style={{ flexShrink: 0 }} />
                     <input
@@ -1608,7 +1607,7 @@ export default function MyProfilePage() {
                     borderRadius: 16,
                     padding: '0 12px',
                     boxSizing: 'border-box',
-                    transition: 'all 0.2s ease',
+                    transition: 'border-color var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out)',
                   }}>
                     <Briefcase size={16} color="#9CA3AF" style={{ flexShrink: 0 }} />
                     <input
@@ -1663,6 +1662,7 @@ export default function MyProfilePage() {
                       <button
                         key={opt.id}
                         type="button"
+                        className="cupid-press"
                         onClick={() => {
                           let updated: string[];
                           if (isSel) {
@@ -1684,7 +1684,7 @@ export default function MyProfilePage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 6,
-                          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                          transition: 'transform 100ms var(--ease-out), background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out)',
                           boxShadow: isSel ? '0 2px 10px rgba(255,106,57,0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
                         }}
                       >
@@ -1721,6 +1721,7 @@ export default function MyProfilePage() {
                       <button
                         key={i}
                         type="button"
+                        className="cupid-press"
                         onClick={() => toggleInterest(i)}
                         style={{
                           padding: '8px 16px',
@@ -1734,7 +1735,7 @@ export default function MyProfilePage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 6,
-                          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                          transition: 'transform 100ms var(--ease-out), background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out)',
                           boxShadow: isSel ? '0 4px 14px rgba(17,24,39,0.18)' : '0 1px 3px rgba(0,0,0,0.02)',
                         }}
                       >
@@ -1801,6 +1802,7 @@ export default function MyProfilePage() {
 
               {/* Save Changes Button */}
               <button
+                className="cupid-press cupid-hover-dark"
                 onClick={handleSave}
                 disabled={saving}
                 style={{
@@ -1818,11 +1820,9 @@ export default function MyProfilePage() {
                   justifyContent: 'center',
                   gap: 8,
                   boxShadow: '0 8px 24px rgba(17, 24, 39, 0.2)',
-                  transition: 'all 0.18s ease',
+                  transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
                   marginTop: 6,
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = '#000000'}
-                onMouseLeave={e => e.currentTarget.style.background = '#111827'}
               >
                 <Save size={16} /> {saving ? 'Saving...' : 'Save Profile Changes'}
               </button>
@@ -2465,6 +2465,7 @@ export default function MyProfilePage() {
                 </div>
               </div>
               <button
+                className="cupid-press cupid-hover-gray"
                 onClick={() => setShowPreferencesModal(false)}
                 style={{
                   background: '#F3F4F6',
@@ -2477,10 +2478,8 @@ export default function MyProfilePage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#6B7280',
-                  transition: 'background 0.15s ease',
+                  transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = '#E5E7EB'}
-                onMouseLeave={e => e.currentTarget.style.background = '#F3F4F6'}
               >
                 <X size={16} />
               </button>
@@ -2524,6 +2523,7 @@ export default function MyProfilePage() {
                 return (
                   <div
                     key={opt.id}
+                    className="cupid-press"
                     onClick={() => {
                       if (isSelected) {
                         setTempPreferences(prev => prev.filter(x => x !== opt.label && x !== opt.id));
@@ -2540,7 +2540,7 @@ export default function MyProfilePage() {
                       border: isSelected ? '1.5px solid #FF6A39' : '1px solid rgba(0,0,0,0.08)',
                       background: isSelected ? '#FFF7F4' : '#FFFFFF',
                       cursor: 'pointer',
-                      transition: 'all 0.15s ease',
+                      transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
                       gap: 12,
                     }}
                   >
@@ -2579,7 +2579,7 @@ export default function MyProfilePage() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
-                      transition: 'all 0.15s ease',
+                      transition: 'background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
                     }}>
                       {isSelected && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
                     </div>

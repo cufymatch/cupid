@@ -1312,6 +1312,7 @@ export default function MatchesPage() {
                             {/* Quick Chat Bubble Button */}
                             <button
                               type="button"
+                              className="cupid-press cupid-hover-scale"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 router.push(`/chat/${match.id}`);
@@ -1329,10 +1330,8 @@ export default function MatchesPage() {
                                 flexShrink: 0,
                                 cursor: 'pointer',
                                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-                                transition: 'transform 0.15s ease',
+                                transition: 'transform 100ms var(--ease-out)',
                               }}
-                              onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.1)'}
-                              onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                             >
                               <MessageCircle size={13} color="#FFFFFF" />
                             </button>
@@ -1739,7 +1738,7 @@ export default function MatchesPage() {
                                 padding: '0 8px',
                               }}
                             >
-                              <Heart size={12} fill="#FFFFFF" color="#FFFFFF" />
+                              <Heart size={12} fill="#FFFFFF" color="#FFFFFF" className={isMatching ? 'cupid-icon-pop' : ''} />
                               <span>Match Back</span>
                             </button>
                           </div>

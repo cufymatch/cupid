@@ -1095,6 +1095,7 @@ export default function ChatView({
           boxShadow: '0 2px 10px rgba(0,0,0,0.025)'
         }}>
           <button
+            className="cupid-press cupid-hover-bg"
             onClick={handleBackToMatches}
             style={{
               flexShrink: 0,
@@ -1109,10 +1110,8 @@ export default function ChatView({
               height: 38,
               borderRadius: '50%',
               padding: 0,
-              transition: 'background 0.15s'
+              transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
           >
             <ArrowLeft size={21} strokeWidth={2.2} />
           </button>
@@ -1171,6 +1170,7 @@ export default function ChatView({
 
           <div style={{ position: 'relative', flexShrink: 0 }}>
             <button
+              className="cupid-press cupid-hover-bg"
               onClick={() => setShowMenu(!showMenu)}
               style={{
                 background: 'transparent',
@@ -1184,10 +1184,8 @@ export default function ChatView({
                 height: 38,
                 borderRadius: '50%',
                 padding: 0,
-                transition: 'background 0.15s'
+                transition: 'background-color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)',
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
             >
               <MoreVertical size={20} strokeWidth={2.2} />
             </button>
@@ -1431,6 +1429,7 @@ export default function ChatView({
               {STICKERS.map((st) => (
                 <button
                   key={st.url}
+                  className="cupid-press cupid-hover-sticker"
                   onClick={() => {
                     sendSticker(st.url);
                     setShowStickerPicker(false);
@@ -1444,15 +1443,7 @@ export default function ChatView({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    transition: 'transform 0.15s, background 0.15s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'scale(1.08)';
-                    e.currentTarget.style.background = '#FFF5F2';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'scale(1)';
-                    e.currentTarget.style.background = '#FAFAFA';
+                    transition: 'transform 100ms var(--ease-out), background-color var(--motion-fast) var(--ease-out)',
                   }}
                 >
                   <img src={st.url} alt="sticker" style={{ width: 50, height: 50, objectFit: 'contain' }} />
@@ -1477,6 +1468,7 @@ export default function ChatView({
           paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
         }}>
           <button
+            className="cupid-press"
             onClick={() => setShowStickerPicker(!showStickerPicker)}
             style={{
               width: 42,
@@ -1490,7 +1482,7 @@ export default function ChatView({
               cursor: 'pointer',
               flexShrink: 0,
               color: showStickerPicker ? '#FF5A36' : '#71717A',
-              transition: 'all 0.15s'
+              transition: 'background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), transform 100ms var(--ease-out)'
             }}
           >
             <Smile size={21} strokeWidth={2} />
@@ -1535,7 +1527,7 @@ export default function ChatView({
             }}
           />
           <button
-            className="send-btn"
+            className="send-btn cupid-press"
             onPointerDown={(e) => {
               e.preventDefault();
               sendMessage();
@@ -1553,7 +1545,7 @@ export default function ChatView({
               cursor: newMsg.trim() ? 'pointer' : 'default',
               flexShrink: 0,
               boxShadow: newMsg.trim() ? '0 4px 14px rgba(255, 90, 54, 0.3)' : 'none',
-              transition: 'all 0.2s ease',
+              transition: 'background-color var(--motion-base) var(--ease-out), transform 100ms var(--ease-out)',
             }}
           >
             <Send size={17} color={newMsg.trim() ? 'white' : '#A1A1AA'} strokeWidth={2.2} />

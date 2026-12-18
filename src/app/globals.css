@@ -825,11 +825,21 @@ textarea::-webkit-scrollbar-thumb:hover {
 }
 
 .cupid-press {
-  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+  transition: transform 100ms var(--ease-out), opacity 100ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .cupid-press:active {
   transform: scale(0.97);
+}
+
+@keyframes cupidIconPop {
+  0% { transform: scale(1) translateZ(0); }
+  45% { transform: scale(1.12) translateZ(0); }
+  100% { transform: scale(1) translateZ(0); }
+}
+
+.cupid-icon-pop {
+  animation: cupidIconPop var(--motion-base) var(--ease-out) both;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -838,6 +848,22 @@ textarea::-webkit-scrollbar-thumb:hover {
   }
   .cupid-card-hover:hover {
     transform: translate3d(0, -3px, 0);
+  }
+  .cupid-hover-bg:hover {
+    background: rgba(0, 0, 0, 0.04) !important;
+  }
+  .cupid-hover-dark:hover {
+    background: #000000 !important;
+  }
+  .cupid-hover-gray:hover {
+    background: #E5E7EB !important;
+  }
+  .cupid-hover-scale:hover {
+    transform: scale(1.08);
+  }
+  .cupid-hover-sticker:hover {
+    transform: scale(1.08);
+    background: #FFF5F2 !important;
   }
 }
 
@@ -930,10 +956,10 @@ textarea::-webkit-scrollbar-thumb:hover {
 }
 
 .cupid-spinner {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 2.5px solid rgba(255, 106, 57, 0.2);
+  border: 2px solid rgba(255, 106, 57, 0.2);
   border-top-color: #FF6A39;
   animation: cupidSpin 0.72s linear infinite;
 }
