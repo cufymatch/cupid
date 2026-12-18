@@ -124,6 +124,7 @@ const ChatRowItem = memo(function ChatRowItem({
           <SmoothImage
             src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
             alt={match.other?.full_name || 'Match'}
+            loading={matchIdx < 6 ? 'eager' : 'lazy'}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
         </div>
@@ -294,15 +295,19 @@ export default function MatchesPage() {
   const myMatchIdsRef = useRef<Set<string>>(new Set());
   const hasStaggeredChatsRef = useRef<boolean>(false);
   const hasStaggeredLikesRef = useRef<boolean>(false);
+  const hasStaggeredMatchesGridRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (activeTab === 'matches' && matches.length > 0) {
       hasStaggeredChatsRef.current = true;
     }
-    if (activeTab === 'likes' && likesYou.length > 0) {
+    if (activeTab === 'likes' && likesSubTab === 'matches' && matches.length > 0) {
+      hasStaggeredMatchesGridRef.current = true;
+    }
+    if (activeTab === 'likes' && likesSubTab === 'likes' && likesYou.length > 0) {
       hasStaggeredLikesRef.current = true;
     }
-  }, [activeTab, matches.length, likesYou.length]);
+  }, [activeTab, likesSubTab, matches.length, likesYou.length]);
 
   const loadData = async (force = false) => {
     try {
@@ -1178,17 +1183,19 @@ export default function MatchesPage() {
                   gridTemplateColumns: 'repeat(2, 1fr)',
                   gap: 12,
                 }}>
-                  {matches.map((match) => {
+                  {matches.map((match, gridIdx) => {
                     const isOnline = onlineUsers.includes(match.other?.id);
                     const isVerified = match.other?.prompts?.find((p: any) => p.question === '_metadata_verified')?.answer === 'true';
                     const latestText = match.latestMessage ? formatLatestMessageText(match.latestMessage.content) : null;
+                    const shouldStaggerGrid = !hasStaggeredMatchesGridRef.current && gridIdx < 10;
 
                     return (
                       <div
                         key={match.id}
-                        className="cupid-press cupid-card-hover"
+                        className={`cupid-press cupid-card-hover${shouldStaggerGrid ? ' cupid-stagger-item' : ''}`}
                         onClick={() => router.push(`/chat/${match.id}`)}
                         style={{
+                          ...(shouldStaggerGrid ? ({ '--stagger-idx': gridIdx } as React.CSSProperties) : {}),
                           position: 'relative',
                           aspectRatio: '1 / 1.15',
                           borderRadius: 20,
@@ -1206,6 +1213,7 @@ export default function MatchesPage() {
                         <SmoothImage
                           src={match.other?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&q=80'}
                           alt={match.other?.full_name || 'Match'}
+                          loading={gridIdx < 4 ? 'eager' : 'lazy'}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
 
@@ -1478,6 +1486,7 @@ export default function MatchesPage() {
                         <SmoothImage
                           src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400&q=80'}
                           alt={profile.full_name || 'Like'}
+                          loading={likeIdx < 4 ? 'eager' : 'lazy'}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
 

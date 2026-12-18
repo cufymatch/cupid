@@ -54,7 +54,7 @@ export default function SmoothImage({
   onLoad,
   onError,
   placeholderColor,
-  waitForDecode = false,
+  waitForDecode = true,
   ...rest
 }: SmoothImageProps) {
   const [ready, setReady] = useState<boolean>(() => decodedImageCache.has(src));
@@ -126,10 +126,10 @@ export default function SmoothImage({
       }}
       className={className}
       style={{
-        backgroundColor: ready ? undefined : placeholderColor,
+        backgroundColor: ready ? undefined : (placeholderColor ?? '#F1ECE6'),
         ...style,
         opacity: ready ? (style?.opacity ?? 1) : 0,
-        transition: style?.transition || 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: style?.transition || 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)',
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
       }}

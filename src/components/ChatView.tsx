@@ -1015,10 +1015,10 @@ export default function ChatView({
     <>
       <style>{`
         @keyframes msgIn {
-          from { opacity: 0.75; transform: translate3d(0, 4px, 0); }
+          from { opacity: 0; transform: translate3d(0, 8px, 0); }
           to   { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .msg-bubble-new { animation: msgIn 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
+        .msg-bubble-new { animation: msgIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
         #chat-msgs {
           overflow-y: auto !important;
           overflow-x: hidden !important;
@@ -1122,6 +1122,8 @@ export default function ChatView({
               <SmoothImage
                 src={otherUser?.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
                 alt=""
+                loading="eager"
+                fetchPriority="high"
                 style={{
                   width: 40,
                   height: 40,

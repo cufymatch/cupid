@@ -141,7 +141,14 @@ export default function MyProfilePage() {
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | 'cookies' | null>(null);
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const hasStaggeredHubRef = useRef(false);
   const tabScrollRef = useRef<{ edit: number; hub: number; settings: number }>({ edit: 0, hub: 0, settings: 0 });
+
+  useEffect(() => {
+    if (profile && mainTab === 'view' && subView === 'hub') {
+      hasStaggeredHubRef.current = true;
+    }
+  }, [profile, mainTab, subView]);
 
   const switchSectionWithScroll = useCallback((nextMain: 'edit' | 'view', nextSub: 'hub' | 'settings') => {
     if (typeof window !== 'undefined') {
@@ -832,15 +839,20 @@ export default function MyProfilePage() {
             </div>
 
             {/* 3. Segmented Card Menu Options (Screenshot 2) */}
-            <div style={{
-              background: '#FFFFFF',
-              borderRadius: 24,
-              border: '1px solid rgba(0,0,0,0.06)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-              overflow: 'hidden',
-            }}>
+            <div
+              className={!hasStaggeredHubRef.current ? 'cupid-stagger-item' : undefined}
+              style={{
+                ...(!hasStaggeredHubRef.current ? ({ '--stagger-idx': 0 } as React.CSSProperties) : {}),
+                background: '#FFFFFF',
+                borderRadius: 24,
+                border: '1px solid rgba(0,0,0,0.06)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+                overflow: 'hidden',
+              }}
+            >
               {/* Travel Mode */}
               <div
+                className="cupid-press"
                 onClick={() => {
                   setTravelModeEnabled(!travelModeEnabled);
                   toast(travelModeEnabled ? 'Travel mode disabled' : 'Travel mode enabled! You can now explore matches globally 🌍');
@@ -868,6 +880,7 @@ export default function MyProfilePage() {
 
               {/* Manage My Visibility */}
               <div
+                className="cupid-press"
                 onClick={() => {
                   setVisibilityEnabled(!visibilityEnabled);
                   toast(visibilityEnabled ? 'Incognito mode: Your profile is hidden from browse' : 'Visible: Your profile is discoverable');
@@ -892,6 +905,7 @@ export default function MyProfilePage() {
 
               {/* Dating Preferences (Opens In-Place Multiselect Modal) */}
               <div
+                className="cupid-press"
                 onClick={() => {
                   setTempPreferences(parsePreferences(profile?.looking_for));
                   setShowPreferencesModal(true);
@@ -903,10 +917,8 @@ export default function MyProfilePage() {
                   padding: '16px 20px',
                   cursor: 'pointer',
                   borderBottom: '1px solid #F3F4F6',
-                  transition: 'background 0.15s ease',
+                  transition: 'background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out)',
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
-                onMouseLeave={e => e.currentTarget.style.background = '#FFFFFF'}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 12, background: '#FFF5F0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1010,11 +1022,14 @@ export default function MyProfilePage() {
                 gap: 14,
                 borderBottom: '1px solid #F3F4F6',
               }}>
-                <img
-                  src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
-                  alt=""
-                  style={{ width: 48, height: 48, borderRadius: 14, objectFit: 'cover' }}
-                />
+                <div style={{ width: 48, height: 48, borderRadius: 14, overflow: 'hidden', flexShrink: 0, background: '#F1ECE6' }}>
+                  <SmoothImage
+                    src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80'}
+                    alt=""
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{
                     fontSize: 12,
