@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase, isProfileComplete, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, clearClientSessionCache, invalidateUserDataCaches } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, Camera, X, Mail, Phone, Lock, User, GraduationCap, MapPin, Briefcase, Heart, Check, HelpCircle, ChevronUp, ChevronDown, Calendar, MessageSquare, Activity, AlertTriangle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import ImageCropper from '@/components/ImageCropper';
@@ -661,6 +661,7 @@ export default function SignupPage() {
     fetchAppConfig().then(setPrices);
 
     const checkExistingUser = async () => {
+      let didRedirect = false;
       try {
         let user = null;
         try {
@@ -674,24 +675,24 @@ export default function SignupPage() {
         if (user) {
           const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
           if (profile && isProfileComplete(profile)) {
-            if (profile.status === 'approved') {
-              router.replace('/browse');
-              return;
-            }
-            if (profile.status === 'expired') {
+            if (isPlanExpired(profile)) {
+              invalidateUserDataCaches();
+              didRedirect = true;
               router.replace('/payment');
               return;
             }
+            if (profile.status === 'approved') {
+              didRedirect = true;
+              router.replace('/browse');
+              return;
+            }
             if (profile.status === 'pending') {
-              const isMale = (g: string) => {
-                if (!g) return false;
-                const lower = g.toLowerCase();
-                return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-              };
-              if (isMale(profile.gender) && !profile.payment_screenshot) {
+              if (isMaleGender(profile.gender) && !profile.payment_screenshot) {
+                didRedirect = true;
                 router.replace('/payment');
                 return;
               }
+              didRedirect = true;
               router.replace('/pending');
               return;
             }
@@ -777,11 +778,13 @@ export default function SignupPage() {
           }
         }
       } catch {} finally {
-        setCheckingExisting(false);
+        if (!didRedirect) {
+          setCheckingExisting(false);
+        }
       }
     };
     checkExistingUser();
-  }, []);
+  }, [router]);
 
   // Instant scroll-to-top on step change for buttery smooth transitions
   useEffect(() => {

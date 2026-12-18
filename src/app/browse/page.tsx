@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache, isProfileComplete } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
@@ -261,6 +261,16 @@ export default function BrowsePage() {
     }
     const cachedProfiles = sessionStorage.getItem('cupid_browse_profiles');
     const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    if (cachedNavProfile) {
+      try {
+        const parsedNav = JSON.parse(cachedNavProfile);
+        if (isPlanExpired(parsedNav)) {
+          invalidateUserDataCaches();
+          router.replace('/payment');
+          return;
+        }
+      } catch {}
+    }
     if (cachedProfiles || cachedNavProfile) {
       setAuthVerified(true);
     }
@@ -339,15 +349,16 @@ export default function BrowsePage() {
         const me = meRes.data;
         if (!me || !isProfileComplete(me)) { router.replace('/signup'); return; }
         setMyProfile(me);
-        const isMaleUser = isMale(me.gender);
-        const isExpired = me.status === 'expired' || (
-          isMaleUser && (!me.expires_at || new Date(me.expires_at) < new Date())
-        );
-        if (isExpired) {
-          router.push('/payment');
+        if (isPlanExpired(me)) {
+          invalidateUserDataCaches();
+          router.replace('/payment');
           return;
         }
-        if (me.status !== 'approved') { router.push('/pending'); return; }
+        if (me.status !== 'approved') {
+          invalidateUserDataCaches();
+          router.replace('/pending');
+          return;
+        }
 
         // Sync today's Elite Like usage with user profile metadata & local storage
         if (typeof window !== 'undefined' && user?.id) {

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import MatchModal from '@/components/MatchModal';
 import ChatView from '@/components/ChatView';
@@ -127,25 +127,20 @@ export default function MatchesPage() {
       ]);
 
       const me = meRes.data;
-      if (!me) { router.push('/signup'); return; }
+      if (!me) { router.replace('/signup'); return; }
       setMyProfile(me);
 
-      const isMaleUser = (g: string) => {
-        if (!g) return false;
-        const lower = g.toLowerCase();
-        return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-      };
-
-      const isExpired = me.status === 'expired' || (
-        isMaleUser(me.gender) && (!me.expires_at || new Date(me.expires_at) < new Date())
-      );
-
-      if (isExpired) {
+      if (isPlanExpired(me)) {
+        invalidateUserDataCaches();
         toast.error('Your membership has expired! Renew your plan to view your matches and likes.');
-        router.push('/payment');
+        router.replace('/payment');
         return;
       }
-      if (me.status !== 'approved') { router.push('/pending'); return; }
+      if (me.status !== 'approved') {
+        invalidateUserDataCaches();
+        router.replace('/pending');
+        return;
+      }
 
       const rawMatches = matchesRes.data || [];
       const rawLikes = likesRes.data || [];
@@ -294,6 +289,16 @@ export default function MatchesPage() {
       clearClientSessionCache();
       router.replace('/login');
       return;
+    }
+    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    if (cachedNavProfile) {
+      try {
+        if (isPlanExpired(JSON.parse(cachedNavProfile))) {
+          invalidateUserDataCaches();
+          router.replace('/payment');
+          return;
+        }
+      } catch {}
     }
     setAuthVerified(true);
 

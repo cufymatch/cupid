@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase, isProfileComplete } from '@/lib/supabase';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Clock, CheckCircle2, ShieldCheck, Mail, AlertOctagon, RefreshCw, ArrowLeft, ArrowRight, UserCheck } from 'lucide-react';
@@ -26,78 +26,81 @@ export default function PendingPage() {
     const checkUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        router.push('/login');
+        router.replace('/login');
         return;
       }
       setUserId(user.id);
 
-      const { data: profile } = await supabase
+      const { data: profile, error: profileErr } = await supabase
         .from('profiles')
-        .select('gender, age, photos, status, expires_at, payment_screenshot, prompts, phone')
+        .select('gender, age, photos, status, expires_at, payment_screenshot, prompts')
         .eq('id', user.id)
         .maybeSingle();
+
+      if (profileErr) {
+        console.error('Pending profile fetch error:', profileErr);
+        toast.error('Unable to load status right now. Please refresh.');
+        setCheckingProfile(false);
+        return;
+      }
 
       if (!profile || !isProfileComplete(profile)) {
         router.replace('/signup');
         return;
       }
 
-      if (profile) {
-        setPaymentScreenshot(profile.payment_screenshot || null);
+      setPaymentScreenshot(profile.payment_screenshot || null);
 
-        const isMale = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
+      const isMaleUser = isMaleGender(profile.gender);
+      setIsMaleProfile(isMaleUser);
 
-        const isMaleUser = isMale(profile.gender);
-        setIsMaleProfile(isMaleUser);
-
-        if (profile.status === 'approved') {
-          const isExpired = isMaleUser && profile.expires_at && new Date(profile.expires_at) < new Date();
-          if (isExpired) {
-            router.push('/payment');
-            return;
-          }
-          router.push('/browse');
-          return;
-        }
-
-        setStatus(profile.status);
-        if (profile.status === 'rejected') {
-          const suspended = profile.prompts?.find((p: any) => p.question === '_metadata_suspended')?.answer === 'true';
-          setIsSuspended(suspended);
-        }
-
-        // Only males are required to pay; females are 100% free for lifetime
-        if (profile.status === 'pending' && isMaleUser && !profile.payment_screenshot) {
-          router.push('/payment');
-          return;
-        }
-        setIsFree(!isMaleUser);
-        setCheckingProfile(false);
-
-        // Real-time listener: The moment Admin approves from Admin Dashboard, redirect user!
-        subChannel = supabase
-          .channel(`pending-status-${user.id}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'profiles',
-              filter: `id=eq.${user.id}`,
-            },
-            (payload) => {
-              if (payload.new && (payload.new as any).status === 'approved') {
-                toast.success('Profile Approved by Admin! Welcome to Cupid!', { duration: 4000 });
-                setTimeout(() => router.push('/browse'), 1000);
-              }
-            }
-          )
-          .subscribe();
+      if (isPlanExpired(profile)) {
+        invalidateUserDataCaches();
+        router.replace('/payment');
+        return;
       }
+
+      if (profile.status === 'approved') {
+        invalidateUserDataCaches();
+        router.replace('/browse');
+        return;
+      }
+
+      setStatus(profile.status);
+      if (profile.status === 'rejected') {
+        const suspended = profile.prompts?.find((p: any) => p.question === '_metadata_suspended')?.answer === 'true';
+        setIsSuspended(suspended);
+      }
+
+      // Only males are required to pay; females are 100% free for lifetime
+      if (profile.status === 'pending' && isMaleUser && !profile.payment_screenshot) {
+        router.replace('/payment');
+        return;
+      }
+      setIsFree(!isMaleUser);
+      setCheckingProfile(false);
+
+      // Real-time listener: The moment Admin approves from Admin Dashboard, redirect user!
+      subChannel = supabase
+        .channel(`pending-status-${user.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'profiles',
+            filter: `id=eq.${user.id}`,
+          },
+          (payload) => {
+            const updated = payload.new as any;
+            if (updated && updated.status === 'approved' && !isPlanExpired(updated)) {
+              invalidateUserDataCaches();
+              toast.success('Profile Approved by Admin! Welcome to Cupid!', { duration: 4000 });
+              setTimeout(() => router.replace('/browse'), 1000);
+            }
+          }
+        )
+        .subscribe();
     };
 
     checkUser();

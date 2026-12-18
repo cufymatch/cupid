@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { supabase, isProfileComplete } from '@/lib/supabase';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Heart, Star, Shield, Users, Zap, CheckCircle, ArrowRight, Sparkles, MessageCircle, RefreshCw, MapPin, BookOpen, Mail, Lock, Eye, EyeOff, Download, Home, User, X } from 'lucide-react';
@@ -233,21 +233,21 @@ export default function LandingPage() {
         return;
       }
 
-      const { data: profile } = await supabase.from('profiles').select('status, gender, payment_screenshot').eq('id', data.user.id).single();
+      const { data: profile } = await supabase.from('profiles').select('status, gender, payment_screenshot, expires_at').eq('id', data.user.id).single();
       if (!profile) { router.push('/signup'); return; }
       if (profile.status === 'archived') {
         await supabase.auth.signOut();
         toast.error('This account has been deleted.');
         return;
       }
+      if (isPlanExpired(profile)) {
+        invalidateUserDataCaches();
+        router.push('/payment');
+        return;
+      }
       if (profile.status === 'pending') {
-        const isMale = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
         // Females are 100% free lifetime; only males pay
-        if (isMale(profile.gender) && !profile.payment_screenshot) {
+        if (isMaleGender(profile.gender) && !profile.payment_screenshot) {
           router.push('/payment');
           return;
         }
@@ -366,7 +366,7 @@ export default function LandingPage() {
 
         const { data: profile } = await supabase
           .from('profiles')
-          .select('status, gender, age, photos, payment_screenshot')
+          .select('status, gender, age, photos, payment_screenshot, expires_at')
           .eq('id', session.user.id)
           .maybeSingle();
 
@@ -378,12 +378,13 @@ export default function LandingPage() {
           } else {
             setCheckingAuth(false);
           }
+        } else if (isPlanExpired(profile)) {
+          invalidateUserDataCaches();
+          router.replace('/payment');
         } else if (profile.status === 'approved') {
           router.replace('/browse');
         } else if (profile.status === 'pending' || profile.status === 'rejected') {
-          const g = (profile.gender || '').toLowerCase();
-          const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
-          router.replace(profile.status === 'pending' && isM && !profile.payment_screenshot ? '/payment' : '/pending');
+          router.replace(profile.status === 'pending' && isMaleGender(profile.gender) && !profile.payment_screenshot ? '/payment' : '/pending');
         } else {
           setCheckingAuth(false);
         }

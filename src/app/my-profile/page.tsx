@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, hasStoredSession, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired } from '@/lib/supabase';
 import Navbar from '@/components/Navbar';
 import toast from 'react-hot-toast';
 import {
@@ -159,10 +159,19 @@ export default function MyProfilePage() {
       router.replace('/login');
       return;
     }
+    const cachedNavProfile = sessionStorage.getItem('cupid_nav_profile');
+    const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
+    try {
+      const checkCached = cachedProfile ? JSON.parse(cachedProfile) : cachedNavProfile ? JSON.parse(cachedNavProfile) : null;
+      if (checkCached && isPlanExpired(checkCached)) {
+        invalidateUserDataCaches();
+        router.replace('/payment');
+        return;
+      }
+    } catch {}
     setAuthVerified(true);
 
     // 1. Instantly load from cache
-    const cachedProfile = sessionStorage.getItem('cupid_my_profile_data');
     if (cachedProfile) {
       try {
         const parsed = JSON.parse(cachedProfile);
@@ -185,13 +194,9 @@ export default function MyProfilePage() {
           router.push('/pending');
           return;
         }
-        const isMaleUser = (g: string) => {
-          const lower = (g || '').toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
-        // Females are 100% free lifetime; only males have plans/expiration
-        if (isMaleUser(data.gender) && (data.status === 'expired' || (data.status === 'approved' && data.expires_at && new Date(data.expires_at) < new Date()))) {
-          router.push('/payment');
+        if (isPlanExpired(data)) {
+          invalidateUserDataCaches();
+          router.replace('/payment');
           return;
         }
         const interestedPrompt = data.prompts?.find((x: any) => x.question === '_metadata_interested_in');

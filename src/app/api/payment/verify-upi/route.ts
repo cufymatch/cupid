@@ -47,8 +47,21 @@ export async function POST(req: NextRequest) {
 
     if (!profile && phone) {
       const cleanPhone = String(phone).trim().replace(/\D/g, '').slice(-10);
-      const { data, error } = await supabaseAdmin.from('profiles').select('*').ilike('phone', `%${cleanPhone}%`).maybeSingle();
-      if (!error && data) profile = data;
+      if (cleanPhone.length >= 10) {
+        const { data, error } = await supabaseAdmin.from('profiles').select('*').ilike('phone', `%${cleanPhone}%`).maybeSingle();
+        if (!error && data) {
+          profile = data;
+        } else {
+          // Fallback: phone is stored inside prompts metadata (_metadata_phone) when profiles.phone column is absent
+          const { data: candidates } = await supabaseAdmin.from('profiles').select('*');
+          if (candidates) {
+            profile = candidates.find((p: any) => {
+              const pPhone = p.prompts?.find((pr: any) => pr.question === '_metadata_phone')?.answer || '';
+              return pPhone.replace(/\D/g, '').endsWith(cleanPhone);
+            }) || null;
+          }
+        }
+      }
     }
 
     if (!profile) {

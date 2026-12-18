@@ -77,12 +77,45 @@ export type Like = {
   created_at: string;
 };
 
+export function isMaleGender(gender?: string | null): boolean {
+  const lower = (gender || '').toLowerCase();
+  return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
+}
+
+export function isPlanExpired(
+  profile: { status?: string | null; gender?: string | null; expires_at?: string | null } | null | undefined
+): boolean {
+  if (!profile) return false;
+  if (profile.status === 'expired') return true;
+  if (profile.status === 'approved' && isMaleGender(profile.gender)) {
+    return !profile.expires_at || new Date(profile.expires_at) < new Date();
+  }
+  return false;
+}
+
 export function isProfileComplete(profile: any): boolean {
   if (!profile) return false;
   const hasGender = typeof profile.gender === 'string' && profile.gender.trim().length > 0;
   const hasAge = Number(profile.age) >= 18;
   const hasPhotos = Array.isArray(profile.photos) && profile.photos.length > 0;
   return hasGender && hasAge && hasPhotos;
+}
+
+/** Clears cached profile/browse/matches session data without resetting native login state. */
+export function invalidateUserDataCaches(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    [
+      'cupid_matches_data',
+      'cupid_browse_profiles',
+      'cupid_browse_idx',
+      'cupid_browse_current_id',
+      'cupid_my_profile_data',
+      'cupid_nav_profile',
+      'cupid_unread_likes',
+      'cupid_unread_msgs',
+    ].forEach((k) => window.sessionStorage.removeItem(k));
+  } catch {}
 }
 
 /** Synchronously checks whether a Supabase auth cookie or storage token exists on client. */

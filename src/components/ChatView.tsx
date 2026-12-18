@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
 import { ArrowLeft, Send, MapPin, MoreVertical, ShieldAlert, UserX, Reply, Smile, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -355,17 +355,8 @@ export default function ChatView({
         }
         setMyName(me.full_name || 'Someone');
 
-        const isMaleUser = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
-
-        const isExpired = me.status === 'expired' || (
-          isMaleUser(me.gender) && (!me.expires_at || new Date(me.expires_at) < new Date())
-        );
-
-        if (isExpired) {
+        if (checkPlanExpired(me)) {
+          invalidateUserDataCaches();
           setIsPlanExpired(true);
           toast.error('Your membership has expired! Renew your plan to view messages and chat.');
           router.replace('/payment');
@@ -373,6 +364,7 @@ export default function ChatView({
         }
 
         if (me.status !== 'approved') {
+          invalidateUserDataCaches();
           router.replace('/pending');
           return;
         }

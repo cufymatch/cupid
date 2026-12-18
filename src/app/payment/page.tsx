@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase, isProfileComplete } from '@/lib/supabase';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, invalidateUserDataCaches } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import QRCode from 'qrcode';
 import { 
@@ -23,6 +23,7 @@ const PLANS = [
 
 export default function PaymentPage() {
   const router = useRouter();
+  const [checkingUser, setCheckingUser] = useState(true);
   const [userId, setUserId] = useState('');
   const [userPhone, setUserPhone] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<string>('30days');
@@ -53,58 +54,77 @@ export default function PaymentPage() {
   const activePlan = PLANS.find(p => p.id === selectedPlan) || PLANS[3];
 
   useEffect(() => {
+    let mounted = true;
     const initUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.push('/login');
-        return;
-      }
-      setUserId(user.id);
-      
-      const genOrderId = `CUP-${user.id.slice(0, 5).toUpperCase()}-${Date.now().toString().slice(-6)}`;
-      setOrderId(genOrderId);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!mounted) return;
+        if (!user) {
+          router.replace('/login');
+          return;
+        }
+        setUserId(user.id);
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('gender, age, photos, status, phone, prompts, expires_at')
-        .eq('id', user.id)
-        .maybeSingle();
+        const genOrderId = `CUP-${user.id.slice(0, 5).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+        setOrderId(genOrderId);
 
-      if (!profile || !isProfileComplete(profile)) {
-        router.replace('/signup');
-        return;
-      }
+        const { data: profile, error: profileErr } = await supabase
+          .from('profiles')
+          .select('gender, age, photos, status, prompts, expires_at')
+          .eq('id', user.id)
+          .maybeSingle();
 
-      if (profile) {
-        setUserPhone(profile.phone || '');
+        if (!mounted) return;
 
-        const isMale = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
+        if (profileErr) {
+          console.error('Payment profile fetch error:', profileErr);
+          toast.error('Unable to load payment details right now. Please refresh.');
+          setCheckingUser(false);
+          return;
+        }
 
-        if (!isMale(profile.gender)) {
+        if (!profile || !isProfileComplete(profile)) {
+          router.replace('/signup');
+          return;
+        }
+
+        const savedPhone =
+          (profile as any).phone ||
+          profile.prompts?.find((pr: any) => pr.question === '_metadata_phone')?.answer ||
+          '';
+        setUserPhone(savedPhone);
+
+        if (!isMaleGender(profile.gender)) {
           toast.success('Cupid is 100% Free for Women for Lifetime! 💕');
           if (profile.status === 'approved') router.replace('/browse');
           else router.replace('/pending');
           return;
         }
 
-        const isExpired = profile.status === 'expired' || (profile.status === 'approved' && (!profile.expires_at || new Date(profile.expires_at) < new Date()));
-        if (isExpired) {
+        const expired = isPlanExpired(profile);
+        if (expired) {
+          invalidateUserDataCaches();
           setIsRenewal(true);
+          setCheckingUser(false);
         } else if (profile.status === 'approved') {
           router.replace('/browse');
           return;
+        } else {
+          setCheckingUser(false);
         }
+      } catch (err) {
+        console.error('Payment init error:', err);
+        if (mounted) setCheckingUser(false);
       }
     };
 
     initUser();
+    return () => {
+      mounted = false;
+    };
   }, [router]);
 
-  // Real-time listener: if profile gets approved by admin or bank observer, auto-redirect!
+  // Real-time listener: if profile gets approved/renewed with a valid future expiry, auto-redirect!
   useEffect(() => {
     if (!userId) return;
 
@@ -119,12 +139,14 @@ export default function PaymentPage() {
           filter: `id=eq.${userId}`,
         },
         (payload) => {
-          if (payload.new && (payload.new as any).status === 'approved') {
+          const updated = payload.new as any;
+          if (updated && updated.status === 'approved' && !isPlanExpired(updated)) {
+            invalidateUserDataCaches();
             setAutoApproved(true);
             setShowProcessingModal(false);
             toast.success('Payment Verified! Account Approved!', { duration: 4000 });
             setTimeout(() => {
-              router.push('/browse');
+              router.replace('/browse');
             }, 1200);
           }
         }
@@ -254,12 +276,13 @@ export default function PaymentPage() {
       }
 
       // Bank payment confirmed!
+      invalidateUserDataCaches();
       setTimeout(() => {
         setShowProcessingModal(false);
         setAutoApproved(true);
         toast.success('Bank Payment Verified by YouPI-PG! Profile Activated!', { duration: 4000 });
         setTimeout(() => {
-          router.push(data.redirectUrl || '/browse');
+          router.replace(data.redirectUrl || '/browse');
         }, 1200);
       }, 1000);
 
@@ -322,8 +345,9 @@ export default function PaymentPage() {
       }).eq('id', userId);
 
       if (error) throw error;
+      invalidateUserDataCaches();
       toast.success('Screenshot submitted! Admin will verify and activate your account.');
-      setTimeout(() => router.push('/pending'), 1500);
+      setTimeout(() => router.replace('/pending'), 1500);
 
     } catch (err: any) {
       toast.error(err.message || 'Submission failed. Please try again.');
@@ -334,6 +358,19 @@ export default function PaymentPage() {
 
   // Standard upi:// intent URI — works with all UPI apps via system intent chooser
   const upiIntentUri = `upi://pay?pa=${ADMIN_UPI_ID}&pn=Cupid%20App&am=${activePlan.price}&tr=${orderId}&tn=Cupid%20${activePlan.name}&cu=INR`;
+
+  if (checkingUser) {
+    return (
+      <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6">
+        <div className="text-center">
+          <div className="w-16 h-16 rounded-2xl mx-auto mb-3 overflow-hidden shadow-lg animate-pulse bg-white p-2">
+            <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
+          </div>
+          <p className="text-xs font-semibold text-[#1C1917]/50">Loading checkout...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">

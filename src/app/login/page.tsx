@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase, isProfileComplete, clearClientSessionCache } from '@/lib/supabase';
+import { supabase, isProfileComplete, isMaleGender, isPlanExpired, clearClientSessionCache, invalidateUserDataCaches } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -132,19 +132,20 @@ export default function LoginPage() {
           }
           const { data: existingProf } = await supabase
             .from('profiles')
-            .select('status, gender, age, photos, payment_screenshot')
+            .select('status, gender, age, photos, payment_screenshot, expires_at')
             .eq('id', session.user.id)
             .maybeSingle();
           if (!mounted) return;
           // Only auto-redirect away from /login if user ALREADY finished creating their profile;
           // incomplete OAuth users must be allowed to stay on /login to switch emails or log in cleanly.
           if (existingProf && isProfileComplete(existingProf)) {
-            if (existingProf.status === 'approved') {
+            if (isPlanExpired(existingProf)) {
+              invalidateUserDataCaches();
+              router.replace('/payment');
+            } else if (existingProf.status === 'approved') {
               router.replace('/browse');
             } else if (existingProf.status === 'pending' || existingProf.status === 'rejected') {
-              const g = (existingProf.gender || '').toLowerCase();
-              const isM = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
-              router.replace(existingProf.status === 'pending' && isM && !existingProf.payment_screenshot ? '/payment' : '/pending');
+              router.replace(existingProf.status === 'pending' && isMaleGender(existingProf.gender) && !existingProf.payment_screenshot ? '/payment' : '/pending');
             }
           }
         }
@@ -206,7 +207,7 @@ export default function LoginPage() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('status, gender, age, photos, payment_screenshot')
+        .select('status, gender, age, photos, payment_screenshot, expires_at')
         .eq('id', data.user.id)
         .maybeSingle();
 
@@ -219,14 +220,14 @@ export default function LoginPage() {
         toast.error('This account has been deleted.');
         return;
       }
+      if (isPlanExpired(profile)) {
+        invalidateUserDataCaches();
+        router.push('/payment');
+        return;
+      }
       if (profile.status === 'pending') {
-        const isMale = (g: string) => {
-          if (!g) return false;
-          const lower = g.toLowerCase();
-          return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-        };
         // Females are 100% free lifetime; only males pay
-        if (isMale(profile.gender) && !profile.payment_screenshot) {
+        if (isMaleGender(profile.gender) && !profile.payment_screenshot) {
           router.push('/payment');
           return;
         }
