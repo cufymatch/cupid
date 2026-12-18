@@ -52,20 +52,26 @@ export default function QuestionPhotoBackground({ currentStep }: QuestionPhotoBa
     lastWidthRef.current = window.innerWidth;
     setLockedHeight(window.innerHeight);
 
+    let rafId: number | null = null;
     const handleResize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      if (w !== lastWidthRef.current) {
-        lastWidthRef.current = w;
-        setLockedHeight(h);
-      } else {
-        setLockedHeight((prev) => (prev === null || h > prev ? h : prev));
-      }
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (w !== lastWidthRef.current) {
+          lastWidthRef.current = w;
+          setLockedHeight(h);
+        } else {
+          setLockedHeight((prev) => (prev === null || h > prev ? h : prev));
+        }
+      });
     };
 
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('orientationchange', handleResize, { passive: true });
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
     };

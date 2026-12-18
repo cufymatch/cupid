@@ -587,9 +587,9 @@ export default function ChatView({
       ro.observe(msgEl);
     }
 
-    window.visualViewport?.addEventListener('resize', syncViewportAndPin);
-    window.visualViewport?.addEventListener('scroll', syncViewportAndPin);
-    window.addEventListener('resize', syncViewportAndPin);
+    window.visualViewport?.addEventListener('resize', syncViewportAndPin, { passive: true });
+    window.visualViewport?.addEventListener('scroll', syncViewportAndPin, { passive: true });
+    window.addEventListener('resize', syncViewportAndPin, { passive: true });
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       ro?.disconnect();

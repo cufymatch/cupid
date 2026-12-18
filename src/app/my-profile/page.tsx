@@ -32,8 +32,11 @@ import {
   MapPin,
   Heart,
 } from 'lucide-react';
-import ImageCropper from '@/components/ImageCropper';
+import dynamic from 'next/dynamic';
+import ImageCropperType from '@/components/ImageCropper';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
+
+const ImageCropper = dynamic(() => import('@/components/ImageCropper'), { ssr: false }) as typeof ImageCropperType;
 
 const INTERESTS = [
   'Coffee dates', 'Hiking', 'Travel', 'Music', 'Movies', 'Cooking',

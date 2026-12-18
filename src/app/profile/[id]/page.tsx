@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
-import MatchModal from '@/components/MatchModal';
+
+const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
 import {
   MapPin,
   Briefcase,

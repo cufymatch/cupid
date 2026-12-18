@@ -21,6 +21,9 @@ if (fs.existsSync(envLocalPath)) {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const nextConfig = {
+  turbopack: {
+    root: __dirname,
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -63,6 +66,15 @@ const nextConfig = {
         ],
       },
       {
+        source: '/photos/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=2592000, immutable',
+          },
+        ],
+      },
+      {
         source: '/:path*.(png|jpg|jpeg|webp|svg|ico)',
         headers: [
           {
@@ -72,7 +84,7 @@ const nextConfig = {
         ],
       },
       {
-        source: '/((?!_next/static|_next/image|api|stickers).*)',
+        source: '/((?!_next/static|_next/image|api|stickers|photos).*)',
         headers: [
           {
             key: 'Cache-Control',

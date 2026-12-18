@@ -1,13 +1,15 @@
 'use client';
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
 import { supabase, clearClientSessionCache, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import { fetchWithSwr } from '@/lib/swrCache';
-import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 import SmoothImage from '@/components/SmoothImage';
+
+const ProfilePreviewModal = dynamic(() => import('@/components/ProfilePreviewModal'), { ssr: false });
 
 type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches' | 'profile' };
 

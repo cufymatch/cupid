@@ -509,14 +509,20 @@ function CustomSelect({
         setIsOpen(false);
       }
     };
+    let rafId: number | null = null;
     const handleScroll = () => {
-      if (!buttonRef.current) return;
-      setDropdownStyle(computePosition());
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (!buttonRef.current) return;
+        setDropdownStyle(computePosition());
+      });
     };
     document.addEventListener('mousedown', handleClose);
-    window.addEventListener('scroll', handleScroll, true);
-    window.addEventListener('resize', handleScroll);
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       document.removeEventListener('mousedown', handleClose);
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleScroll);

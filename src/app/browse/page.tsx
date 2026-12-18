@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
 import { fetchWithSwr, getSwrEntry, setSwrEntry, invalidateSwrPrefix } from '@/lib/swrCache';
@@ -8,12 +9,14 @@ import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
 import CupidSplash from '@/components/CupidSplash';
 import { BrowseSkeleton } from '@/components/AppSkeletons';
-import MatchModal from '@/components/MatchModal';
-import PreferencesModal, { PreferencesFilters } from '@/components/PreferencesModal';
-import EliteLikeTutorialModal from '@/components/EliteLikeTutorialModal';
+import type { PreferencesFilters } from '@/components/PreferencesModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
+
+const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
+const PreferencesModal = dynamic(() => import('@/components/PreferencesModal'), { ssr: false });
+const EliteLikeTutorialModal = dynamic(() => import('@/components/EliteLikeTutorialModal'), { ssr: false });
 
 function CupidHeartIcon({ size = 26 }: { size?: number }) {
   return (
@@ -1363,21 +1366,21 @@ export default function BrowsePage() {
 
                 {/* Photo 4 */}
                 {p.photos?.length > 3 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
                     <SmoothImage src={getPhoto(p, 3)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 5 */}
                 {p.photos?.length > 4 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
                     <SmoothImage src={getPhoto(p, 4)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
 
                 {/* Photo 6 */}
                 {p.photos?.length > 5 && (
-                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1' }}>
+                  <div style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: 460, borderRadius: 24, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.06)', background: '#EFE9E1', contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}>
                     <SmoothImage src={getPhoto(p, 5)} alt="" loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover',display:'block' }} />
                   </div>
                 )}
