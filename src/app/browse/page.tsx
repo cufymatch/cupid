@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isProfileComplete, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import { fetchWithSwr, getSwrEntry, setSwrEntry, invalidateSwrPrefix } from '@/lib/swrCache';
 import toast from 'react-hot-toast';
 import { showCupidAlert } from '@/lib/alerts';
 import { Heart, X, User, MapPin, Briefcase, ChevronLeft, ChevronRight, SlidersHorizontal, RefreshCw, GraduationCap, ShieldCheck, Flame, Sparkles, Star, Zap } from 'lucide-react';
@@ -352,26 +353,51 @@ export default function BrowsePage() {
         setMyId(user.id);
         setAuthVerified(true);
 
-        const cachedFilters = sessionStorage.getItem('cupid_browse_filters');
+        const cachedFilters = readPersistedCache('cupid_browse_filters');
         const activeFilters = cachedFilters ? JSON.parse(cachedFilters) : DF;
         setFilters(activeFilters);
+        const filterKey = JSON.stringify(activeFilters);
+        const browseCacheKey = `browse:${user.id}:${filterKey}`;
+        const cachedBrowseSwr = getSwrEntry<{ me: any; likedIds: string[]; rawProfiles: any[] }>(browseCacheKey, 60_000);
 
-        // Build the query for fresh profiles
-        let q = supabase.from('profiles').select('*').eq('status', 'approved').neq('id', user.id);
-        if (activeFilters.gender)      q = q.eq('gender', activeFilters.gender);
-        if (activeFilters.city)        q = q.ilike('city', `%${activeFilters.city}%`);
-        if (activeFilters.looking_for) q = q.eq('looking_for', activeFilters.looking_for);
-        if (activeFilters.minAge)      q = q.gte('age', parseInt(activeFilters.minAge));
-        if (activeFilters.maxAge)      q = q.lte('age', parseInt(activeFilters.maxAge));
+        const [me, browsePayload] = await Promise.all([
+          fetchWithSwr(
+            `me:${user.id}`,
+            async () => {
+              const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+              return data;
+            },
+            { staleTimeMs: 60_000 }
+          ),
+          fetchWithSwr(
+            browseCacheKey,
+            async () => {
+              let q = supabase.from('profiles').select('*').eq('status', 'approved').neq('id', user.id);
+              if (activeFilters.gender)      q = q.eq('gender', activeFilters.gender);
+              if (activeFilters.city)        q = q.ilike('city', `%${activeFilters.city}%`);
+              if (activeFilters.looking_for) q = q.eq('looking_for', activeFilters.looking_for);
+              if (activeFilters.minAge)      q = q.gte('age', parseInt(activeFilters.minAge));
+              if (activeFilters.maxAge)      q = q.lte('age', parseInt(activeFilters.maxAge));
 
-        // Fetch independent user profiles, user likes and discovery candidates in parallel
-        const [meRes, likesRes, profilesRes] = await Promise.all([
-          supabase.from('profiles').select('*').eq('id', user.id).single(),
-          supabase.from('likes').select('to_user_id').eq('from_user_id', user.id),
-          q.order('created_at', { ascending: false })
+              const [likesRes, profilesRes] = await Promise.all([
+                supabase.from('likes').select('to_user_id').eq('from_user_id', user.id),
+                q.order('created_at', { ascending: false })
+              ]);
+              return {
+                me: null,
+                likedIds: (likesRes.data || []).map((l: any) => l.to_user_id),
+                rawProfiles: profilesRes.data || [],
+              };
+            },
+            { staleTimeMs: 60_000 }
+          )
         ]);
 
-        const me = meRes.data;
+        const likesRes = { data: browsePayload.likedIds.map((id: string) => ({ to_user_id: id })) };
+        const profilesRes = { data: browsePayload.rawProfiles };
+        if (cachedBrowseSwr.isFresh && profiles.length > 0 && myProfile) {
+          setLoading(false);
+        }
         if (!me || !isProfileComplete(me)) { router.replace('/signup'); return; }
         setMyProfile(me);
         if (isPlanExpired(me)) {
@@ -547,8 +573,14 @@ export default function BrowsePage() {
   const load = async (uid: string, likedSet: Set<string>, f: Filters, useCache = false, me: any = null) => {
     let activeMe = me;
     if (!activeMe && uid) {
-      const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
-      activeMe = data;
+      activeMe = await fetchWithSwr(
+        `me:${uid}`,
+        async () => {
+          const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+          return data;
+        },
+        { staleTimeMs: 60_000 }
+      );
     }
     const myPref = getInterestedIn(activeMe);
 
@@ -580,17 +612,23 @@ export default function BrowsePage() {
       return true;
     });
 
+    setSwrEntry(`browse:${uid}:${JSON.stringify(f)}`, {
+      me: null,
+      likedIds: Array.from(likedSet),
+      rawProfiles: data || [],
+    });
+
     setProfiles(filtered);
 
     // Restore index position based on previously viewed profile ID
     let targetIdx = 0;
-    const currentId = sessionStorage.getItem('cupid_browse_current_id');
+    const currentId = readPersistedCache('cupid_browse_current_id');
     if (useCache && currentId) {
       const idxFromId = filtered.findIndex((p: any) => p.id === currentId);
       if (idxFromId !== -1) {
         targetIdx = idxFromId;
       } else {
-        const cachedIdx = sessionStorage.getItem('cupid_browse_idx');
+        const cachedIdx = readPersistedCache('cupid_browse_idx');
         const parsedIdx = cachedIdx ? parseInt(cachedIdx) : 0;
         if (parsedIdx < filtered.length) {
           targetIdx = parsedIdx;
@@ -617,9 +655,18 @@ export default function BrowsePage() {
 
   const performLikeAction = async (p: any) => {
     if (!p) return;
+    const prevLiked = new Set(liked);
+    setLiked((prev) => {
+      const nextSet = new Set(prev);
+      nextSet.add(p.id);
+      return nextSet;
+    });
+    invalidateSwrPrefix(`browse:${myId}:`);
+    invalidateSwrPrefix(`matches:${myId}`);
     try {
       const { error: likeErr } = await supabase.from('likes').insert({ from_user_id: myId, to_user_id: p.id });
       if (likeErr) {
+        setLiked(prevLiked);
         console.error('Like insertion error:', likeErr);
         toast.error(`Like failed: ${likeErr.message}`);
         return;

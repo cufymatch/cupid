@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
+import { invalidateSwrPrefix } from '@/lib/swrCache';
 
 let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 if (!supabaseUrl.startsWith('http://') && !supabaseUrl.startsWith('https://')) {
@@ -140,6 +141,7 @@ export function writePersistedCache(key: string, value: string): void {
 /** Clears cached profile/browse/matches session data without resetting native login state. */
 export function invalidateUserDataCaches(): void {
   if (typeof window === 'undefined') return;
+  invalidateSwrPrefix();
   try {
     CACHE_KEYS.filter((k) => k !== 'cupid_browse_filters').forEach((k) => {
       window.sessionStorage.removeItem(k);
@@ -171,6 +173,7 @@ export function hasStoredSession(): boolean {
 /** Clears cached authenticated view state and resets native Android last-visited route. */
 export function clearClientSessionCache(): void {
   if (typeof window === 'undefined') return;
+  invalidateSwrPrefix();
   try {
     CACHE_KEYS.forEach((k) => {
       window.sessionStorage.removeItem(k);

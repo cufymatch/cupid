@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import { fetchWithSwr, setSwrEntry } from '@/lib/swrCache';
 import { ProfileSkeleton } from '@/components/AppSkeletons';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
 import toast from 'react-hot-toast';
@@ -194,7 +195,14 @@ export default function MyProfilePage() {
           router.replace('/login');
           return;
         }
-        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        const data = await fetchWithSwr(
+          `me:${user.id}`,
+          async () => {
+            const { data: p } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+            return p;
+          },
+          { staleTimeMs: 60_000 }
+        );
         if (!data) { router.push('/signup'); return; }
         if (data.status === 'rejected') {
           router.push('/pending');
@@ -311,11 +319,14 @@ export default function MyProfilePage() {
       toast.error('Failed to save profile');
     } else {
       toast.success('Profile updated successfully!');
-      sessionStorage.setItem('cupid_my_profile_data', JSON.stringify({
+      const savedProfile = {
         ...profile,
         ...updatePayload,
         prompts: updatePayload.prompts,
-      }));
+      };
+      setSwrEntry(`me:${profile.id}`, savedProfile);
+      writePersistedCache('cupid_my_profile_data', JSON.stringify(savedProfile));
+      writePersistedCache('cupid_nav_profile', JSON.stringify(savedProfile));
     }
     setSaving(false);
   };

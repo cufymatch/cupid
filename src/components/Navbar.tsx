@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Heart, MessageCircle, Settings, User, LogOut, SlidersHorizontal, Bell } from 'lucide-react';
 import { supabase, clearClientSessionCache, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import { fetchWithSwr } from '@/lib/swrCache';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ThemeColor from '@/components/ThemeColor';
 import SmoothImage from '@/components/SmoothImage';
@@ -71,13 +72,20 @@ export default function Navbar({ active }: NavProps) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Fetch user profile for top avatar and preview
+      // Fetch user profile for top avatar and preview (shared SWR cache — deduplicated across tabs)
       try {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
+        const profile = await fetchWithSwr(
+          `me:${user.id}`,
+          async () => {
+            const { data } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', user.id)
+              .maybeSingle();
+            return data;
+          },
+          { staleTimeMs: 60_000 }
+        );
         if (profile) {
           setMyProfile(profile);
           writePersistedCache('cupid_nav_profile', JSON.stringify(profile));

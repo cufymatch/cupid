@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, hasStoredSession, clearClientSessionCache, invalidateUserDataCaches, isPlanExpired, readPersistedCache, writePersistedCache } from '@/lib/supabase';
+import { fetchWithSwr, invalidateSwrPrefix } from '@/lib/swrCache';
 import CupidSplash from '@/components/CupidSplash';
 import { MatchesSkeleton } from '@/components/AppSkeletons';
 import MatchModal from '@/components/MatchModal';
@@ -91,7 +92,7 @@ export default function MatchesPage() {
   const myUserIdRef = useRef<string>('');
   const myMatchIdsRef = useRef<Set<string>>(new Set());
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
     try {
       let sessionUser = null;
       try {
@@ -115,84 +116,99 @@ export default function MatchesPage() {
       setMyId(user.id);
       setAuthVerified(true);
 
-      // Run independent user profile & initial checks in parallel with core matches/likes data
-      const [meRes, matchesRes, likesRes] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', user.id).single(),
-        supabase.from('matches').select('*').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`).order('created_at', { ascending: false }),
-        supabase.from('likes').select('*').eq('to_user_id', user.id).order('created_at', { ascending: false }),
-      ]);
+      const result = await fetchWithSwr(
+        `matches:${user.id}`,
+        async () => {
+          const [me, matchesRes, likesRes] = await Promise.all([
+            fetchWithSwr(
+              `me:${user.id}`,
+              async () => {
+                const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+                return data;
+              },
+              { staleTimeMs: 60_000, force }
+            ),
+            supabase.from('matches').select('*').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`).order('created_at', { ascending: false }),
+            supabase.from('likes').select('*').eq('to_user_id', user.id).order('created_at', { ascending: false }),
+          ]);
 
-      const me = meRes.data;
-      if (!me) { router.replace('/signup'); return; }
-      setMyProfile(me);
+          if (!me) return { missingProfile: true } as any;
+          if (isPlanExpired(me)) return { expired: true } as any;
+          if (me.status !== 'approved') return { pending: true } as any;
 
-      if (isPlanExpired(me)) {
+          const rawMatches = matchesRes.data || [];
+          const rawLikes = likesRes.data || [];
+          const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
+          const likerIds = rawLikes.map((l: any) => l.from_user_id);
+          const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
+          const matchIds = rawMatches.map((m: any) => m.id);
+
+          const msgFetchLimit = Math.max(120, matchIds.length * 20);
+          const [latestMsgsRes, unreadRes, profilesRes] = await Promise.all([
+            matchIds.length > 0
+              ? supabase.from('messages').select('*').in('match_id', matchIds).order('created_at', { ascending: false }).limit(msgFetchLimit)
+              : Promise.resolve({ data: [] }),
+            matchIds.length > 0
+              ? supabase.from('messages').select('match_id, id').in('match_id', matchIds).neq('sender_id', user.id).eq('read', false)
+              : Promise.resolve({ data: [] }),
+            allUserIds.length > 0
+              ? supabase.from('profiles').select('id, full_name, age, gender, city, occupation, photos, bio, prompts').in('id', allUserIds)
+              : Promise.resolve({ data: [] })
+          ]);
+
+          const unreadCounts: { [key: string]: number } = {};
+          (unreadRes.data || []).forEach((msg: any) => {
+            unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
+          });
+
+          const latestMessagesMap: { [key: string]: any } = {};
+          const byMatchDesc: { [key: string]: any[] } = {};
+          (latestMsgsRes.data || []).forEach((msg: any) => {
+            if (!latestMessagesMap[msg.match_id]) latestMessagesMap[msg.match_id] = msg;
+            if (!byMatchDesc[msg.match_id]) byMatchDesc[msg.match_id] = [];
+            if (byMatchDesc[msg.match_id].length < 40) byMatchDesc[msg.match_id].push(msg);
+          });
+
+          const profilesMap: { [key: string]: any } = {};
+          (profilesRes.data || []).forEach((p: any) => {
+            profilesMap[p.id] = p;
+          });
+
+          return {
+            me,
+            matchIds,
+            rawMatches,
+            rawLikes,
+            unreadCounts,
+            latestMessagesMap,
+            byMatchDesc,
+            profilesMap,
+          };
+        },
+        { staleTimeMs: 60_000, force }
+      );
+
+      if (result?.missingProfile) { router.replace('/signup'); return; }
+      if (result?.expired) {
         invalidateUserDataCaches();
         toast.error('Your membership has expired! Renew your plan to view your matches and likes.');
         router.replace('/payment');
         return;
       }
-      if (me.status !== 'approved') {
+      if (result?.pending) {
         invalidateUserDataCaches();
         router.replace('/pending');
         return;
       }
 
-      const rawMatches = matchesRes.data || [];
-      const rawLikes = likesRes.data || [];
-
-      // Gather all partner and liker IDs
-      const partnerIds = rawMatches.map((m: any) => m.user1_id === user.id ? m.user2_id : m.user1_id);
-      const likerIds = rawLikes.map((l: any) => l.from_user_id);
-      const allUserIds = Array.from(new Set([...partnerIds, ...likerIds]));
-      const matchIds = rawMatches.map((m: any) => m.id);
+      const { me, matchIds, rawMatches, rawLikes, unreadCounts, latestMessagesMap, byMatchDesc, profilesMap } = result;
+      setMyProfile(me);
       myMatchIdsRef.current = new Set(matchIds);
 
-      // Fetch latest messages, unread counts accurately per match, and profiles in parallel
-      const msgFetchLimit = Math.max(120, matchIds.length * 20);
-      const [latestMsgsRes, unreadRes, profilesRes] = await Promise.all([
-        matchIds.length > 0
-          ? supabase.from('messages').select('*').in('match_id', matchIds).order('created_at', { ascending: false }).limit(msgFetchLimit)
-          : Promise.resolve({ data: [] }),
-        matchIds.length > 0
-          ? supabase.from('messages').select('match_id, id').in('match_id', matchIds).neq('sender_id', user.id).eq('read', false)
-          : Promise.resolve({ data: [] }),
-        allUserIds.length > 0
-          ? supabase.from('profiles').select('id, full_name, age, gender, city, occupation, photos, bio, prompts').in('id', allUserIds)
-          : Promise.resolve({ data: [] })
-      ]);
-
-      const unreadMessages = unreadRes.data || [];
-      const unreadCounts: { [key: string]: number } = {};
-      unreadMessages.forEach((msg: any) => {
-        unreadCounts[msg.match_id] = (unreadCounts[msg.match_id] || 0) + 1;
-      });
-
-      const latestMsgs = latestMsgsRes.data || [];
-      const profilesData = profilesRes.data || [];
-
-      const latestMessagesMap: { [key: string]: any } = {};
-      const byMatchDesc: { [key: string]: any[] } = {};
-      latestMsgs.forEach((msg: any) => {
-        if (!latestMessagesMap[msg.match_id]) {
-          latestMessagesMap[msg.match_id] = msg;
-        }
-        if (!byMatchDesc[msg.match_id]) {
-          byMatchDesc[msg.match_id] = [];
-        }
-        if (byMatchDesc[msg.match_id].length < 40) {
-          byMatchDesc[msg.match_id].push(msg);
-        }
-      });
       Object.keys(byMatchDesc).forEach((id) => {
         byMatchDesc[id].reverse();
       });
       prefetchedMessagesMapRef.current = byMatchDesc;
-
-      const profilesMap: { [key: string]: any } = {};
-      profilesData.forEach((p: any) => {
-        profilesMap[p.id] = p;
-      });
 
       const openChatId = activeChatMatchRef.current?.id;
       const enrichedMatches = rawMatches.map((m: any) => {
@@ -416,19 +432,19 @@ export default function MatchesPage() {
       }
     }
 
-    const scheduleLoadData = () => {
+    const scheduleLoadData = (force = true) => {
       const now = Date.now();
       const elapsed = now - lastLoadTimeRef.current;
       if (elapsed >= 3500 && !loadThrottleTimerRef.current) {
         lastLoadTimeRef.current = now;
-        loadData();
+        loadData(force);
         return;
       }
       if (!loadThrottleTimerRef.current) {
         loadThrottleTimerRef.current = setTimeout(() => {
           loadThrottleTimerRef.current = null;
           lastLoadTimeRef.current = Date.now();
-          loadData();
+          loadData(force);
         }, Math.max(500, 3500 - elapsed));
       }
     };
@@ -521,16 +537,16 @@ export default function MatchesPage() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Periodic gentle refresh every 45 seconds (only while tab/app is visible)
+    // Periodic gentle refresh every 60 seconds (only while tab/app is visible, respecting SWR staleTime)
     const intervalTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        scheduleLoadData();
+        scheduleLoadData(false);
       }
-    }, 45000);
+    }, 60000);
 
-    // 2. Fetch fresh data in the background
+    // 2. Load from SWR in-memory cache if < 60s fresh (0 redundant queries on tab switch!), else refresh silently
     lastLoadTimeRef.current = Date.now();
-    loadData();
+    loadData(false);
 
     const dbSub = supabase
       .channel('matches-db-changes')
@@ -582,6 +598,8 @@ export default function MatchesPage() {
 
   const handleLikeBack = async (profile: any) => {
     if (matchingProfileId) return;
+    const prevLikesSnapshot = likesYou;
+    const prevMatchesSnapshot = matches;
     setMatchingProfileId(profile.id);
     setMatchAnimPhase('orange_down');
 
@@ -591,9 +609,10 @@ export default function MatchesPage() {
     }, 320);
 
     // Parallel database match creation
-    const matchPromise = (async () => {
+    const matchPromise = (async (): Promise<{ ok: boolean; matchId: string | null }> => {
       try {
-        await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
+        const { error: likeErr } = await supabase.from('likes').insert({ from_user_id: myId, to_user_id: profile.id });
+        if (likeErr && !likeErr.message?.includes('duplicate')) throw likeErr;
         const { data: matchData, error: matchError } = await supabase
           .from('matches')
           .insert({ user1_id: myId, user2_id: profile.id })
@@ -602,6 +621,7 @@ export default function MatchesPage() {
         if (matchError) throw matchError;
 
         const newMatchId = matchData?.id || null;
+        invalidateSwrPrefix(`matches:${myId}`);
 
         // Trigger Match push notification
         fetch('/api/push-notify', {
@@ -616,16 +636,24 @@ export default function MatchesPage() {
           })
         }).catch(err => console.error('Error triggering match push:', err));
 
-        return newMatchId;
+        return { ok: true, matchId: newMatchId };
       } catch (err: any) {
         console.error('Match creation error:', err);
-        return null;
+        return { ok: false, matchId: null };
       }
     })();
 
     // Exactly 1.5 seconds cinematic transition
     setTimeout(async () => {
-      const newMatchId = await matchPromise;
+      const { ok, matchId: newMatchId } = await matchPromise;
+      if (!ok) {
+        setLikesYou(prevLikesSnapshot);
+        setMatches(prevMatchesSnapshot);
+        setMatchingProfileId(null);
+        setMatchAnimPhase('idle');
+        toast.error('Could not complete match. Please try again.');
+        return;
+      }
 
       // 1. Remove from likesYou list
       setLikesYou(prev => prev.filter(p => p.id !== profile.id));
@@ -645,11 +673,11 @@ export default function MatchesPage() {
         return [newMatchItem, ...filtered];
       });
 
-      // Update sessionStorage cache
+      // Update persisted cache
       try {
-        const cached = sessionStorage.getItem('cupid_matches_data');
+        const cached = readPersistedCache('cupid_matches_data');
         const parsed = cached ? JSON.parse(cached) : {};
-        sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+        writePersistedCache('cupid_matches_data', JSON.stringify({
           ...parsed,
           matches: [newMatchItem, ...(parsed.matches || []).filter((m: any) => m.other?.id !== profile.id)],
           likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profile.id),
@@ -668,19 +696,25 @@ export default function MatchesPage() {
   };
 
   const handleSkipLike = (profileId: string) => {
+    const prevLikesSnapshot = likesYou;
     // 1. Immediately trigger smooth exit animation
     setPassingProfileIds(prev => (prev.includes(profileId) ? prev : [...prev, profileId]));
 
-    // 2. Background database deletion (silent, non-blocking)
+    // 2. Background database deletion with rollback on failure
     (async () => {
       try {
-        await supabase
+        const { error } = await supabase
           .from('likes')
           .delete()
           .eq('from_user_id', profileId)
           .eq('to_user_id', myId);
+        if (error) throw error;
+        invalidateSwrPrefix(`matches:${myId}`);
       } catch (err) {
         console.error('Error removing like in background:', err);
+        setLikesYou(prevLikesSnapshot);
+        setPassingProfileIds(prev => prev.filter(id => id !== profileId));
+        toast.error('Could not pass right now. Please try again.');
       }
     })();
 
@@ -690,10 +724,10 @@ export default function MatchesPage() {
       setPassingProfileIds(prev => prev.filter(id => id !== profileId));
 
       try {
-        const cached = sessionStorage.getItem('cupid_matches_data');
+        const cached = readPersistedCache('cupid_matches_data');
         if (cached) {
           const parsed = JSON.parse(cached);
-          sessionStorage.setItem('cupid_matches_data', JSON.stringify({
+          writePersistedCache('cupid_matches_data', JSON.stringify({
             ...parsed,
             likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profileId),
           }));
