@@ -622,6 +622,10 @@ export default function SignupPage() {
   const handleGoogleSignIn = async () => {
     try {
       setGoogleLoading(true);
+      try {
+        clearClientSessionCache();
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch {}
       const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -658,7 +662,15 @@ export default function SignupPage() {
 
     const checkExistingUser = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        let user = null;
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          user = session?.user ?? null;
+        } catch {}
+        if (!user) {
+          const { data: { user: u } } = await supabase.auth.getUser();
+          user = u ?? null;
+        }
         if (user) {
           const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
           if (profile && isProfileComplete(profile)) {
@@ -746,7 +758,7 @@ export default function SignupPage() {
                 instagram_id: instagramPrompt
               }));
 
-              setStep(1);
+              setStep(0);
             }
           } else {
             // New Google/OAuth user OR incomplete trigger skeleton row: prefill email & full name and start cleanly on Step 0 (phone)
@@ -1218,8 +1230,12 @@ export default function SignupPage() {
   const handleSwitchAccount = async () => {
     try {
       clearClientSessionCache();
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
     } catch {}
+    if (typeof window !== 'undefined') {
+      window.location.replace('/login');
+      return;
+    }
     setIsOAuthUser(false);
     setSignupEmailOrPhone('');
     setForm(p => ({ ...p, email: '', full_name: '', phone: '' }));
@@ -1233,13 +1249,16 @@ export default function SignupPage() {
     } else if (step > 0) {
       setStep(s => s - 1);
     } else {
-      // Leaving signup before completing profile: sign out any incomplete OAuth session so user isn't trapped back here
       if (isOAuthUser) {
         try {
           clearClientSessionCache();
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: 'local' });
         } catch {}
-        router.replace('/login');
+        if (typeof window !== 'undefined') {
+          window.location.replace('/login');
+        } else {
+          router.replace('/login');
+        }
       } else {
         router.replace('/');
       }
@@ -1432,25 +1451,16 @@ export default function SignupPage() {
               {/* Step 1 — Create a password */}
               {step === 1 && (
                 <div className="flex flex-col gap-6">
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  >
+                  <div>
                     <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                       Create a<br />password
                     </h1>
                     <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
                       Set a secure password so you can easily sign back in anytime.
                     </p>
-                  </motion.div>
+                  </div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-col gap-4 mt-1"
-                  >
+                  <div className="flex flex-col gap-4 mt-1">
                     <div>
                       <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                         Password <span className="text-[#FF6A39]">*</span>
@@ -1501,7 +1511,16 @@ export default function SignupPage() {
                         className="w-full h-[54px] px-5 rounded-2xl bg-white/80 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-all outline-none shadow-xs"
                       />
                     </div>
-                  </motion.div>
+                    <div className="text-center pt-1">
+                      <button
+                        type="button"
+                        onClick={handleSwitchAccount}
+                        className="text-xs font-extrabold text-[#FF5A26] hover:underline cursor-pointer"
+                      >
+                        Already have an account? Log In / Switch Email
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 

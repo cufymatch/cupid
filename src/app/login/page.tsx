@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase, isProfileComplete } from '@/lib/supabase';
+import { supabase, isProfileComplete, clearClientSessionCache } from '@/lib/supabase';
 import { fetchAppConfig } from '@/lib/config';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -151,7 +151,12 @@ export default function LoginPage() {
       } catch (e) {}
     };
     checkAuth();
-    return () => { mounted = false; };
+    const onPageShow = () => setGoogleLoading(false);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      mounted = false;
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -243,6 +248,10 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     try {
       setGoogleLoading(true);
+      try {
+        clearClientSessionCache();
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch {}
       const redirectOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://cupidswipe.in';
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
