@@ -216,8 +216,8 @@ export default function MyProfilePage() {
     } catch { }
     setAuthVerified(true);
 
-    // 1. Instantly load from persisted cache so Settings/Profile shows immediately on cold open
-    if (cachedProfile) {
+    // 1. Only hydrate from cache if state wasn't already synchronously seeded (avoids double render flicker)
+    if (cachedProfile && !profile) {
       try {
         const parsed = JSON.parse(cachedProfile);
         if (parsed) {
@@ -262,8 +262,12 @@ export default function MyProfilePage() {
           ...data,
           interested_in: data.interested_in || fallbackInterested,
         };
-        setProfile(enrichedProfile);
-        writePersistedCache('cupid_my_profile_data', JSON.stringify(enrichedProfile));
+        const nextJson = JSON.stringify(enrichedProfile);
+        setProfile((prev: any) => {
+          if (prev && JSON.stringify(prev) === nextJson) return prev;
+          return enrichedProfile;
+        });
+        writePersistedCache('cupid_my_profile_data', nextJson);
         (enrichedProfile.photos || []).forEach((u: string) => {
           if (u) preloadDecodedImage(u);
         });
@@ -675,11 +679,12 @@ export default function MyProfilePage() {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       fontFamily: 'Plus Jakarta Sans, sans-serif',
       position: 'relative',
       background: '#FAF8F5',
       paddingBottom: 110,
+      overscrollBehaviorY: 'none',
     }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={2} />
@@ -1354,6 +1359,7 @@ export default function MyProfilePage() {
                           <SmoothImage
                             src={url}
                             alt=""
+                            loading={slotIdx < 3 ? 'eager' : 'lazy'}
                             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                           />
                           {/* Top-Right Circular X button */}

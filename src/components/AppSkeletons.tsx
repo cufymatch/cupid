@@ -105,7 +105,7 @@ export function MatchesSkeleton({ mode = 'chats' }: { mode?: 'chats' | 'likes' }
 
 export function ProfileSkeleton() {
   return (
-    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FAF8F5', paddingBottom: 110 }}>
+    <div style={{ minHeight: '100dvh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FAF8F5', paddingBottom: 110, overscrollBehaviorY: 'none' }}>
       <QuestionPhotoBackground currentStep={2} />
       <div style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 48, marginBottom: 12 }}>
@@ -135,7 +135,7 @@ export function ProfileSkeleton() {
 
 export function ProfileDetailSkeleton() {
   return (
-    <div style={{ minHeight: '100vh', background: '#FAF7F2', padding: '16px 16px 100px' }}>
+    <div style={{ minHeight: '100dvh', background: '#FAF7F2', padding: '16px 16px 100px', overscrollBehaviorY: 'none' }}>
       <div style={{ maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44 }}>
           <div className="skeleton" style={{ width: 38, height: 38, borderRadius: '50%' }} />

@@ -51,8 +51,10 @@ export default function ProfileViewPage() {
   };
 
   useEffect(() => {
+    let active = true;
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
       if (!user) {
         router.push('/login');
         return;
@@ -65,23 +67,26 @@ export default function ProfileViewPage() {
         supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
         supabase.from('profiles').select('*').eq('id', profileId).single(),
       ]);
+      if (!active) return;
       setMyProfile(meData);
       setProfile(pData);
 
       if (user.id) {
-        const { data: like } = await supabase
-          .from('likes')
-          .select('id')
-          .eq('from_user_id', user.id)
-          .eq('to_user_id', profileId)
-          .maybeSingle();
+        const [{ data: like }, { data: match }] = await Promise.all([
+          supabase
+            .from('likes')
+            .select('id')
+            .eq('from_user_id', user.id)
+            .eq('to_user_id', profileId)
+            .maybeSingle(),
+          supabase
+            .from('matches')
+            .select('id')
+            .or(`and(user1_id.eq.${user.id},user2_id.eq.${profileId}),and(user1_id.eq.${profileId},user2_id.eq.${user.id})`)
+            .maybeSingle(),
+        ]);
+        if (!active) return;
         setAlreadyLiked(!!like);
-
-        const { data: match } = await supabase
-          .from('matches')
-          .select('id')
-          .or(`and(user1_id.eq.${user.id},user2_id.eq.${profileId}),and(user1_id.eq.${profileId},user2_id.eq.${user.id})`)
-          .maybeSingle();
         if (match) {
           setIsMatch(true);
           setMatchId(match.id);
@@ -89,6 +94,9 @@ export default function ProfileViewPage() {
       }
     };
     init();
+    return () => {
+      active = false;
+    };
   }, [profileId, router]);
 
   const handleLike = async () => {
@@ -196,12 +204,13 @@ export default function ProfileViewPage() {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       backgroundColor: '#FAF7F2',
       position: 'relative',
       fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       color: '#181716',
       overflowX: 'hidden',
+      overscrollBehaviorY: 'none',
     }}>
       {/* ── Bespoke AI-Generated Wallpaper Background Texture ── */}
       <div style={{

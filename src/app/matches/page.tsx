@@ -65,6 +65,38 @@ type ChatRowItemProps = {
   onPreview: (other: any) => void;
 };
 
+const getDismissedLikesKey = (uid: string) => `cupid_dismissed_likes_${uid}`;
+
+const readDismissedLikeIds = (uid: string): Set<string> => {
+  if (typeof window === 'undefined' || !uid) return new Set();
+  try {
+    const raw = window.localStorage.getItem(getDismissedLikesKey(uid));
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.filter((x) => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+const saveDismissedLikeId = (uid: string, profileId: string): void => {
+  if (typeof window === 'undefined' || !uid || !profileId) return;
+  try {
+    const set = readDismissedLikeIds(uid);
+    set.add(profileId);
+    window.localStorage.setItem(getDismissedLikesKey(uid), JSON.stringify(Array.from(set)));
+  } catch {}
+};
+
+const removeDismissedLikeId = (uid: string, profileId: string): void => {
+  if (typeof window === 'undefined' || !uid || !profileId) return;
+  try {
+    const set = readDismissedLikeIds(uid);
+    if (!set.delete(profileId)) return;
+    window.localStorage.setItem(getDismissedLikesKey(uid), JSON.stringify(Array.from(set)));
+  } catch {}
+};
+
 const ChatRowItem = memo(function ChatRowItem({
   match,
   matchIdx,
@@ -293,6 +325,7 @@ export default function MatchesPage() {
   const prefetchedMessagesMapRef = useRef<{ [matchId: string]: any[] }>({});
   const myUserIdRef = useRef<string>('');
   const myMatchIdsRef = useRef<Set<string>>(new Set());
+  const dismissedLikeIdsRef = useRef<Set<string>>(new Set());
   const hasStaggeredChatsRef = useRef<boolean>(false);
   const hasStaggeredLikesRef = useRef<boolean>(false);
   const hasStaggeredMatchesGridRef = useRef<boolean>(false);
@@ -330,6 +363,8 @@ export default function MatchesPage() {
 
       const user = sessionUser;
       myUserIdRef.current = user.id;
+      const storedDismissed = readDismissedLikeIds(user.id);
+      storedDismissed.forEach((id) => dismissedLikeIdsRef.current.add(id));
       setMyId(user.id);
       setAuthVerified(true);
 
@@ -479,7 +514,7 @@ export default function MatchesPage() {
             elite_score: score,
           };
         })
-        .filter((u: any) => u && !matchedUserIds.has(u.id));
+        .filter((u: any) => u && !matchedUserIds.has(u.id) && !dismissedLikeIdsRef.current.has(u.id));
 
       // Sort: Highest Elite Like score to the VERY TOP! Then verified, then rest
       incomingLikesList.sort((a: any, b: any) => {
@@ -543,15 +578,18 @@ export default function MatchesPage() {
     const cached = readPersistedCache('cupid_matches_data');
     if (cached) {
       try {
-        const { matches: cachedMatches, likesYou: cachedLikes } = JSON.parse(cached);
+        const { myId: cachedMyId, matches: cachedMatches, likesYou: cachedLikes } = JSON.parse(cached);
+        const dismissed = cachedMyId ? readDismissedLikeIds(cachedMyId) : dismissedLikeIdsRef.current;
+        dismissed.forEach((id) => dismissedLikeIdsRef.current.add(id));
         if (cachedMatches || cachedLikes) {
           setMatches(cachedMatches || []);
-          setLikesYou(cachedLikes || []);
+          const filteredLikes = (cachedLikes || []).filter((p: any) => p && !dismissedLikeIdsRef.current.has(p.id));
+          setLikesYou(filteredLikes);
           setLoading(false);
           (cachedMatches || []).slice(0, 8).forEach((m: any) => {
             if (m.other?.photos?.[0]) preloadDecodedImage(m.other.photos[0]);
           });
-          (cachedLikes || []).slice(0, 8).forEach((p: any) => {
+          filteredLikes.slice(0, 8).forEach((p: any) => {
             if (p.photos?.[0]) preloadDecodedImage(p.photos[0]);
           });
         }
@@ -921,43 +959,53 @@ export default function MatchesPage() {
   };
 
   const handleSkipLike = (profileId: string) => {
-    const prevLikesSnapshot = likesYou;
-    // 1. Immediately trigger smooth exit animation
+    const activeUid = myId || myUserIdRef.current;
+    // 1. Immediately mark dismissed locally so refetches / tab switches never bring it back
+    dismissedLikeIdsRef.current.add(profileId);
+    if (activeUid) {
+      saveDismissedLikeId(activeUid, profileId);
+    }
+
+    // 2. Immediately trigger smooth exit animation & sync in-memory cache
     setPassingProfileIds(prev => (prev.includes(profileId) ? prev : [...prev, profileId]));
-
-    // 2. Background database deletion with rollback on failure
-    (async () => {
-      try {
-        const { error } = await supabase
-          .from('likes')
-          .delete()
-          .eq('from_user_id', profileId)
-          .eq('to_user_id', myId);
-        if (error) throw error;
-        invalidateSwrPrefix(`matches:${myId}`);
-      } catch (err) {
-        console.error('Error removing like in background:', err);
-        setLikesYou(prevLikesSnapshot);
-        setPassingProfileIds(prev => prev.filter(id => id !== profileId));
-        toast.error('Could not pass right now. Please try again.');
+    try {
+      const cached = readPersistedCache('cupid_matches_data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        writePersistedCache('cupid_matches_data', JSON.stringify({
+          ...parsed,
+          likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profileId),
+        }));
       }
-    })();
+    } catch {}
 
-    // 3. Smoothly remove card from state after animation finishes
+    // 3. Background database deletion (.select('id') detects silent 0-row RLS deletes)
+    if (activeUid) {
+      (async () => {
+        try {
+          const { data: deletedRows, error } = await supabase
+            .from('likes')
+            .delete()
+            .eq('from_user_id', profileId)
+            .eq('to_user_id', activeUid)
+            .select('id');
+          if (error) {
+            console.warn('Could not delete like row (kept dismissed locally):', error.message);
+          } else if (!deletedRows || deletedRows.length === 0) {
+            // Keep dismissed ID in local fallback so card never reappears even if RLS blocked delete
+            console.warn('Like delete affected 0 rows; persisted client-side dismiss fallback.');
+          }
+          invalidateSwrPrefix(`matches:${activeUid}`);
+        } catch (err) {
+          console.warn('Error removing like in background (kept dismissed locally):', err);
+        }
+      })();
+    }
+
+    // 4. Smoothly remove card from state after exit animation finishes
     setTimeout(() => {
       setLikesYou(prev => prev.filter(p => p.id !== profileId));
       setPassingProfileIds(prev => prev.filter(id => id !== profileId));
-
-      try {
-        const cached = readPersistedCache('cupid_matches_data');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          writePersistedCache('cupid_matches_data', JSON.stringify({
-            ...parsed,
-            likesYou: (parsed.likesYou || []).filter((p: any) => p.id !== profileId),
-          }));
-        }
-      } catch {}
     }, 320);
   };
 
