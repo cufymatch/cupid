@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, isPlanExpired as checkPlanExpired, invalidateUserDataCaches, readPersistedCache } from '@/lib/supabase';
 import { getSwrEntry, setSwrEntry } from '@/lib/swrCache';
@@ -258,12 +258,13 @@ export default function ChatView({
     };
   }, [matchId]);
 
-  /* scrollToBottom — with flex-direction: column-reverse, scrollTop = 0 IS the bottom! */
+  /* scrollToBottom — standard top-to-bottom scroller (no column-reverse Android Chrome lockups) */
   const scrollToBottom = useCallback((instant = false) => {
     const el = msgAreaRef.current;
     if (!el) return;
-    if (instant || Math.abs(el.scrollTop) < 400) {
-      el.scrollTop = 0;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (instant || distFromBottom < 400) {
+      el.scrollTop = el.scrollHeight;
     }
   }, []);
 
@@ -384,9 +385,7 @@ export default function ChatView({
         setLoading(false);
         setSwrEntry(`cupid_chat_msgs_${matchId}`, freshMsgs.slice(-120));
 
-        if (!didInitialScrollRef.current || isNearBottomRef.current) {
-          const el = msgAreaRef.current;
-          if (el) el.scrollTop = 0;
+        if (!didInitialScrollRef.current && msgAreaRef.current && freshMsgs.length === 0) {
           didInitialScrollRef.current = true;
           isNearBottomRef.current = true;
         }
@@ -510,7 +509,19 @@ export default function ChatView({
     };
   }, [isOverlay]);
 
-  /* ── Smooth bottom pinning on keyboard resize via ResizeObserver + interactive-widget=resizes-content ── */
+  /* ── Smooth bottom pinning before initial paint + on keyboard resize via ResizeObserver ── */
+  useLayoutEffect(() => {
+    const el = msgAreaRef.current;
+    if (!el) return;
+    if (!didInitialScrollRef.current && messages.length > 0) {
+      el.scrollTop = el.scrollHeight;
+      didInitialScrollRef.current = true;
+      isNearBottomRef.current = true;
+    } else if (isNearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, loading]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const msgEl = msgAreaRef.current;
@@ -520,7 +531,7 @@ export default function ChatView({
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => {
         if (isNearBottomRef.current && msgAreaRef.current) {
-          msgAreaRef.current.scrollTop = 0;
+          msgAreaRef.current.scrollTop = msgAreaRef.current.scrollHeight;
         }
       });
       ro.observe(msgEl);
@@ -953,10 +964,10 @@ export default function ChatView({
           overflow-y: auto !important;
           overflow-x: hidden !important;
           -webkit-overflow-scrolling: touch !important;
-          overscroll-behavior: contain;
+          overscroll-behavior-y: contain;
           touch-action: pan-y;
+          flex: 1 1 0%;
           min-height: 0;
-          will-change: scroll-position;
         }
         #chat-msgs::-webkit-scrollbar { display: none; }
         #chat-container {
@@ -964,7 +975,8 @@ export default function ChatView({
           inset: 0;
           z-index: 1000001;
           width: 100%;
-          height: 100%;
+          height: 100dvh;
+          max-height: 100dvh;
           display: flex;
           flex-direction: column;
           font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -1144,23 +1156,23 @@ export default function ChatView({
           </div>
         </div>
 
-        {/* ── Messages Area (column-reverse natively pins scrollTop = 0 at the bottom before first paint!) ── */}
+        {/* ── Messages Area (standard top-to-bottom flex column so Android Chrome upward scroll never locks on negative scrollTop) ── */}
         <ScreenScroll
           id="chat-msgs"
           scrollRef={msgAreaRef}
           onScroll={(e) => {
             const el = e.currentTarget;
-            isNearBottomRef.current = Math.abs(el.scrollTop) < 160;
+            isNearBottomRef.current = (el.scrollHeight - el.scrollTop - el.clientHeight) < 160;
           }}
           style={{
             position: 'relative',
             zIndex: 1,
-            flex: 1,
+            flex: '1 1 0%',
             minHeight: 0,
             width: '100%',
             padding: '16px 14px 10px',
             display: 'flex',
-            flexDirection: 'column-reverse',
+            flexDirection: 'column',
           }}
         >
           <div style={{
@@ -1168,9 +1180,8 @@ export default function ChatView({
             flexDirection: 'column',
             gap: 4,
             width: '100%',
-            minHeight: 'min-content',
-            marginBottom: 'auto',
-            marginTop: messages.length === 0 && !loading ? 'auto' : 0,
+            flexShrink: 0,
+            marginTop: 'auto',
           }}>
 
             {/* Loading skeleton (only if zero cached or prefetched messages) */}
@@ -1413,7 +1424,7 @@ export default function ChatView({
               if (isNearBottomRef.current && msgAreaRef.current) {
                 setTimeout(() => {
                   if (msgAreaRef.current && isNearBottomRef.current) {
-                    msgAreaRef.current.scrollTop = 0;
+                    msgAreaRef.current.scrollTop = msgAreaRef.current.scrollHeight;
                   }
                 }, 260);
               }

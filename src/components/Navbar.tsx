@@ -490,7 +490,7 @@ export default function Navbar({ active, children }: NavProps) {
       />
 
       {children && (
-        <div style={{ flex: '1 1 auto', minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
+        <div style={{ flex: '1 1 0%', minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
           {children}
         </div>
       )}
