@@ -111,18 +111,18 @@ export default function PendingPage() {
   }, [router]);
 
   if (checkingProfile) {
-    return <div className="min-h-screen bg-[#FCFAF6]" />;
+    return <div className="h-[100dvh] bg-[#FCFAF6]" />;
   }
 
   return (
-    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden select-none bg-[#FCFAF6] font-sans">
+    <div className="cupid-app-scroll relative flex flex-col justify-between select-none bg-[#FCFAF6] font-sans">
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified warm linen and ambient glow background */}
       <QuestionPhotoBackground currentStep={0} />
 
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6 py-8 sm:px-8 sm:py-10">
+      <div className="relative z-10 w-full max-w-md mx-auto min-h-[100dvh] flex flex-col justify-between px-6 py-8 sm:px-8 sm:py-10">
         
         {/* Top Brand Header */}
         <div className="w-full flex items-center justify-between mb-6">

@@ -319,6 +319,7 @@ export default function MatchesPage() {
   const activeChatMatchRef = useRef<any | null>(null);
   const isClosingChatRef = useRef<boolean>(false);
   const savedScrollYRef = useRef<number>(0);
+  const matchesScrollRef = useRef<HTMLDivElement>(null);
   const ignoreNextPopstateRef = useRef<boolean>(false);
   const loadThrottleTimerRef = useRef<any>(null);
   const lastLoadTimeRef = useRef<number>(0);
@@ -601,7 +602,7 @@ export default function MatchesPage() {
 
   const openChatOverlay = useCallback((match: any) => {
     if (activeChatMatchRef.current || isClosingChatRef.current) return;
-    savedScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+    savedScrollYRef.current = matchesScrollRef.current ? matchesScrollRef.current.scrollTop : 0;
 
     setMatches(prev => prev.map(m => m.id === match.id ? { ...m, unreadCount: 0 } : m));
 
@@ -633,8 +634,8 @@ export default function MatchesPage() {
     isClosingChatRef.current = true;
 
     // Restore original /matches scrollY behind the opaque sheet BEFORE sliding out
-    if (typeof window !== 'undefined') {
-      window.scrollTo(0, savedScrollYRef.current);
+    if (matchesScrollRef.current) {
+      matchesScrollRef.current.scrollTop = savedScrollYRef.current;
     }
 
     setIsClosingChat(true);
@@ -1034,7 +1035,7 @@ export default function MatchesPage() {
   }
 
   return (
-    <div style={{ minHeight: activeChatMatch ? 'calc(100vh + 80px)' : '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+    <div ref={matchesScrollRef} className="cupid-app-scroll" style={{ minHeight: activeChatMatch ? 'calc(100dvh + 80px)' : '100dvh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={1} />
       <style>{`

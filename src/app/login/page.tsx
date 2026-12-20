@@ -40,35 +40,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [logoClicks, setLogoClicks] = useState(0);
-  const [lockedBgHeight, setLockedBgHeight] = useState<number | null>(null);
   const [bgReady, setBgReady] = useState<boolean>(() => isImageDecoded('/photos/back2_opt.jpg'));
   const bgImgRef = useRef<HTMLImageElement | null>(null);
-  const lastWidthRef = useRef<number>(0);
-
-  // Lock background height so Android keyboard open/close (adjustResize) never rescales or wobbles the background photo
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    lastWidthRef.current = window.innerWidth;
-    setLockedBgHeight(window.innerHeight);
-
-    const handleResize = () => {
-      const currentWidth = window.innerWidth;
-      const currentHeight = window.innerHeight;
-      if (currentWidth !== lastWidthRef.current) {
-        lastWidthRef.current = currentWidth;
-        setLockedBgHeight(currentHeight);
-      } else {
-        setLockedBgHeight((prev) => (prev === null || currentHeight > prev ? currentHeight : prev));
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, []);
+  const lastLoginFocusRef = useRef<HTMLElement | null>(null);
 
   // Pre-decode login images off-thread before reveal so slow connections never tear
   useEffect(() => {
@@ -288,29 +262,29 @@ export default function LoginPage() {
   };
 
   const handleLoginFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
-    const tag = (e.target as HTMLElement)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') {
-      setTimeout(() => {
-        try {
-          (e.target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch {}
-      }, 260);
-    }
+    const el = e.target as HTMLElement | null;
+    const tag = el?.tagName;
+    if (!el || (tag !== 'INPUT' && tag !== 'TEXTAREA')) return;
+    if (lastLoginFocusRef.current === el) return;
+    lastLoginFocusRef.current = el;
+    window.requestAnimationFrame(() => {
+      try {
+        el.scrollIntoView({ block: 'nearest' });
+      } catch {}
+    });
   };
 
   return (
     <div
-      onFocusCapture={handleLoginFocusCapture}
-      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]"
+      className="onboarding-shell select-none bg-[#FCFAF6] relative"
     >
       <ThemeColor color="#FAF5EE" />
 
-      {/* Height-locked, GPU-composited blurred background artwork (immune to keyboard resize wobble) */}
-      <div className="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
+      {/* Height-locked, GPU-composited blurred background artwork */}
+      <div className="fixed inset-0 w-full h-[100dvh] pointer-events-none z-0 overflow-hidden">
         <div
-          className="absolute top-0 left-0 w-full overflow-hidden"
+          className="absolute inset-0 w-full h-full overflow-hidden"
           style={{
-            height: lockedBgHeight ? `${lockedBgHeight}px` : '100%',
             transform: 'translate3d(0,0,0)',
           }}
         >
@@ -343,12 +317,12 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Screen container: keeps full pre-keyboard height so opening keyboard scrolls cleanly without crushing footer */}
+      {/* Scrollable inner container (single scroller inside body) */}
       <div
-        className="w-full flex flex-col relative z-10"
-        style={{ minHeight: lockedBgHeight ? `${lockedBgHeight}px` : '100%' }}
+        onFocusCapture={handleLoginFocusCapture}
+        className="onboarding-scroll relative z-10 w-full"
       >
-        <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8">
+        <div className="w-full max-w-md mx-auto min-h-full flex flex-col justify-between py-6 sm:py-8">
           {/* Top Header with Back button and Centered Transparent Logo */}
           <div>
             <div className="relative flex items-center justify-center w-full pt-1 pb-4">

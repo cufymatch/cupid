@@ -550,7 +550,7 @@ export default function LandingPage() {
       </div>
 
       {/* Web Mode Render (Original Desktop-Optimized Website) */}
-      <div className={isAppMode ? "hidden" : "hidden md:block min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative"}>
+      <div className={isAppMode ? "hidden" : "hidden md:block min-h-[100dvh] mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative"}>
       <ThemeColor color="#FCFBF7" />
       
       

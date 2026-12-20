@@ -1032,7 +1032,7 @@ export default function ChatView({
 
       {/* Runway behind standalone chat route so SwipeRefreshLayout stays disabled */}
       {!isOverlay && (
-        <div style={{ height: 'calc(100vh + 100px)', width: '1px', pointerEvents: 'none', opacity: 0 }} aria-hidden="true" />
+        <div style={{ height: 'calc(100dvh + 100px)', width: '1px', pointerEvents: 'none', opacity: 0 }} aria-hidden="true" />
       )}
 
       <div

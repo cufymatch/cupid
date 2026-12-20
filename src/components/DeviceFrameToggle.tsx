@@ -53,7 +53,7 @@ export default function DeviceFrameToggle({ children }: DeviceFrameToggleProps) 
 
       {/* Conditional Phone Frame Wrapper */}
       {isFrameActive ? (
-        <div className="min-h-screen w-full bg-[#EFECE6] py-8 px-4 flex flex-col items-center justify-center">
+        <div className="min-h-[100dvh] w-full bg-[#EFECE6] py-8 px-4 flex flex-col items-center justify-center">
           {/* Top Label */}
           <div className="mb-4 flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-widest">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

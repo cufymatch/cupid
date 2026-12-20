@@ -156,7 +156,7 @@ export default function PreferencesModal({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12 }}
           transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
-          className="fixed inset-0 z-[10000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden"
+          className="fixed inset-0 h-[100dvh] z-[10000005] flex flex-col bg-[#FCFBF7] text-[#1C1917] font-sans overflow-hidden overscroll-none"
         >
           {/* ─── Top Sticky Header Bar with Sleek Back Arrow ─── */}
           <header className="w-full h-16 px-4 sm:px-6 border-b border-black/8 bg-white/95 flex items-center justify-between flex-shrink-0 z-20">
@@ -190,7 +190,7 @@ export default function PreferencesModal({
           </header>
 
         {/* ─── Scrollable Filter Content ─── */}
-        <main className="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-48 space-y-8 scroll-smooth">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-8 space-y-8 scroll-smooth">
           
           {/* 1. Who would you like to meet? (Interested In) */}
           <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
@@ -548,8 +548,8 @@ export default function PreferencesModal({
 
         </main>
 
-        {/* ─── Pinned Bottom Sticky Apply Button Bar ─── */}
-        <footer className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-black/8 p-4 pb-[calc(1.2rem+env(safe-area-inset-bottom,0px))] z-50 shadow-[0_-8px_30px_rgba(0,0,0,0.12)]">
+        {/* ─── Normal Flex Footer Apply Button Bar (never jumps on keyboard open) ─── */}
+        <footer className="shrink-0 bg-white/95 border-t border-black/8 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
           <div className="max-w-2xl mx-auto flex items-center gap-3">
             <button
               type="button"

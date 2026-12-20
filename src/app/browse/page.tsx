@@ -784,6 +784,7 @@ export default function BrowsePage() {
   const isLockedRef = useRef(false);
   const transitionTimersRef = useRef<number[]>([]);
   const cardKey = useRef(0);
+  const browseScrollRef = useRef<HTMLDivElement>(null);
 
   const FALLBACKS = [
     'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=80',
@@ -1333,8 +1334,8 @@ export default function BrowsePage() {
       setWaitingDecodeAction(null);
     }
 
-    if (typeof window !== 'undefined' && window.scrollY > 0) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    if (browseScrollRef.current && browseScrollRef.current.scrollTop > 0) {
+      browseScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
     }
     setOutgoingCard({ profile: currentProfile, imgIdx, action });
     setIsEnteringCard(true);
@@ -1544,14 +1545,14 @@ export default function BrowsePage() {
   if (loading) return <BrowseSkeleton heroHeight={MOBILE_HERO_HEIGHT} />;
 
   return (
-    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
+    <div ref={browseScrollRef} className="cupid-app-scroll" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <style>{BG}</style>
 
       {/* Romantic Photo Background from photos folder with soft warm overlay */}
       <QuestionPhotoBackground currentStep={0} />
 
-      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
+      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
 
         {/* Centered Discover Header */}
         <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>

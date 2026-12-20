@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 
 const QUESTION_BACKGROUNDS = [
@@ -20,7 +20,6 @@ const QuestionPhotoBackground = memo(function QuestionPhotoBackground({ currentS
   const safeIdx = Math.abs(currentStep) % QUESTION_BACKGROUNDS.length;
   const currentPhoto = QUESTION_BACKGROUNDS[safeIdx] || QUESTION_BACKGROUNDS[0];
   const nextPhoto = QUESTION_BACKGROUNDS[(safeIdx + 1) % QUESTION_BACKGROUNDS.length];
-  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
   const [readySrcs, setReadySrcs] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     QUESTION_BACKGROUNDS.forEach((src) => {
@@ -28,7 +27,6 @@ const QuestionPhotoBackground = memo(function QuestionPhotoBackground({ currentS
     });
     return initial;
   });
-  const lastWidthRef = useRef<number>(0);
 
   // Decode active background first, then gently warm only the next photo so slow connections never choke
   useEffect(() => {
@@ -46,42 +44,10 @@ const QuestionPhotoBackground = memo(function QuestionPhotoBackground({ currentS
     };
   }, [currentPhoto, nextPhoto]);
 
-  // Lock background height so Android keyboard open/close (adjustResize) never squashes or wobbles the background
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    lastWidthRef.current = window.innerWidth;
-    setLockedHeight(window.innerHeight);
-
-    let rafId: number | null = null;
-    const handleResize = () => {
-      if (rafId !== null) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        if (w !== lastWidthRef.current) {
-          lastWidthRef.current = w;
-          setLockedHeight(h);
-        } else {
-          setLockedHeight((prev) => (prev === null || h > prev ? h : prev));
-        }
-      });
-    };
-
-    window.addEventListener('resize', handleResize, { passive: true });
-    window.addEventListener('orientationchange', handleResize, { passive: true });
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, []);
-
   return (
     <div
-      className="fixed top-0 left-0 right-0 overflow-hidden pointer-events-none z-0"
+      className="fixed inset-0 h-[100dvh] w-full overflow-hidden pointer-events-none z-0"
       style={{
-        height: lockedHeight ? `${lockedHeight}px` : '100lvh',
         transform: 'translate3d(0,0,0)',
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',

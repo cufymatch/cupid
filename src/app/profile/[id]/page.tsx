@@ -203,14 +203,11 @@ export default function ProfileViewPage() {
   ].filter(Boolean) as { label: string; icon: React.ReactNode }[];
 
   return (
-    <div style={{
-      minHeight: '100dvh',
+    <div className="cupid-app-scroll" style={{
       backgroundColor: '#FAF7F2',
       position: 'relative',
       fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       color: '#181716',
-      overflowX: 'hidden',
-      overscrollBehaviorY: 'none',
     }}>
       {/* ── Bespoke AI-Generated Wallpaper Background Texture ── */}
       <div style={{

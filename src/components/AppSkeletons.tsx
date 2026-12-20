@@ -6,9 +6,9 @@ import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 export function BrowseSkeleton({ heroHeight = 'clamp(280px, 58svh, 480px)' }: { heroHeight?: number | string }) {
   const resolvedHeroHeight = typeof heroHeight === 'number' ? `${heroHeight}px` : heroHeight;
   return (
-    <div style={{ minHeight: '100vh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
+    <div style={{ height: '100dvh', overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorY: 'contain', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
       <QuestionPhotoBackground currentStep={0} />
-      <div style={{ paddingTop: 78, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', zIndex: 10 }}>
+      <div style={{ paddingTop: 78, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', zIndex: 10 }}>
         {/* Header parity */}
         <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>
           <h2 style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: 26, fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.03em' }}>

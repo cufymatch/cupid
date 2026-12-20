@@ -259,7 +259,7 @@ export default function OnboardingCarousel({ onComplete, onLogin }: OnboardingCa
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="fixed inset-0 w-full h-full h-[100dvh] overflow-hidden select-none flex flex-col justify-between bg-[#FCFAF6] z-40 touch-pan-y"
+      className="fixed inset-0 w-full h-[100dvh] overflow-hidden overscroll-none select-none flex flex-col justify-between bg-[#FCFAF6] z-40 touch-pan-y"
     >
       <ThemeColor color="#FCFAF6" />
 

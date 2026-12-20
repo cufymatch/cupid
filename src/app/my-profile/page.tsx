@@ -141,6 +141,7 @@ export default function MyProfilePage() {
   const [copiedId, setCopiedId] = useState(false);
   const hasStaggeredHubRef = useRef(false);
   const tabScrollRef = useRef<{ edit: number; hub: number; settings: number }>({ edit: 0, hub: 0, settings: 0 });
+  const profileScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (profile && mainTab === 'view' && subView === 'hub') {
@@ -149,18 +150,18 @@ export default function MyProfilePage() {
   }, [profile, mainTab, subView]);
 
   const switchSectionWithScroll = useCallback((nextMain: 'edit' | 'view', nextSub: 'hub' | 'settings') => {
-    if (typeof window !== 'undefined') {
+    if (profileScrollRef.current) {
       const currentKey = subView === 'settings' ? 'settings' : mainTab === 'edit' ? 'edit' : 'hub';
-      tabScrollRef.current[currentKey] = window.scrollY;
+      tabScrollRef.current[currentKey] = profileScrollRef.current.scrollTop;
     }
     setMainTab(nextMain);
     setSubView(nextSub);
-    if (typeof window !== 'undefined') {
-      const targetKey = nextSub === 'settings' ? 'settings' : nextMain === 'edit' ? 'edit' : 'hub';
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: tabScrollRef.current[targetKey] || 0, behavior: 'auto' });
-      });
-    }
+    const targetKey = nextSub === 'settings' ? 'settings' : nextMain === 'edit' ? 'edit' : 'hub';
+    requestAnimationFrame(() => {
+      if (profileScrollRef.current) {
+        profileScrollRef.current.scrollTo({ top: tabScrollRef.current[targetKey] || 0, behavior: 'auto' });
+      }
+    });
   }, [mainTab, subView]);
 
   const anyModalOpen = Boolean(showDataModal || showHelpModal || legalModalType || showDeactivateModal || showPreferencesModal);
@@ -678,13 +679,11 @@ export default function MyProfilePage() {
   const verificationPending = profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'pending';
 
   return (
-    <div style={{
-      minHeight: '100dvh',
+    <div ref={profileScrollRef} className="cupid-app-scroll" style={{
       fontFamily: 'Plus Jakarta Sans, sans-serif',
       position: 'relative',
       background: '#FAF8F5',
       paddingBottom: 110,
-      overscrollBehaviorY: 'none',
     }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={2} />

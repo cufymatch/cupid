@@ -361,7 +361,7 @@ export default function PaymentPage() {
 
   if (checkingUser) {
     return (
-      <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6">
+      <div className="h-[100dvh] mesh-gradient-bg flex items-center justify-center p-6">
         <div className="text-center">
           <div className="w-16 h-16 rounded-2xl mx-auto mb-3 overflow-hidden shadow-lg animate-pulse bg-white p-2">
             <img src="/logo.png" alt="Cupid" className="w-full h-full object-contain" />
@@ -373,7 +373,7 @@ export default function PaymentPage() {
   }
 
   return (
-    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div className="cupid-app-scroll mesh-gradient-bg flex items-start justify-center p-4 sm:p-6 relative">
       {/* Background orbs */}
       <div className="absolute top-[10%] left-[8%] orb-purple pointer-events-none opacity-60" />
       <div className="absolute bottom-[10%] right-[8%] orb-orange pointer-events-none opacity-60" />

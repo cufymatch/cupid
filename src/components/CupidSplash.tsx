@@ -15,7 +15,7 @@ export default function CupidSplash({ message, exiting = false }: CupidSplashPro
       style={{
         ...(exiting
           ? { position: 'fixed', inset: 0, zIndex: 1000000, pointerEvents: 'none' }
-          : { position: 'relative', minHeight: '100vh' }),
+          : { position: 'relative', height: '100dvh', minHeight: '100%' }),
         width: '100%',
         background: '#FCFBF7',
         display: 'flex',

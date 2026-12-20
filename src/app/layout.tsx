@@ -11,8 +11,6 @@ import PersistentNavShell from "@/components/PersistentNavShell";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: "#E36833",
@@ -45,7 +43,6 @@ export default function RootLayout({
   return (
     <html lang="en" style={{ backgroundColor: '#FCFBF7', colorScheme: 'light' }}>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="color-scheme" content="light" />
         <meta name="theme-color" content="#E36833" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -66,11 +63,13 @@ export default function RootLayout({
         />
       </head>
       <body style={{ backgroundColor: '#FCFBF7' }}>
-        <MaintenanceWrapper>
-          <PushInitializer />
-          {children}
-          <PersistentNavShell />
-        </MaintenanceWrapper>
+        <div id="cupid-app-root" className="cupid-app-root">
+          <MaintenanceWrapper>
+            <PushInitializer />
+            {children}
+            <PersistentNavShell />
+          </MaintenanceWrapper>
+        </div>
         <CookieBanner />
         <InstallPwaBanner />
         <Toaster
