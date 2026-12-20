@@ -1598,11 +1598,6 @@ export function BooksShowcase({
     };
     window.addEventListener('resize', onWindowResize);
     window.addEventListener('orientationchange', onOrientation);
-    let visualViewportHandler: (() => void) | null = null;
-    if (window.visualViewport) {
-      visualViewportHandler = () => relayout();
-      window.visualViewport.addEventListener('resize', visualViewportHandler);
-    }
     const ro = new ResizeObserver(() => relayout());
     ro.observe(root);
 
@@ -1619,9 +1614,6 @@ export function BooksShowcase({
       ro.disconnect();
       window.removeEventListener('resize', onWindowResize);
       window.removeEventListener('orientationchange', onOrientation);
-      if (visualViewportHandler && window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', visualViewportHandler);
-      }
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', cancelPointer as any);
       root.removeEventListener('keydown', onKeydown);

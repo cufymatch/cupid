@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { X, ArrowLeft, MapPin, Check, ShieldCheck, Mic, Sparkles } from 'lucide-react';
+import { ScreenScroll } from '@/components/AppShell';
 
 export interface PreferencesFilters {
   gender: string;
@@ -190,7 +191,7 @@ export default function PreferencesModal({
           </header>
 
         {/* ─── Scrollable Filter Content ─── */}
-        <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-8 space-y-8 scroll-smooth">
+        <ScreenScroll className="px-5 py-6 sm:px-8 max-w-2xl w-full mx-auto pb-8 space-y-8 scroll-smooth">
           
           {/* 1. Who would you like to meet? (Interested In) */}
           <section className="bg-white rounded-3xl p-5 sm:p-6 border border-black/6 shadow-xs">
@@ -546,7 +547,7 @@ export default function PreferencesModal({
             </div>
           </section>
 
-        </main>
+        </ScreenScroll>
 
         {/* ─── Normal Flex Footer Apply Button Bar (never jumps on keyboard open) ─── */}
         <footer className="shrink-0 bg-white/95 border-t border-black/8 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">

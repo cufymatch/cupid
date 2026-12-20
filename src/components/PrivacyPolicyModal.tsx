@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { X, ShieldCheck } from 'lucide-react';
+import { ScreenScroll } from '@/components/AppShell';
 
 interface PrivacyPolicyModalProps {
   isOpen: boolean;
@@ -11,9 +12,9 @@ export default function PrivacyPolicyModal({ isOpen, onClose }: PrivacyPolicyMod
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative text-[#1C1917]">
-        <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden overscroll-contain">
+      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl relative text-[#1C1917]">
+        <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-[#FFF2ED] text-[#FF5722]">
               <ShieldCheck size={22} />
@@ -29,7 +30,7 @@ export default function PrivacyPolicyModal({ isOpen, onClose }: PrivacyPolicyMod
           </button>
         </div>
 
-        <div className="space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+        <ScreenScroll className="p-6 sm:p-8 pt-4 space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
           <p className="text-gray-400 text-xs">
             <strong>Effective Date:</strong> October 2026 • Cupid Dating App
           </p>
@@ -78,16 +79,16 @@ export default function PrivacyPolicyModal({ isOpen, onClose }: PrivacyPolicyMod
           <p>
             You hold total ownership of your digital identity. You may permanently delete your account, profile data, match history, and photos at any time directly in <em>My Profile &gt; Delete Account</em>.
           </p>
-        </div>
 
-        <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] text-white text-xs font-bold shadow-md hover:opacity-95"
-          >
-            I Understand
-          </button>
-        </div>
+          <div className="pt-4 border-t border-gray-100 flex justify-end">
+            <button
+              onClick={onClose}
+              className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FF7E53] to-[#FF5A26] text-white text-xs font-bold shadow-md hover:opacity-95"
+            >
+              I Understand
+            </button>
+          </div>
+        </ScreenScroll>
       </div>
     </div>
   );

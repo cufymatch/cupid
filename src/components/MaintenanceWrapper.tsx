@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Calendar, PauseCircle, CheckCircle2 } from 'lucide-react';
+import { ScreenScroll } from '@/components/AppShell';
 
 export default function MaintenanceWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -62,10 +63,12 @@ export default function MaintenanceWrapper({ children }: { children: React.React
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         transition={{ type: 'spring', damping: 28, stiffness: 220 }}
-        className="relative z-20 w-full max-w-lg mx-auto bg-white rounded-t-[32px] sm:rounded-t-[36px] px-5 sm:px-7 pt-2.5 pb-6 shadow-[0_-16px_50px_rgba(0,0,0,0.3)] flex flex-col gap-2.5 max-h-[52vh] sm:max-h-[55vh] overflow-y-auto mb-0"
+        className="relative z-20 w-full max-w-lg mx-auto bg-white rounded-t-[32px] sm:rounded-t-[36px] pt-2.5 shadow-[0_-16px_50px_rgba(0,0,0,0.3)] flex flex-col max-h-[52dvh] sm:max-h-[55dvh] overflow-hidden mb-0"
       >
         {/* Top Handle Bar */}
         <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto my-0.5 shrink-0" />
+
+        <ScreenScroll className="px-5 sm:px-7 pb-6 flex flex-col gap-2.5">
 
         {/* Notice Description */}
         <motion.p 
@@ -130,6 +133,7 @@ export default function MaintenanceWrapper({ children }: { children: React.React
             </div>
           </motion.div>
         </motion.div>
+        </ScreenScroll>
       </motion.div>
     </div>
   );

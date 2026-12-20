@@ -6,6 +6,7 @@ import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import SmoothImage from '@/components/SmoothImage';
 import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { useRouter } from 'next/navigation';
+import { ScreenScroll } from '@/components/AppShell';
 
 interface ProfilePreviewModalProps {
   isOpen: boolean;
@@ -53,7 +54,7 @@ export default function ProfilePreviewModal({
             exit={{ opacity: 0, scale: 0.96, y: 14 }}
             transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-[#FCFBF7] rounded-[32px] border border-black/10 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+            className="relative w-full max-w-md bg-[#FCFBF7] rounded-[32px] border border-black/10 shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden"
           >
             {/* Header */}
             <div className="w-full px-5 py-4 border-b border-black/8 bg-white/95 flex items-center justify-between flex-shrink-0">
@@ -75,7 +76,7 @@ export default function ProfilePreviewModal({
           </div>
 
           {/* Scrollable Feed Card */}
-          <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 scroll-smooth">
+          <ScreenScroll className="p-4 space-y-4 scroll-smooth">
             {/* 1. Main Cover Photo */}
             <div className="w-full aspect-[4/5] min-h-[340px] max-h-[400px] rounded-[24px] overflow-hidden relative shadow-md bg-neutral-200">
               {photos[0] ? (
@@ -265,7 +266,7 @@ export default function ProfilePreviewModal({
                 </div>
               </div>
             )}
-          </div>
+          </ScreenScroll>
 
           {/* Footer with Edit Profile button */}
           <div className="p-4 bg-white border-t border-black/8 flex items-center gap-3">

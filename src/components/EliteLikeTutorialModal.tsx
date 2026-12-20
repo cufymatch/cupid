@@ -3,6 +3,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MOTION_DURATION, MOTION_EASE } from '@/lib/motion';
 import { X, Check, Flame } from 'lucide-react';
+import { ScreenScroll } from '@/components/AppShell';
 
 interface EliteLikeTutorialModalProps {
   isOpen: boolean;
@@ -57,16 +58,19 @@ export default function EliteLikeTutorialModal({
             position: 'relative',
             width: '100%',
             maxWidth: 360,
+            maxHeight: '90dvh',
             background: '#FFFFFF',
             borderRadius: 32,
             boxShadow: '0 24px 70px rgba(0, 0, 0, 0.22)',
             border: '1px solid rgba(0, 0, 0, 0.06)',
-            padding: '28px 24px 24px',
+            display: 'flex',
+            flexDirection: 'column',
             textAlign: 'center',
             fontFamily: 'Plus Jakarta Sans, sans-serif',
             overflow: 'hidden',
           }}
         >
+          <ScreenScroll style={{ padding: '28px 24px 24px' }}>
           {/* Close button */}
           <button
             onClick={handleGotIt}
@@ -287,6 +291,7 @@ export default function EliteLikeTutorialModal({
           >
             Got it, let's go
           </button>
+          </ScreenScroll>
           </motion.div>
         </motion.div>
       )}

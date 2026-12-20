@@ -6,6 +6,7 @@ import { getSwrEntry, setSwrEntry } from '@/lib/swrCache';
 import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
 import { ArrowLeft, Send, MapPin, MoreVertical, ShieldAlert, UserX, Reply, Smile, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ScreenScroll } from '@/components/AppShell';
 
 const STICKERS = [
   { url: '/stickers/1.gif', label: 'Wave' },
@@ -509,51 +510,11 @@ export default function ChatView({
     };
   }, [isOverlay]);
 
-  /* ── Prevent Android WebView SwipeRefreshLayout from hijacking chat scroll WITHOUT visible jump ── */
+  /* ── Smooth bottom pinning on keyboard resize via ResizeObserver + interactive-widget=resizes-content ── */
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!isOverlay) {
-      const timer = setTimeout(() => {
-        if (window.scrollY < 10) window.scrollTo(0, 40);
-      }, 20);
-      return () => {
-        clearTimeout(timer);
-        window.scrollTo(0, 0);
-      };
-    }
-    // In overlay mode: only adjust window.scrollY AFTER slide-in finishes covering the entire screen (zero background shift visible)
-    const timer = setTimeout(() => {
-      if (window.scrollY < 10) {
-        window.scrollTo(0, 24);
-      }
-    }, 260);
-    return () => clearTimeout(timer);
-  }, [isOverlay]);
-
-  /* ── Smooth bottom pinning on keyboard open / reply bar / viewport resize ── */
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const container = document.getElementById('chat-container');
     const msgEl = msgAreaRef.current;
-    if (!container || !msgEl) return;
-
-    let rafId: number | null = null;
-    const syncViewportAndPin = () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const vv = window.visualViewport;
-        if (vv && (Math.abs(vv.height - window.innerHeight) > 12 || vv.offsetTop > 0)) {
-          container.style.height = `${vv.height}px`;
-          container.style.top = `${vv.offsetTop}px`;
-        } else {
-          container.style.height = '';
-          container.style.top = '';
-        }
-        if (isNearBottomRef.current) {
-          msgEl.scrollTop = 0;
-        }
-      });
-    };
+    if (!msgEl) return;
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -565,15 +526,8 @@ export default function ChatView({
       ro.observe(msgEl);
     }
 
-    window.visualViewport?.addEventListener('resize', syncViewportAndPin, { passive: true });
-    window.visualViewport?.addEventListener('scroll', syncViewportAndPin, { passive: true });
-    window.addEventListener('resize', syncViewportAndPin, { passive: true });
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
       ro?.disconnect();
-      window.visualViewport?.removeEventListener('resize', syncViewportAndPin);
-      window.visualViewport?.removeEventListener('scroll', syncViewportAndPin);
-      window.removeEventListener('resize', syncViewportAndPin);
     };
   }, []);
 
@@ -1030,11 +984,6 @@ export default function ChatView({
         #chat-input:focus { outline: none; }
       `}</style>
 
-      {/* Runway behind standalone chat route so SwipeRefreshLayout stays disabled */}
-      {!isOverlay && (
-        <div style={{ height: 'calc(100dvh + 100px)', width: '1px', pointerEvents: 'none', opacity: 0 }} aria-hidden="true" />
-      )}
-
       <div
         id="chat-container"
         style={{
@@ -1196,14 +1145,9 @@ export default function ChatView({
         </div>
 
         {/* ── Messages Area (column-reverse natively pins scrollTop = 0 at the bottom before first paint!) ── */}
-        <div
+        <ScreenScroll
           id="chat-msgs"
-          ref={msgAreaRef}
-          onTouchStart={() => {
-            if (!isOverlay && typeof window !== 'undefined' && window.scrollY < 10) {
-              window.scrollTo(0, 24);
-            }
-          }}
+          scrollRef={msgAreaRef}
           onScroll={(e) => {
             const el = e.currentTarget;
             isNearBottomRef.current = Math.abs(el.scrollTop) < 160;
@@ -1217,11 +1161,6 @@ export default function ChatView({
             padding: '16px 14px 10px',
             display: 'flex',
             flexDirection: 'column-reverse',
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            WebkitOverflowScrolling: 'touch',
-            touchAction: 'pan-y',
-            overscrollBehavior: 'contain',
           }}
         >
           <div style={{
@@ -1332,7 +1271,7 @@ export default function ChatView({
             {renderedMessages}
             <div style={{ height: 4, flexShrink: 0 }} />
           </div>
-        </div>
+        </ScreenScroll>
 
         {/* Reply Preview Bar */}
         {replyingTo && (() => {

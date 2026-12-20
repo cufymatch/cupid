@@ -183,7 +183,7 @@ export default function MatchModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE.out }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/75 overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1C1917]/75 overflow-hidden overscroll-contain"
         >
           {/* Soft Ambient Warm Glow */}
           <div className="absolute inset-0 bg-radial from-[#FF6A39]/20 via-transparent to-transparent pointer-events-none" />
