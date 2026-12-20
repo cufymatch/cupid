@@ -13,6 +13,7 @@ import ThemeColor from '@/components/ThemeColor';
 import VoicePromptRecorder from '@/components/VoicePromptRecorder';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import SmoothImage from '@/components/SmoothImage';
+import { AppShell, ScreenScroll, ScreenFooter } from '@/components/AppShell';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -177,10 +178,6 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
     const handleTouchMove = (e: TouchEvent) => {
       if (!localIsDragging) return;
 
-      // Prevent browser scroll / pull-to-refresh while dragging the age wheel
-      if (e.cancelable) e.preventDefault();
-      e.stopPropagation();
-
       const touch = e.touches[0];
       const deltaY = touch.clientY - startTouchY;
       const raw = startOffset + deltaY;
@@ -214,7 +211,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
     };
 
     container.addEventListener('touchstart', handleTouchStart, { passive: true });
-    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchmove', handleTouchMove, { passive: true });
     container.addEventListener('touchend', handleTouchEnd, { passive: true });
     container.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
@@ -476,7 +473,8 @@ function CustomSelect({
   const computePosition = useCallback((): React.CSSProperties => {
     if (!buttonRef.current) return {};
     const rect = buttonRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
+    const viewportH = document.documentElement.clientHeight;
+    const spaceBelow = viewportH - rect.bottom;
     const dropdownHeight = Math.min(240, options.length * 44 + 12);
     const showAbove = spaceBelow < dropdownHeight + 8 && rect.top > dropdownHeight;
     return {
@@ -485,7 +483,7 @@ function CustomSelect({
       width: rect.width,
       zIndex: 99999,
       ...(showAbove
-        ? { bottom: window.innerHeight - rect.top + 4 }
+        ? { bottom: viewportH - rect.top + 4 }
         : { top: rect.bottom + 4 }),
     };
   }, [options.length]);
@@ -1625,7 +1623,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="onboarding-shell select-none bg-[#FCFAF6] relative">
+    <AppShell className="select-none bg-[#FCFAF6] relative">
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified locked background (stable during keyboard open & step transitions) */}
@@ -1670,11 +1668,11 @@ export default function SignupPage() {
         </div>
 
         {/* Question & Input Area — ONLY scrolling region */}
-        <div
-          ref={signupShellRef}
+        <ScreenScroll
+          scrollRef={signupShellRef}
           onFocusCapture={handleSignupFocusCapture}
           onBlurCapture={handleSignupBlurCapture}
-          className="onboarding-scroll flex flex-col justify-start relative"
+          className="px-4 flex flex-col justify-start relative"
         >
           <motion.div
             key={step}
@@ -1892,8 +1890,8 @@ export default function SignupPage() {
             {step === 2 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1905,8 +1903,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1"
                 >
@@ -1929,8 +1927,8 @@ export default function SignupPage() {
             {step === 3 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1942,8 +1940,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1 flex flex-col items-center"
                 >
@@ -1961,8 +1959,8 @@ export default function SignupPage() {
             {step === 4 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -1974,8 +1972,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-5 mt-1"
                 >
@@ -2036,8 +2034,8 @@ export default function SignupPage() {
             {step === 5 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2049,8 +2047,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1"
                 >
@@ -2073,8 +2071,8 @@ export default function SignupPage() {
             {step === 6 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2086,8 +2084,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1"
                 >
@@ -2112,8 +2110,8 @@ export default function SignupPage() {
             {step === 7 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2125,8 +2123,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-4 mt-1"
                 >
@@ -2161,8 +2159,8 @@ export default function SignupPage() {
             {step === 8 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2174,8 +2172,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-4 mt-1"
                 >
@@ -2212,8 +2210,8 @@ export default function SignupPage() {
             {step === 9 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2225,8 +2223,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1"
                 >
@@ -2255,8 +2253,8 @@ export default function SignupPage() {
             {step === 10 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2268,8 +2266,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-2.5 mt-1"
                 >
@@ -2298,8 +2296,8 @@ export default function SignupPage() {
             {step === 11 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2311,8 +2309,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-5 mt-1"
                 >
@@ -2373,8 +2371,8 @@ export default function SignupPage() {
             {step === 12 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2386,8 +2384,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-5 mt-1"
                 >
@@ -2448,8 +2446,8 @@ export default function SignupPage() {
             {step === 13 && (
               <div className="flex flex-col gap-5">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2461,8 +2459,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-3 pr-1"
                 >
@@ -2504,8 +2502,8 @@ export default function SignupPage() {
             {step === 14 && (
               <div className="flex flex-col gap-5">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2517,8 +2515,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-wrap gap-2 pr-1"
                 >
@@ -2547,8 +2545,8 @@ export default function SignupPage() {
             {step === 15 && (
               <div className="flex flex-col gap-5">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2560,8 +2558,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="flex flex-col gap-4 pr-1"
                 >
@@ -2608,8 +2606,8 @@ export default function SignupPage() {
             {step === 16 && (
               <div className="flex flex-col gap-6">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2621,8 +2619,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-1"
                 >
@@ -2638,8 +2636,8 @@ export default function SignupPage() {
             {step === 17 && (
               <div className="flex flex-col gap-5">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2707,8 +2705,8 @@ export default function SignupPage() {
             {step === 18 && (
               <div className="flex flex-col gap-4">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <h1 className="font-dating-question text-[32px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
@@ -2913,10 +2911,10 @@ export default function SignupPage() {
             )}
 
           </motion.div>
-        </div>
+        </ScreenScroll>
 
         {/* Pinned Bottom Button Bar (Normal flex child — never fixed/sticky) */}
-        <div className="onboarding-footer w-full">
+        <ScreenFooter className="w-full">
           {step < STEPS.length - 1 ? (
             <button
               type="button"
@@ -2957,7 +2955,7 @@ export default function SignupPage() {
             {' & '}
             <Link href="/privacy" className="underline hover:text-[#1C1917]">Privacy Policy</Link>
           </p>
-        </div>
+        </ScreenFooter>
 
       </div>
 
@@ -2973,6 +2971,6 @@ export default function SignupPage() {
           onCancel={handleCropCancel}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

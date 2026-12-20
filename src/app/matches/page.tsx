@@ -10,6 +10,7 @@ import { Heart, MessageCircle, UserCheck, X, MapPin, Briefcase, ShieldCheck, Spa
 import toast from 'react-hot-toast';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
 const ChatView = dynamic(() => import('@/components/ChatView'), { ssr: false });
@@ -1035,20 +1036,21 @@ export default function MatchesPage() {
   }
 
   return (
-    <div ref={matchesScrollRef} className="cupid-app-scroll" style={{ minHeight: activeChatMatch ? 'calc(100dvh + 80px)' : '100dvh', fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6', paddingBottom: 100 }}>
+    <AppShell style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6' }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={1} />
       <style>{`
         .matches-page-content {
-          padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 110px !important;
+          padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 28px !important;
         }
         @media (min-width: 768px) {
           .matches-page-content {
-            padding-top: 84px !important;
+            padding-top: 24px !important;
           }
         }
       `}</style>
-      <div key={activeTab} className="matches-page-content cupid-tab-enter" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 110px', position: 'relative', zIndex: 10 }}>
+      <ScreenScroll scrollRef={matchesScrollRef}>
+      <div key={activeTab} className="matches-page-content cupid-tab-enter" style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 16px 28px', position: 'relative', zIndex: 10 }}>
         
         {/* ─── CHATS HEADER (Only on Chats screen) ─── */}
         {activeTab === 'matches' && (
@@ -1801,6 +1803,7 @@ export default function MatchesPage() {
           </div>
         )}
       </div>
+      </ScreenScroll>
 
       {/* Celebratory Mutual Match Modal */}
       <MatchModal
@@ -1829,6 +1832,6 @@ export default function MatchesPage() {
           onMessageActivity={handleChatMessageActivity}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

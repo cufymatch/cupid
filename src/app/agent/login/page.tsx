@@ -35,7 +35,7 @@ export default function AgentLoginPage() {
   };
 
   return (
-    <div className="min-h-screen mesh-gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
+    <div className="h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y mesh-gradient-bg flex items-center justify-center p-6 relative">
       <ThemeColor color="#FCFBF7" />
       <div className="absolute top-[15%] left-[10%] orb-purple pointer-events-none" />
       <div className="absolute bottom-[15%] right-[10%] orb-orange pointer-events-none" />

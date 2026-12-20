@@ -157,7 +157,7 @@ export default function AgentDashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen mesh-gradient-bg flex items-center justify-center">
+      <div className="h-[100dvh] mesh-gradient-bg flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-[#FF6A39] border-t-transparent rounded-full animate-spin" />
           <p className="text-sm font-bold text-[#1C1917]/40">Loading Agent Portal...</p>
@@ -172,7 +172,7 @@ export default function AgentDashboardPage() {
   const hasUpi = !!(agent?.upi_id);
 
   return (
-    <div className="min-h-screen mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative pb-16">
+    <div className="h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y mesh-gradient-bg text-[#1C1917] selection:bg-[#FF6A39] selection:text-white relative pb-16">
       <ThemeColor color="#FCFBF7" />
       <div className="absolute top-[10%] left-[5%] orb-purple pointer-events-none z-0" />
       <div className="absolute bottom-[10%] right-[5%] orb-orange pointer-events-none z-0" />
@@ -384,8 +384,8 @@ export default function AgentDashboardPage() {
                 <X size={16} />
               </button>
             </div>
-            <div className="p-4 bg-[#FCFBF7] flex items-center justify-center max-h-[70vh] overflow-auto">
-              <img src={selectedScreenshot} alt="Payment Proof" className="max-w-full max-h-[65vh] object-contain rounded-xl" />
+            <div className="p-4 bg-[#FCFBF7] flex items-center justify-center max-h-[70dvh] overflow-auto overscroll-y-contain touch-pan-y">
+              <img src={selectedScreenshot} alt="Payment Proof" className="max-w-full max-h-[65dvh] object-contain rounded-xl" />
             </div>
           </div>
         </div>

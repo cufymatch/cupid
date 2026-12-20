@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
+import { AppShell, ScreenScroll, ScreenFooter } from '@/components/AppShell';
 
 const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
 import {
@@ -203,7 +204,7 @@ export default function ProfileViewPage() {
   ].filter(Boolean) as { label: string; icon: React.ReactNode }[];
 
   return (
-    <div className="cupid-app-scroll" style={{
+    <AppShell style={{
       backgroundColor: '#FAF7F2',
       position: 'relative',
       fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -237,16 +238,14 @@ export default function ProfileViewPage() {
 
       {/* ── Top Floating Navigation Header ── */}
       <header style={{
-        position: 'sticky',
-        top: 0,
+        flex: '0 0 auto',
+        position: 'relative',
         zIndex: 50,
         padding: '12px 18px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        background: 'rgba(250, 247, 242, 0.88)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        background: 'rgba(250, 247, 242, 0.94)',
         borderBottom: '1px solid rgba(28, 25, 23, 0.06)',
       }}>
         {/* Back Button */}
@@ -326,12 +325,13 @@ export default function ProfileViewPage() {
       </header>
 
       {/* ── Main Profile Feed ── */}
+      <ScreenScroll>
       <main style={{
         position: 'relative',
         zIndex: 1,
         maxWidth: 480,
         margin: '0 auto',
-        padding: '16px 16px 120px',
+        padding: '16px 16px 24px',
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -864,17 +864,18 @@ export default function ProfileViewPage() {
           </div>
         )}
       </main>
+      </ScreenScroll>
 
-      {/* ── Floating Sticky Bottom Action Bar ── */}
+      {/* ── Flex Bottom Action Bar (never position:fixed overlapping content) ── */}
       {!isAdmin && myId !== profileId && (
-        <div style={{
-          position: 'fixed',
-          bottom: 16,
-          left: 16,
-          right: 16,
-          maxWidth: 440,
+        <ScreenFooter style={{
+          position: 'relative',
+          zIndex: 40,
+          width: '100%',
+          maxWidth: 480,
           margin: '0 auto',
-          zIndex: 60,
+          background: 'rgba(250, 247, 242, 0.94)',
+          borderTop: '1px solid rgba(28, 25, 23, 0.06)',
         }}>
           {isMatch ? (
             <button
@@ -946,7 +947,7 @@ export default function ProfileViewPage() {
               <span>{alreadyLiked ? 'Profile Liked!' : `Send Like to ${firstName}`}</span>
             </button>
           )}
-        </div>
+        </ScreenFooter>
       )}
 
       {/* Celebratory Mutual Match Modal */}
@@ -957,6 +958,6 @@ export default function ProfileViewPage() {
         currentUserProfile={myProfile}
         matchId={matchId}
       />
-    </div>
+    </AppShell>
   );
 }

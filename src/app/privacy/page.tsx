@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Lock, Heart, CheckCircle2 } from 'lucide-react';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 export const metadata = {
   title: 'Privacy Policy — Cupid Dating',
@@ -9,9 +10,9 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#FCFBF7] text-[#1C1917] font-sans selection:bg-[#FF5722] selection:text-white">
+    <AppShell className="bg-[#FCFBF7] text-[#1C1917] font-sans selection:bg-[#FF5722] selection:text-white">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-[#FCFBF7]/90 backdrop-blur-md border-b border-gray-200/70 px-4 py-3.5">
+      <header className="flex-shrink-0 z-30 bg-[#FCFBF7]/95 border-b border-gray-200/70 px-4 py-3.5">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <Link
             href="/"
@@ -28,7 +29,8 @@ export default function PrivacyPage() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-3xl mx-auto px-4 py-12 sm:py-16">
+      <ScreenScroll>
+      <main className="max-w-3xl mx-auto px-4 py-10 sm:py-14">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#581C3F] to-[#FF6A39] text-white flex items-center justify-center shadow-md">
             <ShieldCheck size={24} />
@@ -106,6 +108,7 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
-    </div>
+      </ScreenScroll>
+    </AppShell>
   );
 }

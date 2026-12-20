@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
 import { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 function GoogleIcon({ size = 20 }: { size?: number }) {
   return (
@@ -275,9 +276,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      className="onboarding-shell select-none bg-[#FCFAF6] relative"
-    >
+    <AppShell className="select-none bg-[#FCFAF6] relative">
       <ThemeColor color="#FAF5EE" />
 
       {/* Height-locked, GPU-composited blurred background artwork */}
@@ -318,9 +317,9 @@ export default function LoginPage() {
       </div>
 
       {/* Scrollable inner container (single scroller inside body) */}
-      <div
+      <ScreenScroll
         onFocusCapture={handleLoginFocusCapture}
-        className="onboarding-scroll relative z-10 w-full"
+        className="relative z-10 w-full px-4"
       >
         <div className="w-full max-w-md mx-auto min-h-full flex flex-col justify-between py-6 sm:py-8">
           {/* Top Header with Back button and Centered Transparent Logo */}
@@ -460,7 +459,7 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
-      </div>
-    </div>
+      </ScreenScroll>
+    </AppShell>
   );
 }

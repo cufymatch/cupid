@@ -23,7 +23,7 @@ export default function Admin2FAVerifyPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ height: '100dvh', overflowY: 'auto', overscrollBehaviorY: 'contain', touchAction: 'pan-y', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ width: 420, padding: 24, background: 'white', borderRadius: 12 }}>
         <h2 style={{ marginBottom: 12 }}>Enter 2FA Code</h2>
         <form onSubmit={handleVerify} style={{ display: 'flex', gap: 8 }}>

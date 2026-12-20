@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { Clock, CheckCircle2, ShieldCheck, Mail, AlertOctagon, RefreshCw, ArrowLeft, ArrowRight, UserCheck } from 'lucide-react';
 import ThemeColor from '@/components/ThemeColor';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 export default function PendingPage() {
   const router = useRouter();
@@ -115,14 +116,15 @@ export default function PendingPage() {
   }
 
   return (
-    <div className="cupid-app-scroll relative flex flex-col justify-between select-none bg-[#FCFAF6] font-sans">
+    <AppShell className="relative select-none bg-[#FCFAF6] font-sans">
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified warm linen and ambient glow background */}
       <QuestionPhotoBackground currentStep={0} />
 
+      <ScreenScroll>
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-md mx-auto min-h-[100dvh] flex flex-col justify-between px-6 py-8 sm:px-8 sm:py-10">
+      <div className="relative z-10 w-full max-w-md mx-auto min-h-full flex flex-col justify-between px-6 py-8 sm:px-8 sm:py-10">
         
         {/* Top Brand Header */}
         <div className="w-full flex items-center justify-between mb-6">
@@ -361,6 +363,7 @@ export default function PendingPage() {
         </div>
 
       </div>
-    </div>
+      </ScreenScroll>
+    </AppShell>
   );
 }

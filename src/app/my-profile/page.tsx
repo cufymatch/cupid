@@ -8,6 +8,7 @@ import { fetchWithSwr, setSwrEntry, hasColdBooted, markColdBooted } from '@/lib/
 import CupidSplash from '@/components/CupidSplash';
 import { ProfileSkeleton } from '@/components/AppSkeletons';
 import SmoothImage, { preloadDecodedImage } from '@/components/SmoothImage';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 import toast from 'react-hot-toast';
 import {
   Camera,
@@ -164,28 +165,22 @@ export default function MyProfilePage() {
     });
   }, [mainTab, subView]);
 
-  const anyModalOpen = Boolean(showDataModal || showHelpModal || legalModalType || showDeactivateModal || showPreferencesModal);
-  useEffect(() => {
-    if (!anyModalOpen || typeof document === 'undefined') return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [anyModalOpen]);
-
   // Account deletion states
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deletionReason, setDeletionReason] = useState('');
   const [otherReason, setOtherReason] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  // Photo upload & crop queue
+  // Photo upload, crop queue & long-press drag-to-reorder
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const [cropBatchTotal, setCropBatchTotal] = useState<number>(0);
   const cropHandledRef = useRef<boolean>(false);
   const currentCropFile = cropQueue[0] || null;
+  const [dragPhotoIdx, setDragPhotoIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const getFileIdentity = (file: File) =>
     file.size > 0 && file.lastModified > 0 ? `${file.name}|${file.size}|${file.lastModified}` : '';
@@ -652,6 +647,30 @@ export default function MyProfilePage() {
     else toast.success('Photo deleted!');
   };
 
+  const handleReorderPhotos = async (fromIdx: number, toIdx: number) => {
+    if (!profile || fromIdx === toIdx) return;
+    const current = [...(profile.photos || [])];
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= current.length || toIdx >= current.length) return;
+    const [moved] = current.splice(fromIdx, 1);
+    current.splice(toIdx, 0, moved);
+    const updated = { ...profile, photos: current };
+    setProfile(updated);
+    writePersistedCache('cupid_my_profile_data', JSON.stringify(updated));
+    const { error } = await supabase.from('profiles').update({ photos: current }).eq('id', profile.id);
+    if (error) {
+      toast.error('Failed to reorder photos');
+    } else {
+      toast.success('Photo order updated');
+    }
+  };
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
   const toggleInterest = (i: string) => {
     const arr = profile.interests?.includes(i)
       ? profile.interests.filter((x: string) => x !== i)
@@ -686,16 +705,16 @@ export default function MyProfilePage() {
   const verificationPending = profile.prompts?.find((p: any) => p.question === '_metadata_verification_status')?.answer === 'pending';
 
   return (
-    <div ref={profileScrollRef} className="cupid-app-scroll" style={{
+    <AppShell style={{
       fontFamily: 'Plus Jakarta Sans, sans-serif',
       position: 'relative',
       background: '#FAF8F5',
-      paddingBottom: 110,
     }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <QuestionPhotoBackground currentStep={2} />
 
-      <div className="cupid-tab-enter" style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 40px', position: 'relative', zIndex: 10 }}>
+      <ScreenScroll scrollRef={profileScrollRef}>
+      <div className="cupid-tab-enter" style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(18px + env(safe-area-inset-top, 0px)) 18px 28px', position: 'relative', zIndex: 10 }}>
 
         {/* ─── Top Header Bar ─── */}
         <div style={{
@@ -1344,17 +1363,69 @@ export default function MyProfilePage() {
                 {[0, 1, 2, 3, 4, 5].map((slotIdx) => {
                   const url = profile.photos?.[slotIdx];
                   const isAvailableUploadSlot = slotIdx === (profile.photos?.length || 0);
+                  const isDraggingThis = dragPhotoIdx === slotIdx;
+                  const isDropTarget = dragPhotoIdx !== null && dragOverIdx === slotIdx && dragPhotoIdx !== slotIdx;
 
                   return (
                     <div
                       key={slotIdx}
+                      data-photo-slot={slotIdx}
+                      onPointerDown={(e) => {
+                        if (!url || (e.target as HTMLElement)?.closest('button')) return;
+                        clearLongPressTimer();
+                        dragStartPosRef.current = { x: e.clientX, y: e.clientY };
+                        longPressTimerRef.current = window.setTimeout(() => {
+                          setDragPhotoIdx(slotIdx);
+                          setDragOverIdx(slotIdx);
+                          try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch {}
+                        }, 250);
+                      }}
+                      onPointerMove={(e) => {
+                        if (dragPhotoIdx === null) {
+                          if (dragStartPosRef.current && longPressTimerRef.current !== null) {
+                            const dx = Math.abs(e.clientX - dragStartPosRef.current.x);
+                            const dy = Math.abs(e.clientY - dragStartPosRef.current.y);
+                            if (dx > 5 || dy > 5) {
+                              clearLongPressTimer();
+                            }
+                          }
+                          return;
+                        }
+                        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-photo-slot]') as HTMLElement | null;
+                        const targetAttr = hit?.getAttribute('data-photo-slot');
+                        if (targetAttr !== null && targetAttr !== undefined) {
+                          const targetIdx = parseInt(targetAttr, 10);
+                          if (!Number.isNaN(targetIdx) && targetIdx < (profile.photos?.length || 0)) {
+                            setDragOverIdx(targetIdx);
+                          }
+                        }
+                      }}
+                      onPointerUp={() => {
+                        clearLongPressTimer();
+                        dragStartPosRef.current = null;
+                        if (dragPhotoIdx !== null && dragOverIdx !== null && dragPhotoIdx !== dragOverIdx) {
+                          handleReorderPhotos(dragPhotoIdx, dragOverIdx);
+                        }
+                        setDragPhotoIdx(null);
+                        setDragOverIdx(null);
+                      }}
+                      onPointerCancel={() => {
+                        clearLongPressTimer();
+                        dragStartPosRef.current = null;
+                        setDragPhotoIdx(null);
+                        setDragOverIdx(null);
+                      }}
                       style={{
                         position: 'relative',
                         aspectRatio: '4 / 5',
                         borderRadius: 16,
                         overflow: 'hidden',
                         background: '#F3F4F6',
-                        border: '1px solid rgba(0, 0, 0, 0.05)',
+                        border: isDropTarget ? '2px solid #FF6A39' : '1px solid rgba(0, 0, 0, 0.05)',
+                        transform: isDraggingThis ? 'scale(0.95)' : 'scale(1)',
+                        opacity: isDraggingThis ? 0.85 : 1,
+                        touchAction: isDraggingThis ? 'none' : 'pan-y',
+                        transition: 'transform 120ms var(--ease-out), border-color 120ms var(--ease-out)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -2074,6 +2145,7 @@ export default function MyProfilePage() {
           </div>
         </div>
       )}
+      </ScreenScroll>
 
       {/* ─── My Data Modal ─── */}
       <AnimatePresence>
@@ -2278,12 +2350,15 @@ export default function MyProfilePage() {
                 padding: 24,
                 maxWidth: 420,
                 width: '100%',
-                maxHeight: '80vh',
-                overflowY: 'auto',
+                maxHeight: '80dvh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
                 boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
               }}
               onClick={e => e.stopPropagation()}
             >
+              <ScreenScroll style={{ padding: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <h3 style={{ fontSize: 18, fontWeight: 800, color: '#111827', margin: 0 }}>
                   {legalModalType === 'terms' ? 'Terms of Service' : legalModalType === 'privacy' ? 'Privacy Policy' : 'Cookie Policy'}
@@ -2319,6 +2394,7 @@ export default function MyProfilePage() {
               >
                 Close
               </button>
+              </ScreenScroll>
             </motion.div>
           </motion.div>
         )}
@@ -2356,12 +2432,15 @@ export default function MyProfilePage() {
                 padding: 24,
                 maxWidth: 420,
                 width: '100%',
-                maxHeight: '85vh',
-                overflowY: 'auto',
+                maxHeight: '85dvh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
                 boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
               }}
               onClick={e => e.stopPropagation()}
             >
+              <ScreenScroll style={{ padding: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <AlertTriangle size={20} color="#DC2626" />
                 <h3 style={{ fontSize: 17, fontWeight: 800, color: '#DC2626', margin: 0 }}>
@@ -2457,6 +2536,7 @@ export default function MyProfilePage() {
                   {deleting ? 'Deleting...' : 'Delete Permanently'}
                 </button>
               </div>
+              </ScreenScroll>
             </motion.div>
           </motion.div>
         )}
@@ -2494,9 +2574,10 @@ export default function MyProfilePage() {
                 padding: '24px 22px',
                 maxWidth: 440,
                 width: '100%',
-                maxHeight: '90vh',
+                maxHeight: '90dvh',
                 display: 'flex',
                 flexDirection: 'column',
+                overflow: 'hidden',
                 boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
                 position: 'relative',
               }}
@@ -2571,13 +2652,13 @@ export default function MyProfilePage() {
               </div>
 
               {/* Scrollable Options List */}
-              <div style={{
+              <ScreenScroll style={{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 8,
-                overflowY: 'auto',
-                maxHeight: '48vh',
+                maxHeight: '48dvh',
                 paddingRight: 4,
+                paddingBottom: 8,
                 marginBottom: 18,
               }}>
                 {DATING_PREFERENCE_OPTIONS.map((opt) => {
@@ -2648,7 +2729,7 @@ export default function MyProfilePage() {
                     </div>
                   );
                 })}
-              </div>
+              </ScreenScroll>
 
               {/* Bottom Actions */}
               <div style={{ display: 'flex', gap: 10 }}>
@@ -2697,6 +2778,6 @@ export default function MyProfilePage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </AppShell>
   );
 }

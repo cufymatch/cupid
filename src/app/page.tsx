@@ -405,8 +405,8 @@ export default function LandingPage() {
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       setMousePos({
-        x: (e.clientX / window.innerWidth - 0.5) * 30,
-        y: (e.clientY / window.innerHeight - 0.5) * 30,
+        x: (e.clientX / (document.documentElement.clientWidth || 1200) - 0.5) * 30,
+        y: (e.clientY / (document.documentElement.clientHeight || 800) - 0.5) * 30,
       });
     };
     window.addEventListener('mousemove', handleMouseMove);

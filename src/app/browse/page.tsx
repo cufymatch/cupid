@@ -13,6 +13,7 @@ import type { PreferencesFilters } from '@/components/PreferencesModal';
 import VoicePromptPlayer from '@/components/VoicePromptPlayer';
 import QuestionPhotoBackground from '@/components/QuestionPhotoBackground';
 import SmoothImage, { isImageDecoded, preloadDecodedImage } from '@/components/SmoothImage';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 const MatchModal = dynamic(() => import('@/components/MatchModal'), { ssr: false });
 const PreferencesModal = dynamic(() => import('@/components/PreferencesModal'), { ssr: false });
@@ -151,12 +152,12 @@ const BG = `
   .chip-filter { transition: border-color var(--motion-fast, 120ms) var(--ease-out), color var(--motion-fast, 120ms) var(--ease-out), transform var(--motion-fast, 120ms) var(--ease-out); cursor: pointer; }
   .cupid-mobile-dock {
     display: flex !important;
-    bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: 14px !important;
     transform: translate3d(-50%, 0, 0) !important;
   }
   @media (max-width: 480px) {
     .cupid-mobile-dock {
-      bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+      bottom: 12px !important;
       gap: 10px !important;
       padding: 7px 14px !important;
     }
@@ -480,7 +481,7 @@ const DiscoverProfileCard = memo(function DiscoverProfileCard({
                 cursor: 'pointer',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
-                touchAction: 'none',
+                touchAction: 'pan-y',
                 boxShadow: '0 6px 18px rgba(0,0,0,0.22)',
                 transition: 'transform var(--motion-fast) var(--ease-out)',
               }}
@@ -567,7 +568,7 @@ const DiscoverProfileCard = memo(function DiscoverProfileCard({
           position: 'relative',
           flexDirection: 'column',
           gap: 16,
-          ...(isOutgoing ? { maxHeight: '85vh', overflow: 'hidden' } : {}),
+          ...(isOutgoing ? { maxHeight: '85dvh', overflow: 'hidden' } : {}),
         }}
       >
         <div style={{ position: 'relative', width: 'calc(100% - 24px)', margin: '0 auto', height: MOBILE_HERO_HEIGHT, borderRadius: '24px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', background: '#EFE9E1' }}>
@@ -1545,14 +1546,15 @@ export default function BrowsePage() {
   if (loading) return <BrowseSkeleton heroHeight={MOBILE_HERO_HEIGHT} />;
 
   return (
-    <div ref={browseScrollRef} className="cupid-app-scroll" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', paddingBottom: 140, background: '#FCFAF6' }}>
+    <AppShell style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', position: 'relative', background: '#FCFAF6' }}>
       {showColdSplash && splashExiting && <CupidSplash exiting />}
       <style>{BG}</style>
 
       {/* Romantic Photo Background from photos folder with soft warm overlay */}
       <QuestionPhotoBackground currentStep={0} />
 
-      <div className="cupid-tab-enter" style={{ paddingTop: 78, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 40, position: 'relative', zIndex: 10 }}>
+      <ScreenScroll scrollRef={browseScrollRef}>
+      <div className="cupid-tab-enter" style={{ paddingTop: 18, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: 0, paddingRight: 0, paddingBottom: 92, position: 'relative', zIndex: 10 }}>
 
         {/* Centered Discover Header */}
         <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', marginBottom: 16, padding: '0 16px', boxSizing: 'border-box' }}>
@@ -1713,17 +1715,18 @@ export default function BrowsePage() {
           </div>
         )}
       </div>
+      </ScreenScroll>
 
-      {/* ─── Floating Action Dock with Photo 3 White Capsule Container (Hidden when Preferences/Filters open) ─── */}
+      {/* ─── Action Dock anchored inside AppShell above Bottom Nav (never overlapping body) ─── */}
       {!loading && !showFilter && profiles.length > 0 && idx < profiles.length && p && (
         <div
           className="cupid-mobile-dock"
           style={{
-            position: 'fixed',
-            bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))',
+            position: 'absolute',
+            bottom: 14,
             left: '50%',
             transform: 'translate3d(-50%, 0, 0)',
-            zIndex: 999998,
+            zIndex: 45,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1825,7 +1828,7 @@ export default function BrowsePage() {
                 cursor: 'pointer',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
-                touchAction: 'none',
+                touchAction: isHoldingElite ? 'none' : 'pan-y',
                 transform: isHoldingElite ? 'scale(1.08)' : 'scale(1)',
                 transition: 'transform var(--motion-fast) var(--ease-out)',
                 boxShadow: isHoldingElite ? '0 0 20px rgba(255, 106, 57, 0.5)' : '0 2px 8px rgba(255, 106, 57, 0.12)',
@@ -2106,6 +2109,6 @@ export default function BrowsePage() {
           </div>
         </div>
       )}
-    </div>
+    </AppShell>
   );
 }

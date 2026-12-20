@@ -11,6 +11,7 @@ import {
   Clock, Smartphone, AlertCircle, RefreshCw, Upload, Check,
   Camera, Lock, CheckCircle2
 } from 'lucide-react';
+import { AppShell, ScreenScroll } from '@/components/AppShell';
 
 const ADMIN_UPI_ID = process.env.NEXT_PUBLIC_UPI_ID || 'aditya.378@superyes';
 
@@ -257,9 +258,6 @@ export default function PaymentPage() {
                 ? 'Multiple checkouts detected. Enter your 12-digit UTR to confirm your payment.'
                 : 'Payment not yet detected in bank records. Enter your 12-digit UPI Reference Number (UTR) from your payment receipt.'
             );
-            setTimeout(() => {
-              document.getElementById('utr-input-box')?.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
           } else {
             // UTR also failed → show screenshot step
             setVerifyStep('screenshot');
@@ -267,9 +265,6 @@ export default function PaymentPage() {
             setVerificationError(
               data.message || 'UTR could not be verified. Please upload your payment screenshot for manual verification.'
             );
-            setTimeout(() => {
-              document.getElementById('screenshot-section')?.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
           }
         }, 1200);
         return;
@@ -297,10 +292,6 @@ export default function PaymentPage() {
           setShowScreenshotForm(true);
           setVerificationError('Verification failed. Please upload your payment screenshot below.');
         }
-        setTimeout(() => {
-          const target = verifyStep === 'gateway' ? 'utr-input-box' : 'screenshot-section';
-          document.getElementById(target)?.scrollIntoView({ behavior: 'smooth' });
-        }, 150);
       }, 1200);
     } finally {
       setCheckingPayment(false);
@@ -373,7 +364,8 @@ export default function PaymentPage() {
   }
 
   return (
-    <div className="cupid-app-scroll mesh-gradient-bg flex items-start justify-center p-4 sm:p-6 relative">
+    <AppShell className="mesh-gradient-bg relative">
+      <ScreenScroll className="flex items-start justify-center p-4 sm:p-6">
       {/* Background orbs */}
       <div className="absolute top-[10%] left-[8%] orb-purple pointer-events-none opacity-60" />
       <div className="absolute bottom-[10%] right-[8%] orb-orange pointer-events-none opacity-60" />
@@ -789,6 +781,7 @@ export default function PaymentPage() {
           </Link>
         </div>
       </div>
-    </div>
+      </ScreenScroll>
+    </AppShell>
   );
 }

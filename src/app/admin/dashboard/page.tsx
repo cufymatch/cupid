@@ -1570,7 +1570,7 @@ export default function AdminDashboard() {
     <>
       <ThemeColor color="#F8F7F4" />
       <style>{`
-        .admin-shell { min-height: 100vh; background: #F7F6F2; font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #111827; overflow-x: clip; }
+        .admin-shell { height: 100dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; background: #F7F6F2; font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #111827; }
         .admin-shell *, .admin-modal-card * { box-sizing: border-box; }
         .admin-topbar { background: rgba(255,255,255,0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(28,25,23,0.08); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
         .admin-main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 64px; }
@@ -1589,7 +1589,7 @@ export default function AdminDashboard() {
         .admin-profile-row { padding: 18px 22px; display: flex; align-items: center; gap: 18px; }
         .admin-actions-bar { padding: 12px 22px 14px; border-top: 1px solid #F3F4F6; background: #FAFAFA; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .admin-verif-box { background: #FAF9F6; border-top: 1px solid #F3F4F6; padding: 20px; display: flex; gap: 20px; align-items: center; }
-        .admin-modal-card { background: white; border-radius: 22px; padding: 28px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,0.22); }
+        .admin-modal-card { background: white; border-radius: 22px; padding: 28px; max-width: 500px; width: 100%; max-height: 90dvh; overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; box-shadow: 0 24px 80px rgba(0,0,0,0.22); }
         .admin-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .admin-overview-only-header { display: block; }
         @media (max-width: 768px) {
@@ -1648,7 +1648,7 @@ export default function AdminDashboard() {
           onClick={() => { setViewingAgentName(null); setViewingAgentMeta(null); }}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
         >
-          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', maxWidth: 660, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 60px rgba(0,0,0,0.3)' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', maxWidth: 660, width: '100%', maxHeight: '85dvh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 60px rgba(0,0,0,0.3)' }}>
             {/* Modal Header */}
             <div style={{ padding: '18px 22px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
@@ -1676,7 +1676,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
             )}
-            <div style={{ overflowY: 'auto', padding: '16px 22px', background: '#F9FAFB', flex: 1 }}>
+            <div style={{ overflowY: 'auto', overscrollBehaviorY: 'contain', touchAction: 'pan-y', padding: '16px 22px', background: '#F9FAFB', flex: 1 }}>
               {viewingAgentLoading ? (
                 <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF' }}>Loading...</div>
               ) : viewingAgentUsers?.length === 0 ? (
@@ -4097,7 +4097,7 @@ export default function AdminDashboard() {
               borderRadius: 22,
               maxWidth: 540,
               width: '100%',
-              maxHeight: '88vh',
+              maxHeight: '88dvh',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',

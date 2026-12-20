@@ -79,7 +79,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#0D0B12]">
+    <div className="h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y flex items-center justify-center p-6 relative overflow-x-hidden bg-[#0D0B12]">
       <ThemeColor color="#0D0B12" />
 
       {/* Ambient Radial Glow */}
