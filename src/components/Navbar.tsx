@@ -11,9 +11,12 @@ import SmoothImage from '@/components/SmoothImage';
 
 const ProfilePreviewModal = dynamic(() => import('@/components/ProfilePreviewModal'), { ssr: false });
 
-type NavProps = { active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches' | 'profile' };
+type NavProps = {
+  active?: 'browse' | 'likes' | 'chats' | 'settings' | 'matches' | 'profile';
+  children?: React.ReactNode;
+};
 
-export default function Navbar({ active }: NavProps) {
+export default function Navbar({ active, children }: NavProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [currentSearch, setCurrentSearch] = useState('');
@@ -269,35 +272,38 @@ export default function Navbar({ active }: NavProps) {
     .app-bottom-nav { display: none; }
     .app-top-brand { display: none; }
     
-    /* Universal Mobile View (<=768px): Show Bottom Nav Bar on all mobile devices/browsers */
+    /* Universal Mobile View (<=768px): Show Bottom Nav Bar as flex sibling (never position: fixed overlapping content) */
     @media (max-width: 768px) {
       .nav-desktop-links, .nav-desktop-logout { display: none !important; }
       .top-navbar-hidden-on-mobile { display: none !important; }
       .app-bottom-nav {
         display: flex !important;
-        position: fixed; bottom: 0; left: 0; right: 0; z-index: 999999;
-        background: rgba(255,255,255,0.95);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        flex: 0 0 auto;
+        position: relative;
+        z-index: 40;
+        width: 100%;
+        background: rgba(255,255,255,0.98);
         border-top: 1px solid rgba(28,25,23,0.08);
-        padding: 8px 24px calc(14px + env(safe-area-inset-bottom, 0px));
+        padding: 8px 24px calc(12px + env(safe-area-inset-bottom, 0px));
         justify-content: space-around;
         align-items: center;
-        box-shadow: 0 -4px 24px rgba(0,0,0,0.06);
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
       }
     }
   `;
 
   return (
-    <>
+    <div className={children ? 'app-shell' : undefined}>
       <ThemeColor color="#FCFBF7" />
       <style>{styleTag}</style>
       
-      {/* ─── Top Navbar (Sleek Happn-Style Top Bar) ─── */}
+      {/* ─── Top Navbar (Flex sibling, never position: fixed) ─── */}
       <nav className={`top-navbar-container ${resolvedActive !== 'browse' ? 'top-navbar-hidden-on-mobile' : ''}`} style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        background: 'rgba(253,248,245,0.95)', backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        flex: '0 0 auto',
+        position: 'relative',
+        zIndex: 40,
+        width: '100%',
+        background: 'rgba(253,248,245,0.98)',
         borderBottom: '1px solid rgba(28,25,23,0.07)',
         padding: '0 16px', height: 64,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -483,7 +489,11 @@ export default function Navbar({ active }: NavProps) {
         profile={myProfile}
       />
 
-
+      {children && (
+        <div style={{ flex: '1 1 auto', minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
+          {children}
+        </div>
+      )}
 
       {/* ─── Premium App Top Brand Header (Only visible in PWA mode) ─── */}
       <div className="app-top-brand">
@@ -556,6 +566,6 @@ export default function Navbar({ active }: NavProps) {
           );
         })}
       </div>
-    </>
+    </div>
   );
 }

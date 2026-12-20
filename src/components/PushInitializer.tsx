@@ -78,64 +78,6 @@ export default function PushInitializer() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Keep underlying document scrollY >= 24 behind fixed .cupid-app-root so Android WebView SwipeRefreshLayout stays disabled without moving any visible UI
-    const pinUnderlyingScroll = () => {
-      try {
-        if (window.scrollY < 10) {
-          window.scrollTo(0, 24);
-        }
-      } catch {}
-    };
-    const pinTimer = window.setTimeout(pinUnderlyingScroll, 30);
-    window.addEventListener('scroll', pinUnderlyingScroll, { passive: true });
-
-    // Prevent Chrome Android pull-to-refresh at scrollTop === 0 while preserving all normal scrolling and sliders
-    let startTouchY = 0;
-    let lastTouchY = 0;
-    let startedAtTop = false;
-    const hasScrolledAncestor = (target: EventTarget | null) => {
-      let node = target as HTMLElement | null;
-      while (node && node !== document.documentElement) {
-        if (node.scrollHeight > node.clientHeight + 1 && node.scrollTop > 0) {
-          const ovY = window.getComputedStyle(node).overflowY;
-          if (ovY === 'auto' || ovY === 'scroll') {
-            return true;
-          }
-        }
-        node = node.parentElement;
-      }
-      return false;
-    };
-    const isRangeInput = (target: EventTarget | null) =>
-      (target as HTMLElement | null)?.tagName === 'INPUT' && (target as HTMLInputElement).type === 'range';
-
-    const handleGlobalTouchStart = (e: TouchEvent) => {
-      if (e.touches.length === 1) {
-        startTouchY = e.touches[0].clientY;
-        lastTouchY = startTouchY;
-        startedAtTop = !hasScrolledAncestor(e.target);
-        pinUnderlyingScroll();
-      }
-    };
-    const handleGlobalTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || isRangeInput(e.target)) return;
-      const curY = e.touches[0].clientY;
-      const dyFromLast = curY - lastTouchY;
-      const dyFromStart = curY - startTouchY;
-      lastTouchY = curY;
-
-      // Never block upward finger swipes (scrolling down to read more content)
-      if (dyFromLast < 0 || dyFromStart < -2) return;
-
-      if ((startedAtTop || dyFromLast >= 0) && !hasScrolledAncestor(e.target)) {
-        if (e.cancelable) {
-          e.preventDefault();
-        }
-      }
-    };
-    document.addEventListener('touchstart', handleGlobalTouchStart, { passive: true });
-    document.addEventListener('touchmove', handleGlobalTouchMove, { passive: false });
-
     // Register service worker passively for fast cached static assets even before sign-in
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -179,10 +121,6 @@ export default function PushInitializer() {
     }
 
     return () => {
-      window.clearTimeout(pinTimer);
-      window.removeEventListener('scroll', pinUnderlyingScroll);
-      document.removeEventListener('touchstart', handleGlobalTouchStart);
-      document.removeEventListener('touchmove', handleGlobalTouchMove);
       authSub.unsubscribe();
     };
   }, []);

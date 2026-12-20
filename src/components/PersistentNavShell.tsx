@@ -7,7 +7,7 @@ import { hasStoredSession } from '@/lib/supabase';
 
 const TAB_ROUTES = ['/browse', '/matches', '/my-profile'];
 
-export default function PersistentNavShell() {
+export default function PersistentNavShell({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const [canShow, setCanShow] = useState(false);
 
@@ -19,7 +19,7 @@ export default function PersistentNavShell() {
     setCanShow(hasStoredSession());
   }, [pathname]);
 
-  if (!isTabRoute || !canShow) return null;
+  if (!isTabRoute || !canShow) return <>{children}</>;
 
-  return <Navbar />;
+  return <Navbar>{children}</Navbar>;
 }

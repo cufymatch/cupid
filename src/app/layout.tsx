@@ -66,8 +66,7 @@ export default function RootLayout({
         <div id="cupid-app-root" className="cupid-app-root">
           <MaintenanceWrapper>
             <PushInitializer />
-            {children}
-            <PersistentNavShell />
+            <PersistentNavShell>{children}</PersistentNavShell>
           </MaintenanceWrapper>
         </div>
         <CookieBanner />
