@@ -745,13 +745,13 @@ export default function SignupPage() {
     if (!el || (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT')) return;
     if (lastFocusedRef.current === el) return;
     lastFocusedRef.current = el;
-    window.setTimeout(() => {
+    window.requestAnimationFrame(() => {
       if (document.activeElement === el) {
         try {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ block: 'nearest' });
         } catch {}
       }
-    }, 180);
+    });
   };
 
   const handleSignupBlurCapture = () => {
@@ -907,12 +907,10 @@ export default function SignupPage() {
     checkExistingUser();
   }, [router]);
 
-  // Instant scroll-to-top on step change for buttery smooth transitions
+  // Instant scroll-to-top on step change inside the single onboarding scroller
   useEffect(() => {
     if (signupShellRef.current) {
       signupShellRef.current.scrollTop = 0;
-    } else if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, [step]);
 
@@ -1063,7 +1061,7 @@ export default function SignupPage() {
         };
         window.localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(payload));
       } catch {}
-    }, 220);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [checkingExisting, step, form, voiceData]);
 
@@ -1596,31 +1594,29 @@ export default function SignupPage() {
   }
 
   return (
-    <div
-      className="fixed inset-0 w-full h-[100dvh] overflow-hidden overscroll-y-none select-none bg-[#FCFAF6] flex flex-col"
-    >
+    <div className="onboarding-shell select-none bg-[#FCFAF6] relative">
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified locked background (stable during keyboard open & step transitions) */}
       <QuestionPhotoBackground currentStep={step} />
 
       {/* Main Container — Header pinned, content scrolls, footer pinned */}
-      <div className="relative z-10 w-full max-w-md mx-auto flex flex-col h-[100dvh] min-h-0 px-6 pt-5 pb-4 sm:px-8 sm:pt-7 sm:pb-6">
+      <div className="relative z-10 w-full max-w-md mx-auto flex flex-col flex-1 min-h-0 h-full overflow-hidden">
 
         {/* Top Header & Navigation (Uniform across all 19 steps) */}
-        <div className="w-full mb-4 sm:mb-5 shrink-0">
-          <div className="flex items-center justify-between mb-4">
+        <div className="onboarding-header w-full px-4 pt-4 pb-3 sm:px-6 sm:pt-6">
+          <div className="flex items-center justify-between mb-3.5">
             <button
               type="button"
               onClick={handleBackStep}
-              className="w-10 h-10 rounded-full bg-white/90 border border-black/10 flex items-center justify-center text-[#1C1917] hover:bg-white hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="w-10 h-10 rounded-full bg-white/90 border border-black/10 flex items-center justify-center text-[#1C1917] hover:bg-white active:scale-95 transition-all shadow-xs cursor-pointer"
               aria-label="Go back"
             >
               <ArrowLeft size={18} />
             </button>
 
             <div onClick={handleLogoClick} className="inline-flex items-center gap-2 cursor-pointer group">
-              <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs group-hover:scale-105 transition-transform" />
+              <img src="/photos/logo.png" alt="Cupid Logo" className="w-8 h-8 rounded-xl object-contain shadow-xs" />
               <span className="font-sans text-xl font-extrabold tracking-tight text-[#1C1917]">Cupid</span>
             </div>
 
@@ -1647,49 +1643,45 @@ export default function SignupPage() {
           ref={signupShellRef}
           onFocusCapture={handleSignupFocusCapture}
           onBlurCapture={handleSignupBlurCapture}
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none flex flex-col justify-start relative pb-4"
-          style={{ WebkitOverflowScrolling: 'touch' }}
+          className="onboarding-scroll flex flex-col justify-start relative"
         >
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: direction > 0 ? 12 : -12 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full min-w-0"
           >
 
             {/* Step 0 — Can we get your number? */}
             {step === 0 && (
-              <div className="flex flex-col gap-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <h1 className="font-dating-question text-[34px] sm:text-[40px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
+              <div className="flex flex-col gap-5 min-w-0">
+                <div>
+                  <h1 className="font-dating-question text-[32px] sm:text-[38px] font-black text-[#1C1917] tracking-tight leading-[1.12]">
                     Can we get your<br />number?
                   </h1>
-                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
+                  <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2">
                     Cupid uses your phone number to verify authentic members (Compulsory).
                   </p>
-                </motion.div>
+                </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-4 mt-1"
-                >
-                  <div>
+                <div className="flex flex-col gap-4 mt-1 min-w-0">
+                  <div className="min-w-0">
                     <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                       Phone Number <span className="text-[#FF6A39]">*</span>
                     </label>
-                    <div className="flex gap-2.5 items-center">
-                      <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+                      <div
+                        style={{ flex: '0 0 auto' }}
+                        className="h-[54px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs"
+                      >
                         +91
                       </div>
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        maxLength={10}
                         value={form.phone}
                         onChange={e => {
                           const nextPhone = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -1698,17 +1690,20 @@ export default function SignupPage() {
                         }}
                         onBlur={() => scheduleBlurUniquenessCheck(form.email, form.phone)}
                         placeholder="98765 43210"
-                        className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        style={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: '100%', boxSizing: 'border-box', fontSize: 16 }}
+                        className="h-[54px] px-4 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                       />
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                       Email Address <span className="text-[#FF6A39]">*</span>
                     </label>
                     <input
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
                       value={form.email}
                       onChange={e => {
                         setExistingAccountNotice(null);
@@ -1716,7 +1711,8 @@ export default function SignupPage() {
                       }}
                       onBlur={() => scheduleBlurUniquenessCheck(form.email, form.phone)}
                       placeholder="you@email.com"
-                      className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                      style={{ width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', fontSize: 16 }}
+                      className="h-[54px] px-4 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                     />
                   </div>
 
@@ -1769,7 +1765,7 @@ export default function SignupPage() {
                       </button>
 
                       {/* Login Link */}
-                      <div className="text-center pt-2">
+                      <div className="text-center pt-1 pb-2">
                         <p className="text-xs sm:text-sm font-semibold text-[#4B5563]">
                           Already have an account?{' '}
                           <Link href="/login" className="text-[#FF5A26] font-extrabold hover:underline">
@@ -1779,7 +1775,7 @@ export default function SignupPage() {
                       </div>
                     </>
                   )}
-                </motion.div>
+                </div>
               </div>
             )}
 
@@ -1803,10 +1799,11 @@ export default function SignupPage() {
                     <div className="relative">
                       <input
                         type={showSignupPass ? 'text' : 'password'}
+                        autoComplete="new-password"
                         value={form.password}
                         onChange={e => set('password', e.target.value)}
                         placeholder="At least 6 characters"
-                        className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        className="w-full h-[54px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                       />
                       <button
                         type="button"
@@ -1826,10 +1823,11 @@ export default function SignupPage() {
                     <div className="relative">
                       <input
                         type={showSignupPass ? 'text' : 'password'}
+                        autoComplete="new-password"
                         value={form.confirmPassword}
                         onChange={e => set('confirmPassword', e.target.value)}
                         placeholder="Re-type your password"
-                        className="w-full h-[58px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                        className="w-full h-[54px] pl-5 pr-12 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                       />
                     </div>
                   </div>
@@ -1886,10 +1884,11 @@ export default function SignupPage() {
                   </label>
                   <input
                     type="text"
+                    autoComplete="name"
                     value={form.full_name}
                     onChange={e => set('full_name', e.target.value)}
                     placeholder="Enter your name"
-                    className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                    className="w-full h-[56px] px-5 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                   />
                 </motion.div>
               </div>
@@ -2029,10 +2028,11 @@ export default function SignupPage() {
                   </label>
                   <input
                     type="text"
+                    autoComplete="address-level2"
                     value={form.city}
                     onChange={e => set('city', e.target.value)}
                     placeholder="Delhi, Mumbai, Bengaluru..."
-                    className="w-full h-[60px] px-6 rounded-2xl bg-white/95 border border-black/10 text-xl font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                    className="w-full h-[56px] px-5 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                   />
                 </motion.div>
               </div>
@@ -2202,16 +2202,18 @@ export default function SignupPage() {
                   <label className="block text-xs font-bold text-[#1C1917] uppercase tracking-wider mb-2">
                     Instagram Handle <span className="text-[#FF6A39]">*</span>
                   </label>
-                  <div className="flex gap-2.5 items-center">
-                    <div className="h-[58px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-lg text-[#1C1917] shadow-xs">
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+                    <div style={{ flex: '0 0 auto' }} className="h-[54px] px-4 rounded-2xl bg-white/95 border border-black/10 flex items-center justify-center font-black text-base text-[#1C1917] shadow-xs">
                       @
                     </div>
                     <input
                       type="text"
+                      autoComplete="username"
                       value={form.instagram_id.replace(/^@/, '')}
                       onChange={e => set('instagram_id', '@' + e.target.value.replace(/^@/, ''))}
                       placeholder="yourusername"
-                      className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
+                      style={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: '100%', boxSizing: 'border-box', fontSize: 16 }}
+                      className="h-[54px] px-4 rounded-2xl bg-white/95 border border-black/10 text-base font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] transition-colors outline-none shadow-xs"
                     />
                   </div>
                 </motion.div>
@@ -2431,7 +2433,7 @@ export default function SignupPage() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-3 max-h-[440px] overflow-y-auto pr-1"
+                  className="flex flex-col gap-3 pr-1"
                 >
                   {[
                     { label: 'Diet', key: 'diet', opts: ['Vegetarian', 'Non-veg', 'Vegan', 'Eggetarian'] },
@@ -2487,7 +2489,7 @@ export default function SignupPage() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-wrap gap-2 max-h-[420px] overflow-y-auto pr-1"
+                  className="flex flex-wrap gap-2 pr-1"
                 >
                   {INTERESTS.map(i => {
                     const isSelected = form.interests.includes(i);
@@ -2530,7 +2532,7 @@ export default function SignupPage() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-4 max-h-[460px] overflow-y-auto pr-1"
+                  className="flex flex-col gap-4 pr-1"
                 >
                   {form.prompts.map((p, i) => (
                     <div key={i} className="bg-white/90 border border-black/10 rounded-2xl p-4 flex flex-col gap-2.5">
@@ -2884,8 +2886,8 @@ export default function SignupPage() {
           </motion.div>
         </div>
 
-        {/* Pinned Bottom Button Bar (Uniform across all 19 steps) */}
-        <div className="w-full pt-3 shrink-0" style={{ paddingBottom: 'max(0px, env(safe-area-inset-bottom, 0px))' }}>
+        {/* Pinned Bottom Button Bar (Normal flex child — never fixed/sticky) */}
+        <div className="onboarding-footer w-full">
           {step < STEPS.length - 1 ? (
             <button
               type="button"
