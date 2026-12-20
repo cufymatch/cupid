@@ -622,7 +622,70 @@ export default function SignupPage() {
   const [showSignupPass, setShowSignupPass] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [isOAuthUser, setIsOAuthUser] = useState(false);
+  const [oauthUserId, setOauthUserId] = useState('');
   const [checkingExisting, setCheckingExisting] = useState(true);
+  const [existingAccountNotice, setExistingAccountNotice] = useState<string | null>(null);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const availabilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCheckedKeyRef = useRef<string>('');
+
+  const verifyUniqueContact = useCallback(
+    async (emailVal: string, phoneVal: string, excludeId?: string): Promise<{ exists: boolean; isArchived: boolean; matchedBy?: 'email' | 'phone' | null }> => {
+      const cleanEmail = (emailVal || '').trim().toLowerCase();
+      const digits = (phoneVal || '').replace(/\D/g, '');
+      const cleanPhone = digits.length >= 10 ? digits.slice(-10) : '';
+      if (!cleanEmail && !cleanPhone) return { exists: false, isArchived: false, matchedBy: null };
+      try {
+        const res = await fetch('/api/check-archived-signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            phone: cleanPhone,
+            checkOnly: true,
+            excludeUserId: excludeId ?? oauthUserId,
+          }),
+        });
+        if (!res.ok) return { exists: false, isArchived: false, matchedBy: null };
+        const data = await res.json();
+        return {
+          exists: Boolean(data.exists),
+          isArchived: Boolean(data.isArchived),
+          matchedBy: data.matchedBy || null,
+        };
+      } catch {
+        return { exists: false, isArchived: false, matchedBy: null };
+      }
+    },
+    [oauthUserId]
+  );
+
+  const scheduleBlurUniquenessCheck = useCallback(
+    (emailVal: string, phoneVal: string) => {
+      if (availabilityTimerRef.current) clearTimeout(availabilityTimerRef.current);
+      const cleanEmail = (emailVal || '').trim().toLowerCase();
+      const digits = (phoneVal || '').replace(/\D/g, '');
+      const validEmail = cleanEmail.includes('@') && cleanEmail.includes('.');
+      const validPhone = digits.length >= 10;
+      if (!validEmail && !validPhone) {
+        setExistingAccountNotice(null);
+        return;
+      }
+      const cacheKey = `${validEmail ? cleanEmail : ''}|${validPhone ? digits.slice(-10) : ''}`;
+      availabilityTimerRef.current = setTimeout(async () => {
+        setCheckingAvailability(true);
+        const result = await verifyUniqueContact(validEmail ? cleanEmail : '', validPhone ? digits : '');
+        lastCheckedKeyRef.current = cacheKey;
+        setCheckingAvailability(false);
+        if (result.exists && !result.isArchived) {
+          setExistingAccountNotice('This account already exists. Please log in.');
+        } else {
+          setExistingAccountNotice(null);
+        }
+      }, 320);
+    },
+    [verifyUniqueContact]
+  );
 
   const handleGoogleSignIn = async () => {
     try {
@@ -635,7 +698,7 @@ export default function SignupPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${redirectOrigin}/auth/callback`,
+          redirectTo: `${redirectOrigin}/auth/callback?from=signup`,
           queryParams: {
             access_type: 'offline',
             prompt: 'select_account'
@@ -707,6 +770,14 @@ export default function SignupPage() {
     const checkExistingUser = async () => {
       let didRedirect = false;
       try {
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('account_exists') === '1') {
+            setExistingAccountNotice('This account already exists. Please log in.');
+            toast.error('This account already exists. Please log in.');
+            window.history.replaceState({}, '', '/signup');
+          }
+        }
         let user = null;
         try {
           const { data: { session } } = await supabase.auth.getSession();
@@ -808,6 +879,7 @@ export default function SignupPage() {
           } else {
             // New Google/OAuth user OR incomplete trigger skeleton row: prefill email & full name and start cleanly on Step 0 (phone)
             setIsOAuthUser(true);
+            setOauthUserId(user.id);
             const googleName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
             const googleEmail = profile?.email || user.email || '';
             const existingPhone = profile?.phone || '';
@@ -966,13 +1038,38 @@ export default function SignupPage() {
       let uid: string | undefined = undefined;
       const { data: { user: currentUser } } = await supabase.auth.getUser();
 
+      // Always verify email/phone uniqueness against existing accounts (for both Google & standard signup)
+      const uniqueCheck = await verifyUniqueContact(form.email, form.phone, currentUser?.id || '');
+      if (uniqueCheck.exists && !uniqueCheck.isArchived) {
+        const msg = 'This account already exists. Please log in.';
+        setExistingAccountNotice(msg);
+        setStep(0);
+        throw new Error(msg);
+      }
+
       if (currentUser) {
+        const { data: existingCurrentProfile } = await supabase
+          .from('profiles')
+          .select('id, status, age, gender, photos')
+          .eq('id', currentUser.id)
+          .maybeSingle();
+        if (
+          existingCurrentProfile &&
+          isProfileComplete(existingCurrentProfile) &&
+          existingCurrentProfile.status !== 'rejected' &&
+          existingCurrentProfile.status !== 'archived'
+        ) {
+          const msg = 'This account already exists. Please log in.';
+          setExistingAccountNotice(msg);
+          setStep(0);
+          throw new Error(msg);
+        }
         uid = currentUser.id;
       } else {
         const checkRes = await fetch('/api/check-archived-signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: form.email, password: form.password })
+          body: JSON.stringify({ email: form.email, phone: form.phone, password: form.password })
         });
         const checkData = await checkRes.json();
         if (checkRes.status >= 400) {
@@ -986,37 +1083,15 @@ export default function SignupPage() {
               password: form.password,
             });
             if (logError) {
-              throw new Error('Failed to re-authenticate account. Please make sure the password matches or is valid.');
+              throw new Error('Failed to re-authenticate deleted account. Please check your previous password.');
             }
             uid = logData.user!.id;
           } else {
-            const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
-              email: form.email,
-              password: form.password,
-            });
-            if (!logError) {
-              uid = logData.user!.id;
-              const { data: existingProfile } = await supabase.from('profiles').select('id, status, gender').eq('id', uid).maybeSingle();
-              if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
-                toast.success('Account already exists! Logging in.');
-                if (existingProfile.status === 'pending') {
-                  const isExistingMale = (g: string) => {
-                    const lower = (g || '').toLowerCase();
-                    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-                  };
-                  if (isExistingMale(existingProfile.gender) || isFormMale()) {
-                    router.push('/payment');
-                  } else {
-                    router.push('/pending');
-                  }
-                } else {
-                  router.push('/browse');
-                }
-                return;
-              }
-            } else {
-              throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
-            }
+            // SECURITY: Signup must NEVER sign a user into an existing active/pending account
+            const msg = 'This account already exists. Please log in.';
+            setExistingAccountNotice(msg);
+            setStep(0);
+            throw new Error(msg);
           }
         } else {
           const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -1024,40 +1099,28 @@ export default function SignupPage() {
           });
 
           if (authError) {
-            if (authError.message.includes('already') || authError.status === 422 || authError.message.toLowerCase().includes('conflict')) {
-              const { data: logData, error: logError } = await supabase.auth.signInWithPassword({
-                email: form.email,
-                password: form.password,
-              });
-              if (logError) {
-                throw new Error('This email is already registered. Please enter the correct password to complete your profile registration.');
-              }
-              uid = logData.user!.id;
-
-              const { data: existingProfile } = await supabase.from('profiles').select('id, status, gender').eq('id', uid).maybeSingle();
-              if (existingProfile && existingProfile.status !== 'archived' && existingProfile.status !== 'rejected') {
-                toast.success('Account already exists! Logging in.');
-                if (existingProfile.status === 'pending') {
-                  const isExistingMale = (g: string) => {
-                    const lower = (g || '').toLowerCase();
-                    return lower === 'male' || lower === 'man' || lower === 'boy' || lower === 'm';
-                  };
-                  if (isExistingMale(existingProfile.gender) || isFormMale()) {
-                    router.push('/payment');
-                  } else {
-                    router.push('/pending');
-                  }
-                } else {
-                  router.push('/browse');
-                }
-                return;
-              }
-            } else {
-              throw authError;
+            if (
+              authError.message.toLowerCase().includes('already') ||
+              authError.status === 422 ||
+              authError.message.toLowerCase().includes('conflict')
+            ) {
+              const msg = 'This account already exists. Please log in.';
+              setExistingAccountNotice(msg);
+              setStep(0);
+              throw new Error(msg);
             }
-          } else {
-            uid = authData.user!.id;
+            throw authError;
           }
+
+          // Supabase returns empty identities array for already-registered emails when enumeration protection is active
+          if (authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
+            const msg = 'This account already exists. Please log in.';
+            setExistingAccountNotice(msg);
+            setStep(0);
+            throw new Error(msg);
+          }
+
+          uid = authData.user?.id;
         }
       }
 
@@ -1176,7 +1239,7 @@ export default function SignupPage() {
   };
 
   const handleNextStep = async () => {
-    // Step 0: Phone & Email validation
+    // Step 0: Phone & Email validation + uniqueness check
     if (step === 0) {
       const digits = (form.phone || '').replace(/\D/g, '');
       if (digits.length < 10) {
@@ -1186,6 +1249,18 @@ export default function SignupPage() {
       if (!form.email || !form.email.includes('@') || !form.email.includes('.')) {
         toast.error('Please enter a valid email address');
         return;
+      }
+      setLoading(true);
+      try {
+        const result = await verifyUniqueContact(form.email, form.phone);
+        if (result.exists && !result.isArchived) {
+          setExistingAccountNotice('This account already exists. Please log in.');
+          toast.error('This account already exists. Please log in.');
+          return;
+        }
+        setExistingAccountNotice(null);
+      } finally {
+        setLoading(false);
       }
       if (isOAuthUser) {
         setDirection(1);
@@ -1316,6 +1391,7 @@ export default function SignupPage() {
 
   const canNext = () => {
     if (step === 0) {
+      if (existingAccountNotice) return false;
       const digits = (form.phone || '').replace(/\D/g, '');
       return digits.length >= 10 && !!form.email.trim() && form.email.includes('@');
     }
@@ -1436,7 +1512,12 @@ export default function SignupPage() {
                       <input
                         type="tel"
                         value={form.phone}
-                        onChange={e => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        onChange={e => {
+                          const nextPhone = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setExistingAccountNotice(null);
+                          set('phone', nextPhone);
+                        }}
+                        onBlur={() => scheduleBlurUniquenessCheck(form.email, form.phone)}
                         placeholder="98765 43210"
                         className="flex-1 h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
                       />
@@ -1450,11 +1531,30 @@ export default function SignupPage() {
                     <input
                       type="email"
                       value={form.email}
-                      onChange={e => set('email', e.target.value)}
+                      onChange={e => {
+                        setExistingAccountNotice(null);
+                        set('email', e.target.value);
+                      }}
+                      onBlur={() => scheduleBlurUniquenessCheck(form.email, form.phone)}
                       placeholder="you@email.com"
                       className="w-full h-[58px] px-5 rounded-2xl bg-white/95 border border-black/10 text-lg font-bold text-[#1C1917] placeholder:text-[#1C1917]/30 focus:border-[#1C1917] focus:ring-4 focus:ring-black/5 transition-all outline-none shadow-xs"
                     />
                   </div>
+
+                  {existingAccountNotice && (
+                    <div className="w-full rounded-2xl bg-red-50/95 border border-red-200 px-4 py-3 flex items-center justify-between gap-3">
+                      <p className="text-xs font-bold text-red-700 leading-snug m-0">
+                        {existingAccountNotice}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => router.push('/login')}
+                        className="px-3.5 py-2 rounded-full bg-[#FF5A26] text-white text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer shadow-xs active:scale-95 transition-transform"
+                      >
+                        Log In
+                      </button>
+                    </div>
+                  )}
 
                   {isOAuthUser ? (
                     <div className="w-full rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-2">

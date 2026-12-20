@@ -6,6 +6,7 @@ export async function GET(req: NextRequest) {
   const requestUrl = new URL(req.url);
   const code = requestUrl.searchParams.get('code');
   const next = requestUrl.searchParams.get('next') || '/browse';
+  const from = requestUrl.searchParams.get('from');
 
   const origin = requestUrl.origin;
 
@@ -72,6 +73,12 @@ export async function GET(req: NextRequest) {
       const deletedRes = NextResponse.redirect(new URL('/login?error=deleted', origin));
       pendingCookies.forEach(({ name, value, options }) => deletedRes.cookies.set(name, value, options));
       return deletedRes;
+    } else if (from === 'signup') {
+      // Security: Google initiated from /signup must NEVER sign a user into an existing account
+      await supabase.auth.signOut();
+      const existsRes = NextResponse.redirect(new URL('/signup?account_exists=1', origin));
+      pendingCookies.forEach(({ name, value, options }) => existsRes.cookies.set(name, value, options));
+      return existsRes;
     } else {
       const g = (profile.gender || '').toLowerCase();
       const isMaleUser = g === 'male' || g === 'man' || g === 'boy' || g === 'm';
