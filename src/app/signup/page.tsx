@@ -615,6 +615,23 @@ const STEPS = [
   'Preview'
 ];
 
+const ONBOARDING_DRAFT_KEY = 'cupid_onboarding_draft_v1';
+
+const parseMultiValue = (val: string | undefined | null): string[] => {
+  if (!val || typeof val !== 'string') return [];
+  return val
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+};
+
+const toggleMultiValue = (current: string | undefined | null, option: string): string => {
+  const list = parseMultiValue(current);
+  const exists = list.includes(option);
+  const next = exists ? list.filter(item => item !== option) : [...list, option];
+  return next.join(', ');
+};
+
 export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -719,43 +736,31 @@ export default function SignupPage() {
   const [prices, setPrices] = useState({ malePrice: 99, femalePrice: 0 });
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const signupShellRef = useRef<HTMLDivElement>(null);
-  const [lockedShellHeight, setLockedShellHeight] = useState<number | null>(null);
-  const lastShellWidthRef = useRef<number>(0);
-
-  // Lock layout min-height so Android keyboard (adjustResize) never squashes header/progress/buttons
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    lastShellWidthRef.current = window.innerWidth;
-    setLockedShellHeight(window.innerHeight);
-
-    const handleResize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      if (w !== lastShellWidthRef.current) {
-        lastShellWidthRef.current = w;
-        setLockedShellHeight(h);
-      } else {
-        setLockedShellHeight((prev) => (prev === null || h > prev ? h : prev));
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, []);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const draftHydratedRef = useRef(false);
 
   const handleSignupFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
-    const tag = (e.target as HTMLElement)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
-      setTimeout(() => {
+    const el = e.target as HTMLElement | null;
+    const tag = el?.tagName;
+    if (!el || (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT')) return;
+    if (lastFocusedRef.current === el) return;
+    lastFocusedRef.current = el;
+    window.setTimeout(() => {
+      if (document.activeElement === el) {
         try {
-          (e.target as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } catch {}
-      }, 240);
-    }
+      }
+    }, 180);
+  };
+
+  const handleSignupBlurCapture = () => {
+    window.setTimeout(() => {
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
+        lastFocusedRef.current = null;
+      }
+    }, 50);
   };
 
   useEffect(() => {
@@ -954,6 +959,67 @@ export default function SignupPage() {
     instagram_id: '',
     referral_code: '',
   });
+
+  // Restore saved onboarding draft on mount (never stores passwords or File objects)
+  useEffect(() => {
+    if (checkingExisting || draftHydratedRef.current || typeof window === 'undefined') return;
+    draftHydratedRef.current = true;
+    try {
+      const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      if (saved.form && typeof saved.form === 'object') {
+        const persistedPhotos = Array.isArray(saved.form.photos)
+          ? saved.form.photos.filter((item: unknown): item is string => typeof item === 'string' && item.startsWith('http'))
+          : [];
+        setForm(prev => ({
+          ...prev,
+          ...saved.form,
+          // Keep freshly hydrated OAuth email/name when present
+          email: prev.email || saved.form.email || '',
+          full_name: prev.full_name || saved.form.full_name || '',
+          phone: prev.phone || saved.form.phone || '',
+          password: '',
+          confirmPassword: '',
+          photos: prev.photos.length > 0 ? prev.photos : persistedPhotos,
+        }));
+      }
+      if (saved.voiceData && typeof saved.voiceData?.url === 'string' && saved.voiceData.url.startsWith('http')) {
+        setVoiceData(prev => prev || {
+          blob: null,
+          question: saved.voiceData.question || 'Voice prompt',
+          duration: saved.voiceData.duration || '0:15',
+          url: saved.voiceData.url,
+        });
+      }
+      if (typeof saved.step === 'number' && saved.step >= 0 && saved.step < STEPS.length) {
+        const safeStep = isOAuthUser && saved.step === 1 ? 2 : saved.step;
+        setStep(prev => (prev === 0 && safeStep > 0 ? safeStep : prev));
+      }
+    } catch {}
+  }, [checkingExisting, isOAuthUser]);
+
+  // Persist onboarding progress debounced (uploaded photo URLs only, zero File/password data)
+  useEffect(() => {
+    if (checkingExisting || !draftHydratedRef.current || typeof window === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      try {
+        const { password: _p, confirmPassword: _cp, photos, ...restForm } = form;
+        const urlPhotos = photos.filter((item): item is string => typeof item === 'string' && item.startsWith('http'));
+        const payload = {
+          step,
+          form: { ...restForm, photos: urlPhotos },
+          voiceData: voiceData?.url && voiceData.url.startsWith('http')
+            ? { url: voiceData.url, question: voiceData.question, duration: voiceData.duration }
+            : null,
+          updatedAt: Date.now(),
+        };
+        window.localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(payload));
+      } catch {}
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [checkingExisting, step, form, voiceData]);
 
   const [logoClickCount, setLogoClickCount] = useState(0);
   const handleLogoClick = () => {
@@ -1225,9 +1291,11 @@ export default function SignupPage() {
       }
 
       if (getMyPrice() > 0) {
+        try { window.localStorage.removeItem(ONBOARDING_DRAFT_KEY); } catch {}
         toast.success('Profile created! Choose a subscription plan.');
         router.push('/payment');
       } else {
+        try { window.localStorage.removeItem(ONBOARDING_DRAFT_KEY); } catch {}
         toast.success('Profile created! Under review (Free for Women ✨).');
         router.push('/pending');
       }
@@ -1353,6 +1421,7 @@ export default function SignupPage() {
 
   const handleSwitchAccount = async () => {
     try {
+      window.localStorage.removeItem(ONBOARDING_DRAFT_KEY);
       clearClientSessionCache();
       await supabase.auth.signOut({ scope: 'local' });
     } catch { }
@@ -1420,28 +1489,23 @@ export default function SignupPage() {
   };
 
   if (checkingExisting) {
-    return <div className="min-h-screen bg-[#FCFBF7]" />;
+    return <div className="h-[100dvh] bg-[#FCFBF7]" />;
   }
 
   return (
     <div
-      ref={signupShellRef}
-      onFocusCapture={handleSignupFocusCapture}
-      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain select-none bg-[#FCFAF6]"
+      className="fixed inset-0 w-full h-[100dvh] overflow-hidden overscroll-y-none select-none bg-[#FCFAF6] flex flex-col"
     >
       <ThemeColor color="#FAF5EE" />
 
       {/* Unified locked background (stable during keyboard open & step transitions) */}
       <QuestionPhotoBackground currentStep={step} />
 
-      {/* Main Container */}
-      <div
-        className="relative z-10 w-full max-w-md mx-auto flex flex-col justify-between px-6 py-6 sm:px-8 sm:py-8"
-        style={{ minHeight: lockedShellHeight ? `${lockedShellHeight}px` : '100%' }}
-      >
+      {/* Main Container — Header pinned, content scrolls, footer pinned */}
+      <div className="relative z-10 w-full max-w-md mx-auto flex flex-col h-[100dvh] min-h-0 px-6 pt-5 pb-4 sm:px-8 sm:pt-7 sm:pb-6">
 
         {/* Top Header & Navigation (Uniform across all 19 steps) */}
-        <div className="w-full mb-5 sm:mb-6">
+        <div className="w-full mb-4 sm:mb-5 shrink-0">
           <div className="flex items-center justify-between mb-4">
             <button
               type="button"
@@ -1475,9 +1539,21 @@ export default function SignupPage() {
           </div>
         </div>
 
-        {/* Question & Input Area (DIRECTLY ON BACKGROUND — NO WHITE CARD BOX) */}
-        <div className="flex-1 flex flex-col justify-start relative">
-          <div key={step} className="w-full">
+        {/* Question & Input Area — ONLY scrolling region */}
+        <div
+          ref={signupShellRef}
+          onFocusCapture={handleSignupFocusCapture}
+          onBlurCapture={handleSignupBlurCapture}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none flex flex-col justify-start relative pb-4"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: direction > 0 ? 12 : -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full"
+          >
 
             {/* Step 0 — Can we get your number? */}
             {step === 0 && (
@@ -2051,7 +2127,7 @@ export default function SignupPage() {
                     What are you<br />looking for?
                   </h1>
                   <p className="font-dating-subtitle text-sm sm:text-base text-[#1C1917]/70 font-medium leading-relaxed mt-2.5">
-                    Be clear about your relationship goals.
+                    Select one or more relationship goals.
                   </p>
                 </motion.div>
 
@@ -2062,13 +2138,13 @@ export default function SignupPage() {
                   className="flex flex-col gap-2.5 mt-1"
                 >
                   {['Something Serious', 'Open to Dating', 'Life Partner', 'Marriage', 'Friends First'].map(opt => {
-                    const isSelected = form.looking_for === opt;
+                    const isSelected = parseMultiValue(form.looking_for).includes(opt);
                     return (
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => set('looking_for', opt)}
-                        className={`w-full h-[58px] px-6 rounded-2xl font-bold text-base text-left flex items-center justify-between border-2 transition-all cursor-pointer ${isSelected
+                        onClick={() => set('looking_for', toggleMultiValue(form.looking_for, opt))}
+                        className={`w-full h-[58px] px-6 rounded-2xl font-bold text-base text-left flex items-center justify-between border-2 transition-all cursor-pointer active:scale-[0.98] ${isSelected
                           ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-md'
                           : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/20'
                           }`}
@@ -2111,13 +2187,13 @@ export default function SignupPage() {
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {LOVE_LANGUAGES.map(opt => {
-                        const isSelected = form.love_language === opt;
+                        const isSelected = parseMultiValue(form.love_language).includes(opt);
                         return (
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => set('love_language', isSelected ? '' : opt)}
-                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                            onClick={() => set('love_language', toggleMultiValue(form.love_language, opt))}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer active:scale-[0.97] ${isSelected
                               ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
                               }`}
@@ -2136,13 +2212,13 @@ export default function SignupPage() {
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {COMMUNICATION_STYLES.map(opt => {
-                        const isSelected = form.communication_style === opt;
+                        const isSelected = parseMultiValue(form.communication_style).includes(opt);
                         return (
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => set('communication_style', isSelected ? '' : opt)}
-                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                            onClick={() => set('communication_style', toggleMultiValue(form.communication_style, opt))}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer active:scale-[0.97] ${isSelected
                               ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
                               }`}
@@ -2186,13 +2262,13 @@ export default function SignupPage() {
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {IDEAL_DATES.map(opt => {
-                        const isSelected = form.ideal_date === opt;
+                        const isSelected = parseMultiValue(form.ideal_date).includes(opt);
                         return (
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => set('ideal_date', isSelected ? '' : opt)}
-                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                            onClick={() => set('ideal_date', toggleMultiValue(form.ideal_date, opt))}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer active:scale-[0.97] ${isSelected
                               ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
                               }`}
@@ -2211,13 +2287,13 @@ export default function SignupPage() {
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {WEEKEND_RHYTHMS.map(opt => {
-                        const isSelected = form.weekend_rhythm === opt;
+                        const isSelected = parseMultiValue(form.weekend_rhythm).includes(opt);
                         return (
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => set('weekend_rhythm', isSelected ? '' : opt)}
-                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${isSelected
+                            onClick={() => set('weekend_rhythm', toggleMultiValue(form.weekend_rhythm, opt))}
+                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer active:scale-[0.97] ${isSelected
                               ? 'bg-[#1C1917] text-white border-[#1C1917] shadow-sm'
                               : 'bg-white/90 text-[#1C1917] border-black/10 hover:border-black/25'
                               }`}
@@ -2702,11 +2778,11 @@ export default function SignupPage() {
               </div>
             )}
 
-          </div>
+          </motion.div>
         </div>
 
         {/* Pinned Bottom Button Bar (Uniform across all 19 steps) */}
-        <div className="w-full pt-4 mt-auto">
+        <div className="w-full pt-3 shrink-0" style={{ paddingBottom: 'max(0px, env(safe-area-inset-bottom, 0px))' }}>
           {step < STEPS.length - 1 ? (
             <button
               type="button"
