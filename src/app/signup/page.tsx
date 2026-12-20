@@ -908,10 +908,11 @@ export default function SignupPage() {
     checkExistingUser();
   }, [router]);
 
-  // Instant scroll-to-top on step change inside the single onboarding scroller
+  // Instant scroll-to-top (and reset any horizontal offset) on step change inside the single onboarding scroller
   useEffect(() => {
     if (signupShellRef.current) {
       signupShellRef.current.scrollTop = 0;
+      signupShellRef.current.scrollLeft = 0;
     }
   }, [step]);
 
@@ -1164,6 +1165,9 @@ export default function SignupPage() {
 
     setCropBatchTotal(prev => (cropQueue.length === 0 ? uniqueFiles.length : prev + uniqueFiles.length));
     setCropQueue(prev => [...prev, ...uniqueFiles]);
+    if (signupShellRef.current && signupShellRef.current.scrollLeft !== 0) {
+      signupShellRef.current.scrollLeft = 0;
+    }
   };
 
   useEffect(() => {
@@ -2646,12 +2650,8 @@ export default function SignupPage() {
                   </p>
                 </motion.div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <div className="grid grid-cols-3 gap-2.5">
+                <div className="mt-1">
+                  <div className="grid grid-cols-3 gap-2.5 w-full">
                     {Array.from({ length: 6 }).map((_, i) => {
                       const item = form.photos[i];
                       const url = getPhotoPreviewUrl(item);
@@ -2691,8 +2691,15 @@ export default function SignupPage() {
                       );
                     })}
                   </div>
-                  <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="sr-only" />
-                </motion.div>
+                  <input
+                    id="photo-upload"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handlePhotoAdd}
+                    style={{ position: 'fixed', left: 0, top: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                  />
+                </div>
               </div>
             )}
 
@@ -2713,11 +2720,8 @@ export default function SignupPage() {
                 </motion.div>
 
                 {/* Profile Card Mockup — Exactly mirrors how other users see your profile on Cupid /browse */}
-                <motion.div
+                <div
                   ref={previewScrollRef}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                   className="w-full rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner"
                 >
                   {/* 1. Main Cover Photo Card (Full bleed with overlay) */}
@@ -2886,25 +2890,25 @@ export default function SignupPage() {
                     </div>
                   ))}
 
-                  {/* 11. Interests */}
-                  {form.interests?.length > 0 && (
-                    <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
-                      <p className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider mb-2.5">
-                        Interests
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {form.interests.map(t => (
-                          <span
-                            key={t}
-                            className="bg-white border border-black/10 rounded-full px-3 py-1 text-xs font-bold text-[#1C1917]/75 shadow-2xs"
-                          >
-                            {t}
-                          </span>
-                        ))}
+                    {/* 11. Interests */}
+                    {form.interests?.length > 0 && (
+                      <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-5 border border-black/5 shadow-2xs flex-shrink-0">
+                        <p className="text-[11px] font-bold text-[#1C1917]/50 uppercase tracking-wider mb-2.5">
+                          Interests
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {form.interests.map(t => (
+                            <span
+                              key={t}
+                              className="bg-white border border-black/10 rounded-full px-3 py-1 text-xs font-bold text-[#1C1917]/75 shadow-2xs"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </motion.div>
+                    )}
+                </div>
               </div>
             )}
 
