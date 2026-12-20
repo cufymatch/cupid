@@ -929,6 +929,52 @@ export default function SignupPage() {
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const seenPhotoKeysRef = useRef<Set<string>>(new Set());
+  const cropHandledRef = useRef<boolean>(false);
+
+  const getFileIdentity = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+
+  const downscaleFileIfLarge = async (file: File): Promise<File> => {
+    try {
+      if (typeof createImageBitmap !== 'function') return file;
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1600;
+      if (bitmap.width <= maxDim && bitmap.height <= maxDim) {
+        bitmap.close();
+        return file;
+      }
+      const ratio = Math.min(maxDim / bitmap.width, maxDim / bitmap.height);
+      const targetW = Math.max(1, Math.round(bitmap.width * ratio));
+      const targetH = Math.max(1, Math.round(bitmap.height * ratio));
+      let blob: Blob | null = null;
+      if (typeof OffscreenCanvas !== 'undefined') {
+        const off = new OffscreenCanvas(targetW, targetH);
+        const offCtx = off.getContext('2d');
+        if (offCtx) {
+          offCtx.drawImage(bitmap, 0, 0, targetW, targetH);
+          blob = await off.convertToBlob({ type: 'image/jpeg', quality: 0.88 });
+        }
+      }
+      if (!blob) {
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(bitmap, 0, 0, targetW, targetH);
+          blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.88));
+        }
+      }
+      bitmap.close();
+      if (!blob) return file;
+      return new File([blob], file.name.replace(/\.[^/.]+$/, '') + '.jpg', {
+        type: 'image/jpeg',
+        lastModified: file.lastModified,
+      });
+    } catch {
+      return file;
+    }
+  };
 
   const [voiceData, setVoiceData] = useState<{
     blob: Blob | File | null;
@@ -1056,46 +1102,103 @@ export default function SignupPage() {
 
   const handlePhotoAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length > 0) {
-      setCropQueue(prev => [...prev, ...files]);
-    }
     e.target.value = '';
+    if (files.length === 0) return;
+
+    const maxRemaining = Math.max(0, 6 - form.photos.length - cropQueue.length);
+    if (maxRemaining === 0) {
+      toast.error('Maximum 6 photos allowed.');
+      return;
+    }
+
+    const uniqueFiles: File[] = [];
+    for (const f of files) {
+      const id = getFileIdentity(f);
+      if (seenPhotoKeysRef.current.has(id)) continue;
+      seenPhotoKeysRef.current.add(id);
+      uniqueFiles.push(f);
+      if (uniqueFiles.length >= maxRemaining) break;
+    }
+
+    if (uniqueFiles.length === 0) {
+      toast('Those photos are already added.');
+      return;
+    }
+
+    if (files.length > maxRemaining) {
+      toast(`Only ${maxRemaining} more photo${maxRemaining === 1 ? '' : 's'} can be added (max 6).`);
+    }
+
+    setCropQueue(prev => [...prev, ...uniqueFiles]);
   };
 
   useEffect(() => {
+    let active = true;
     if (cropQueue.length > 0 && !currentCropFile) {
       const nextFile = cropQueue[0];
+      cropHandledRef.current = false;
       setCurrentCropFile(nextFile);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCropImageSrc(reader.result as string);
-      };
-      reader.readAsDataURL(nextFile);
+      downscaleFileIfLarge(nextFile).then((prepared) => {
+        if (!active) return;
+        const url = URL.createObjectURL(prepared);
+        setCropImageSrc(url);
+      });
     }
+    return () => {
+      active = false;
+    };
   }, [cropQueue, currentCropFile]);
 
+  const advanceCropQueue = () => {
+    if (cropImageSrc && cropImageSrc.startsWith('blob:')) {
+      try { URL.revokeObjectURL(cropImageSrc); } catch {}
+    }
+    setCropQueue(prev => prev.slice(1));
+    setCurrentCropFile(null);
+    setCropImageSrc(null);
+  };
+
   const handleCropComplete = (croppedFile: File) => {
+    if (cropHandledRef.current) return;
+    cropHandledRef.current = true;
+    seenPhotoKeysRef.current.add(getFileIdentity(croppedFile));
     setForm(p => {
       const photos = [...p.photos, croppedFile].slice(0, 6);
       return { ...p, photos };
     });
+    advanceCropQueue();
+  };
 
-    setCropQueue(prev => prev.slice(1));
-    setCurrentCropFile(null);
-    setCropImageSrc(null);
+  const handleCropSkip = async () => {
+    if (cropHandledRef.current || !currentCropFile) return;
+    cropHandledRef.current = true;
+    const prepared = await downscaleFileIfLarge(currentCropFile);
+    seenPhotoKeysRef.current.add(getFileIdentity(prepared));
+    setForm(p => {
+      const photos = [...p.photos, prepared].slice(0, 6);
+      return { ...p, photos };
+    });
+    advanceCropQueue();
   };
 
   const handleCropCancel = () => {
-    setCropQueue(prev => prev.slice(1));
-    setCurrentCropFile(null);
-    setCropImageSrc(null);
+    if (currentCropFile) {
+      seenPhotoKeysRef.current.delete(getFileIdentity(currentCropFile));
+    }
+    advanceCropQueue();
   };
 
   const removePhoto = (idx: number) => {
-    setForm(p => ({
-      ...p,
-      photos: p.photos.filter((_, i) => i !== idx)
-    }));
+    setForm(p => {
+      const removed = p.photos[idx];
+      if (removed && typeof removed !== 'string') {
+        seenPhotoKeysRef.current.delete(getFileIdentity(removed));
+      }
+      return {
+        ...p,
+        photos: p.photos.filter((_, i) => i !== idx)
+      };
+    });
   };
 
   const handleSubmit = async () => {
@@ -2829,9 +2932,13 @@ export default function SignupPage() {
 
       {cropImageSrc && currentCropFile && (
         <ImageCropper
+          key={getFileIdentity(currentCropFile)}
           imageSrc={cropImageSrc}
           fileName={currentCropFile.name}
+          queuePosition={1}
+          queueTotal={cropQueue.length}
           onCrop={handleCropComplete}
+          onSkip={handleCropSkip}
           onCancel={handleCropCancel}
         />
       )}

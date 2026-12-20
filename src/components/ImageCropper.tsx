@@ -6,15 +6,28 @@ interface ImageCropperProps {
   imageSrc: string;
   onCrop: (croppedFile: File) => void;
   onCancel: () => void;
+  onSkip?: () => void;
+  queuePosition?: number;
+  queueTotal?: number;
   fileName: string;
 }
 
-export default function ImageCropper({ imageSrc, onCrop, onCancel, fileName }: ImageCropperProps) {
+export default function ImageCropper({
+  imageSrc,
+  onCrop,
+  onCancel,
+  onSkip,
+  queuePosition,
+  queueTotal,
+  fileName,
+}: ImageCropperProps) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [imgSize, setImgSize] = useState({ width: 0, height: 0, naturalWidth: 0, naturalHeight: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [isProcessing, setIsProcessing] = useState(false);
+  const processingRef = useRef(false);
 
   const imageRef = useRef<HTMLImageElement>(null);
 
@@ -73,47 +86,89 @@ export default function ImageCropper({ imageSrc, onCrop, onCancel, fileName }: I
     });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const img = imageRef.current;
-    if (!img || imgSize.width === 0) return;
+    if (!img || imgSize.width === 0 || processingRef.current) return;
+    processingRef.current = true;
+    setIsProcessing(true);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = 800;
-    canvas.height = 1000;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    // Yield one frame so the loading spinner & disabled button paint immediately before canvas work
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-    // Calculate crop source coordinates
-    const displayedW = imgSize.width * scale;
-    const displayedH = imgSize.height * scale;
-    
-    const baseX = (320 - displayedW) / 2;
-    const baseY = (400 - displayedH) / 2;
-    
-    const left = baseX + offset.x;
-    const top = baseY + offset.y;
-    
-    const cropX = -left;
-    const cropY = -top;
-    
-    const factor = imgSize.naturalWidth / displayedW;
-    
-    const sx = cropX * factor;
-    const sy = cropY * factor;
-    const sw = 320 * factor;
-    const sh = 400 * factor;
+    try {
+      const targetW = 800;
+      const targetH = 1000;
+      const displayedW = imgSize.width * scale;
+      const displayedH = imgSize.height * scale;
+      const baseX = (320 - displayedW) / 2;
+      const baseY = (400 - displayedH) / 2;
+      const left = baseX + offset.x;
+      const top = baseY + offset.y;
+      const cropX = -left;
+      const cropY = -top;
+      const factor = imgSize.naturalWidth / displayedW;
+      const sx = cropX * factor;
+      const sy = cropY * factor;
+      const sw = 320 * factor;
+      const sh = 400 * factor;
+      const outName = fileName.replace(/\.[^/.]+$/, '') + '_cropped.jpg';
 
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 800, 1000);
+      let blob: Blob | null = null;
+      if (typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(img, {
+            resizeWidth: Math.min(imgSize.naturalWidth, 1600),
+            resizeQuality: 'medium',
+          });
+          const scaleFactor = bitmap.width / imgSize.naturalWidth;
+          const off = new OffscreenCanvas(targetW, targetH);
+          const offCtx = off.getContext('2d');
+          if (offCtx) {
+            offCtx.drawImage(
+              bitmap,
+              sx * scaleFactor,
+              sy * scaleFactor,
+              sw * scaleFactor,
+              sh * scaleFactor,
+              0,
+              0,
+              targetW,
+              targetH
+            );
+            blob = await off.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+          }
+          bitmap.close();
+        } catch {
+          blob = null;
+        }
+      }
 
-    canvas.toBlob((blob) => {
+      if (!blob) {
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+        blob = await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86);
+        });
+      }
+
       if (blob) {
-        const croppedFile = new File([blob], fileName.replace(/\.[^/.]+$/, "") + "_cropped.jpg", {
+        const croppedFile = new File([blob], outName, {
           type: 'image/jpeg',
-          lastModified: Date.now()
+          lastModified: Date.now(),
         });
         onCrop(croppedFile);
+      } else {
+        processingRef.current = false;
+        setIsProcessing(false);
       }
-    }, 'image/jpeg', 0.88);
+    } catch {
+      processingRef.current = false;
+      setIsProcessing(false);
+    }
   };
 
   // Global mouseup handlers to stop dragging if mouse leaves window
@@ -129,8 +184,15 @@ export default function ImageCropper({ imageSrc, onCrop, onCancel, fileName }: I
         
         {/* Header */}
         <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, color: '#111827', margin: 0, fontFamily: 'Georgia, serif' }}>Crop Profile Image</h3>
-          <button onClick={onCancel} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 4, color: '#9CA3AF' }}>
+          <div>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: '#111827', margin: 0, fontFamily: 'Georgia, serif' }}>Crop Profile Image</h3>
+            {queueTotal && queueTotal > 1 ? (
+              <p style={{ fontSize: 11, fontWeight: 600, color: '#6B7280', margin: '2px 0 0' }}>
+                Photo {queuePosition || 1} of {queueTotal}
+              </p>
+            ) : null}
+          </div>
+          <button onClick={onCancel} disabled={isProcessing} style={{ border: 'none', background: 'none', cursor: isProcessing ? 'default' : 'pointer', padding: 4, color: '#9CA3AF', opacity: isProcessing ? 0.5 : 1 }}>
             <X size={20} />
           </button>
         </div>
@@ -187,18 +249,42 @@ export default function ImageCropper({ imageSrc, onCrop, onCancel, fileName }: I
         </div>
 
         {/* Actions */}
-        <div style={{ width: '100%', display: 'flex', gap: 12, marginTop: 24 }}>
+        <div style={{ width: '100%', display: 'flex', gap: 10, marginTop: 24 }}>
           <button
+            type="button"
             onClick={onCancel}
-            style={{ flex: 1, border: '1px solid #E5E7EB', borderRadius: 12, padding: '12px', background: 'white', color: '#4B5563', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
+            disabled={isProcessing}
+            style={{ flex: 1, border: '1px solid #E5E7EB', borderRadius: 12, padding: '12px', background: 'white', color: '#4B5563', fontWeight: 600, fontSize: 13.5, cursor: isProcessing ? 'default' : 'pointer', opacity: isProcessing ? 0.55 : 1 }}
           >
             Cancel
           </button>
+          {onSkip && (
+            <button
+              type="button"
+              onClick={() => {
+                if (processingRef.current) return;
+                onSkip();
+              }}
+              disabled={isProcessing}
+              style={{ flex: 1, border: '1px solid #FFD6C8', borderRadius: 12, padding: '12px', background: '#FFF5F1', color: '#E05325', fontWeight: 700, fontSize: 13.5, cursor: isProcessing ? 'default' : 'pointer', opacity: isProcessing ? 0.55 : 1 }}
+            >
+              Skip Crop
+            </button>
+          )}
           <button
+            type="button"
             onClick={handleSave}
-            style={{ flex: 1, border: 'none', borderRadius: 12, padding: '12px', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', color: 'white', fontWeight: 700, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 12px rgba(255,106,57,0.3)' }}
+            disabled={isProcessing || imgSize.width === 0}
+            style={{ flex: 1.25, border: 'none', borderRadius: 12, padding: '12px', background: 'linear-gradient(135deg, #581C3F, #FF6A39)', color: 'white', fontWeight: 700, fontSize: 13.5, cursor: (isProcessing || imgSize.width === 0) ? 'default' : 'pointer', opacity: (isProcessing || imgSize.width === 0) ? 0.72 : 1, boxShadow: '0 4px 12px rgba(255,106,57,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
           >
-            Crop & Apply
+            {isProcessing ? (
+              <>
+                <span className="cupid-btn-spinner" style={{ width: 14, height: 14 }} />
+                <span>Applying...</span>
+              </>
+            ) : (
+              'Crop & Apply'
+            )}
           </button>
         </div>
 

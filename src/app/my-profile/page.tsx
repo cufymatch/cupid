@@ -183,6 +183,10 @@ export default function MyProfilePage() {
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+  const seenPhotoKeysRef = useRef<Set<string>>(new Set());
+  const cropHandledRef = useRef<boolean>(false);
+
+  const getFileIdentity = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
 
   // Verification states
   const [showRecorder, setShowRecorder] = useState(false);
@@ -533,43 +537,71 @@ export default function MyProfilePage() {
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length > 0) {
-      setCropQueue((prev) => [...prev, ...files]);
-    }
     e.target.value = '';
+    if (files.length === 0) return;
+
+    const existingCount = profile?.photos?.length || 0;
+    const maxRemaining = Math.max(0, 6 - existingCount - cropQueue.length);
+    if (maxRemaining === 0) {
+      toast.error('Maximum 6 photos allowed.');
+      return;
+    }
+
+    const uniqueFiles: File[] = [];
+    for (const f of files) {
+      const id = getFileIdentity(f);
+      if (seenPhotoKeysRef.current.has(id)) continue;
+      seenPhotoKeysRef.current.add(id);
+      uniqueFiles.push(f);
+      if (uniqueFiles.length >= maxRemaining) break;
+    }
+
+    if (uniqueFiles.length > 0) {
+      setCropQueue((prev) => [...prev, ...uniqueFiles]);
+    }
   };
 
   useEffect(() => {
     if (cropQueue.length > 0 && !currentCropFile) {
       const nextFile = cropQueue[0];
+      cropHandledRef.current = false;
       setCurrentCropFile(nextFile);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCropImageSrc(reader.result as string);
-      };
-      reader.readAsDataURL(nextFile);
+      const url = URL.createObjectURL(nextFile);
+      setCropImageSrc(url);
     }
   }, [cropQueue, currentCropFile]);
 
-  const handleCropComplete = async (croppedFile: File) => {
-    if (!profile) return;
+  const advanceCropQueue = () => {
+    if (cropImageSrc && cropImageSrc.startsWith('blob:')) {
+      try { URL.revokeObjectURL(cropImageSrc); } catch {}
+    }
     setCropQueue((prev) => prev.slice(1));
     setCurrentCropFile(null);
     setCropImageSrc(null);
+  };
 
+  const uploadCroppedOrSkippedFile = async (fileToUpload: File) => {
+    if (!profile) return;
     const toastId = toast.loading('Uploading photo...');
     try {
-      const ext = croppedFile.name.split('.').pop() || 'jpg';
-      const path = `${profile.id}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, croppedFile, { cacheControl: '31536000', upsert: false });
+      const ext = fileToUpload.name.split('.').pop() || 'jpg';
+      const path = `${profile.id}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('profile-photos').upload(path, fileToUpload, { cacheControl: '31536000', upsert: false });
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from('profile-photos').getPublicUrl(path);
 
-      const newPhotos = [...(profile.photos || []), urlData.publicUrl];
-      set('photos', newPhotos);
-
-      const { error: dbErr } = await supabase.from('profiles').update({ photos: newPhotos }).eq('id', profile.id);
-      if (dbErr) throw dbErr;
+      setProfile((prev: any) => {
+        if (!prev) return prev;
+        const currentPhotos = prev.photos || [];
+        if (currentPhotos.includes(urlData.publicUrl) || currentPhotos.length >= 6) return prev;
+        const nextPhotos = [...currentPhotos, urlData.publicUrl];
+        const nextProfile = { ...prev, photos: nextPhotos };
+        writePersistedCache('cupid_my_profile_data', JSON.stringify(nextProfile));
+        supabase.from('profiles').update({ photos: nextPhotos }).eq('id', prev.id).then(({ error }) => {
+          if (error) toast.error(`Save failed: ${error.message}`);
+        });
+        return nextProfile;
+      });
 
       toast.success('Photo uploaded!', { id: toastId });
     } catch (err: any) {
@@ -577,10 +609,26 @@ export default function MyProfilePage() {
     }
   };
 
+  const handleCropComplete = async (croppedFile: File) => {
+    if (!profile || cropHandledRef.current) return;
+    cropHandledRef.current = true;
+    advanceCropQueue();
+    await uploadCroppedOrSkippedFile(croppedFile);
+  };
+
+  const handleCropSkip = async () => {
+    if (!profile || cropHandledRef.current || !currentCropFile) return;
+    cropHandledRef.current = true;
+    const file = currentCropFile;
+    advanceCropQueue();
+    await uploadCroppedOrSkippedFile(file);
+  };
+
   const handleCropCancel = () => {
-    setCropQueue((prev) => prev.slice(1));
-    setCurrentCropFile(null);
-    setCropImageSrc(null);
+    if (currentCropFile) {
+      seenPhotoKeysRef.current.delete(getFileIdentity(currentCropFile));
+    }
+    advanceCropQueue();
   };
 
   const handleDeletePhoto = async (idxToDelete: number) => {
@@ -1358,7 +1406,7 @@ export default function MyProfilePage() {
                             <Plus size={18} strokeWidth={2.5} />
                           </div>
                           <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>Add</span>
-                          <input type="file" accept="image/*" onChange={handlePhotoSelect} style={{ display: 'none' }} />
+                          <input type="file" accept="image/*" multiple onChange={handlePhotoSelect} style={{ display: 'none' }} />
                         </label>
                       ) : (
                         <span style={{ fontSize: 16, color: '#D1D5DB', fontWeight: 800 }}>
@@ -1833,9 +1881,13 @@ export default function MyProfilePage() {
       {/* ─── Image Cropper Modal ─── */}
       {cropImageSrc && currentCropFile && (
         <ImageCropper
+          key={getFileIdentity(currentCropFile)}
           imageSrc={cropImageSrc}
           fileName={currentCropFile.name}
+          queuePosition={1}
+          queueTotal={cropQueue.length}
           onCrop={handleCropComplete}
+          onSkip={handleCropSkip}
           onCancel={handleCropCancel}
         />
       )}
