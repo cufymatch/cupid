@@ -78,6 +78,40 @@ export default function PushInitializer() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Prevent Chrome Android pull-to-refresh at scrollTop === 0 while preserving all normal scrolling and sliders
+    let lastTouchY = 0;
+    const handleGlobalTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        lastTouchY = e.touches[0].clientY;
+      }
+    };
+    const handleGlobalTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const curY = e.touches[0].clientY;
+      const dy = curY - lastTouchY;
+      lastTouchY = curY;
+      if (dy <= 0) return; // Moving finger upward (scrolling down) — never block
+
+      let node = e.target as HTMLElement | null;
+      while (node && node !== document.documentElement) {
+        if (node.tagName === 'INPUT' && (node as HTMLInputElement).type === 'range') {
+          return;
+        }
+        if (node.scrollHeight > node.clientHeight + 1 && node.scrollTop > 0) {
+          const ovY = window.getComputedStyle(node).overflowY;
+          if (ovY === 'auto' || ovY === 'scroll') {
+            return;
+          }
+        }
+        node = node.parentElement;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('touchstart', handleGlobalTouchStart, { passive: true });
+    document.addEventListener('touchmove', handleGlobalTouchMove, { passive: false });
+
     // Register service worker passively for fast cached static assets even before sign-in
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -121,6 +155,8 @@ export default function PushInitializer() {
     }
 
     return () => {
+      document.removeEventListener('touchstart', handleGlobalTouchStart);
+      document.removeEventListener('touchmove', handleGlobalTouchMove);
       authSub.unsubscribe();
     };
   }, []);

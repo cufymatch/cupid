@@ -182,12 +182,13 @@ export default function MyProfilePage() {
 
   // Photo upload & crop queue
   const [cropQueue, setCropQueue] = useState<File[]>([]);
-  const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-  const seenPhotoKeysRef = useRef<Set<string>>(new Set());
+  const [cropBatchTotal, setCropBatchTotal] = useState<number>(0);
   const cropHandledRef = useRef<boolean>(false);
+  const currentCropFile = cropQueue[0] || null;
 
-  const getFileIdentity = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+  const getFileIdentity = (file: File) =>
+    file.size > 0 && file.lastModified > 0 ? `${file.name}|${file.size}|${file.lastModified}` : '';
 
   // Verification states
   const [showRecorder, setShowRecorder] = useState(false);
@@ -552,37 +553,46 @@ export default function MyProfilePage() {
       return;
     }
 
+    const queuedKeys = new Set<string>();
+    cropQueue.forEach((f) => {
+      const k = getFileIdentity(f);
+      if (k) queuedKeys.add(k);
+    });
+
     const uniqueFiles: File[] = [];
     for (const f of files) {
       const id = getFileIdentity(f);
-      if (seenPhotoKeysRef.current.has(id)) continue;
-      seenPhotoKeysRef.current.add(id);
+      if (id && queuedKeys.has(id)) continue;
+      if (id) queuedKeys.add(id);
       uniqueFiles.push(f);
       if (uniqueFiles.length >= maxRemaining) break;
     }
 
     if (uniqueFiles.length > 0) {
+      setCropBatchTotal((prev) => (cropQueue.length === 0 ? uniqueFiles.length : prev + uniqueFiles.length));
       setCropQueue((prev) => [...prev, ...uniqueFiles]);
     }
   };
 
   useEffect(() => {
-    if (cropQueue.length > 0 && !currentCropFile) {
-      const nextFile = cropQueue[0];
-      cropHandledRef.current = false;
-      setCurrentCropFile(nextFile);
-      const url = URL.createObjectURL(nextFile);
-      setCropImageSrc(url);
+    if (!currentCropFile) {
+      setCropImageSrc(null);
+      return;
     }
-  }, [cropQueue, currentCropFile]);
+    cropHandledRef.current = false;
+    const url = URL.createObjectURL(currentCropFile);
+    setCropImageSrc(url);
+    return () => {
+      try { URL.revokeObjectURL(url); } catch {}
+    };
+  }, [currentCropFile]);
 
   const advanceCropQueue = () => {
-    if (cropImageSrc && cropImageSrc.startsWith('blob:')) {
-      try { URL.revokeObjectURL(cropImageSrc); } catch {}
-    }
-    setCropQueue((prev) => prev.slice(1));
-    setCurrentCropFile(null);
-    setCropImageSrc(null);
+    setCropQueue((prev) => {
+      const next = prev.slice(1);
+      if (next.length === 0) setCropBatchTotal(0);
+      return next;
+    });
   };
 
   const uploadCroppedOrSkippedFile = async (fileToUpload: File) => {
@@ -630,9 +640,6 @@ export default function MyProfilePage() {
   };
 
   const handleCropCancel = () => {
-    if (currentCropFile) {
-      seenPhotoKeysRef.current.delete(getFileIdentity(currentCropFile));
-    }
     advanceCropQueue();
   };
 
@@ -1886,11 +1893,11 @@ export default function MyProfilePage() {
       {/* ─── Image Cropper Modal ─── */}
       {cropImageSrc && currentCropFile && (
         <ImageCropper
-          key={getFileIdentity(currentCropFile)}
+          key={`${currentCropFile.name}_${currentCropFile.size}_${currentCropFile.lastModified}`}
           imageSrc={cropImageSrc}
           fileName={currentCropFile.name}
-          queuePosition={1}
-          queueTotal={cropQueue.length}
+          queuePosition={Math.max(1, (cropBatchTotal || cropQueue.length) - cropQueue.length + 1)}
+          queueTotal={cropBatchTotal || cropQueue.length}
           onCrop={handleCropComplete}
           onSkip={handleCropSkip}
           onCancel={handleCropCancel}

@@ -177,8 +177,9 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
     const handleTouchMove = (e: TouchEvent) => {
       if (!localIsDragging) return;
 
-      // Unconditionally prevent default page scrolling
-      e.preventDefault();
+      // Prevent browser scroll / pull-to-refresh while dragging the age wheel
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
 
       const touch = e.touches[0];
       const deltaY = touch.clientY - startTouchY;
@@ -274,7 +275,7 @@ function DrumWheelPicker({ value, onChange }: { value: string; onChange: (v: str
   return (
     <div className="flex flex-col items-center gap-2">
       <div
-        style={{ height: visibleHeight, overflow: 'hidden', position: 'relative', userSelect: 'none', cursor: isDragging ? 'grabbing' : 'grab', width: '100%', touchAction: 'none' }}
+        style={{ height: visibleHeight, overflow: 'hidden', position: 'relative', userSelect: 'none', cursor: isDragging ? 'grabbing' : 'grab', width: '100%', touchAction: 'none', overscrollBehavior: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -925,12 +926,34 @@ export default function SignupPage() {
   };
 
   const [cropQueue, setCropQueue] = useState<File[]>([]);
-  const [currentCropFile, setCurrentCropFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-  const seenPhotoKeysRef = useRef<Set<string>>(new Set());
+  const [cropBatchTotal, setCropBatchTotal] = useState<number>(0);
   const cropHandledRef = useRef<boolean>(false);
+  const filePreviewUrlsRef = useRef<Map<File, string>>(new Map());
 
-  const getFileIdentity = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+  const currentCropFile = cropQueue[0] || null;
+
+  const getFileIdentity = (file: File) =>
+    file.size > 0 && file.lastModified > 0 ? `${file.name}|${file.size}|${file.lastModified}` : '';
+
+  const getPhotoPreviewUrl = useCallback((item: File | string | undefined | null): string | null => {
+    if (!item) return null;
+    if (typeof item === 'string') return item;
+    const cached = filePreviewUrlsRef.current.get(item);
+    if (cached) return cached;
+    const url = URL.createObjectURL(item);
+    filePreviewUrlsRef.current.set(item, url);
+    return url;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      filePreviewUrlsRef.current.forEach((url) => {
+        try { URL.revokeObjectURL(url); } catch {}
+      });
+      filePreviewUrlsRef.current.clear();
+    };
+  }, []);
 
   const downscaleFileIfLarge = async (file: File): Promise<File> => {
     try {
@@ -1109,11 +1132,23 @@ export default function SignupPage() {
       return;
     }
 
+    const existingKeys = new Set<string>();
+    form.photos.forEach((item) => {
+      if (typeof item !== 'string') {
+        const k = getFileIdentity(item);
+        if (k) existingKeys.add(k);
+      }
+    });
+    cropQueue.forEach((f) => {
+      const k = getFileIdentity(f);
+      if (k) existingKeys.add(k);
+    });
+
     const uniqueFiles: File[] = [];
     for (const f of files) {
       const id = getFileIdentity(f);
-      if (seenPhotoKeysRef.current.has(id)) continue;
-      seenPhotoKeysRef.current.add(id);
+      if (id && existingKeys.has(id)) continue;
+      if (id) existingKeys.add(id);
       uniqueFiles.push(f);
       if (uniqueFiles.length >= maxRemaining) break;
     }
@@ -1127,40 +1162,38 @@ export default function SignupPage() {
       toast(`Only ${maxRemaining} more photo${maxRemaining === 1 ? '' : 's'} can be added (max 6).`);
     }
 
+    setCropBatchTotal(prev => (cropQueue.length === 0 ? uniqueFiles.length : prev + uniqueFiles.length));
     setCropQueue(prev => [...prev, ...uniqueFiles]);
   };
 
   useEffect(() => {
-    let active = true;
-    if (cropQueue.length > 0 && !currentCropFile) {
-      const nextFile = cropQueue[0];
-      cropHandledRef.current = false;
-      setCurrentCropFile(nextFile);
-      downscaleFileIfLarge(nextFile).then((prepared) => {
-        if (!active) return;
-        const url = URL.createObjectURL(prepared);
-        setCropImageSrc(url);
-      });
+    if (!currentCropFile) {
+      setCropImageSrc(null);
+      return;
     }
+    cropHandledRef.current = false;
+    const url = URL.createObjectURL(currentCropFile);
+    setCropImageSrc(url);
     return () => {
-      active = false;
+      try { URL.revokeObjectURL(url); } catch {}
     };
-  }, [cropQueue, currentCropFile]);
+  }, [currentCropFile]);
 
   const advanceCropQueue = () => {
-    if (cropImageSrc && cropImageSrc.startsWith('blob:')) {
-      try { URL.revokeObjectURL(cropImageSrc); } catch {}
-    }
-    setCropQueue(prev => prev.slice(1));
-    setCurrentCropFile(null);
-    setCropImageSrc(null);
+    setCropQueue(prev => {
+      const next = prev.slice(1);
+      if (next.length === 0) setCropBatchTotal(0);
+      return next;
+    });
   };
 
   const handleCropComplete = (croppedFile: File) => {
     if (cropHandledRef.current) return;
     cropHandledRef.current = true;
-    seenPhotoKeysRef.current.add(getFileIdentity(croppedFile));
+    const incomingId = getFileIdentity(croppedFile);
     setForm(p => {
+      const dup = incomingId && p.photos.some(item => typeof item !== 'string' && getFileIdentity(item) === incomingId);
+      if (dup) return p;
       const photos = [...p.photos, croppedFile].slice(0, 6);
       return { ...p, photos };
     });
@@ -1170,33 +1203,27 @@ export default function SignupPage() {
   const handleCropSkip = async () => {
     if (cropHandledRef.current || !currentCropFile) return;
     cropHandledRef.current = true;
-    const prepared = await downscaleFileIfLarge(currentCropFile);
-    seenPhotoKeysRef.current.add(getFileIdentity(prepared));
+    const fileToAdd = currentCropFile;
+    advanceCropQueue();
+    const prepared = await downscaleFileIfLarge(fileToAdd);
+    const incomingId = getFileIdentity(prepared);
     setForm(p => {
+      const dup = incomingId && p.photos.some(item => typeof item !== 'string' && getFileIdentity(item) === incomingId);
+      if (dup) return p;
       const photos = [...p.photos, prepared].slice(0, 6);
       return { ...p, photos };
     });
-    advanceCropQueue();
   };
 
   const handleCropCancel = () => {
-    if (currentCropFile) {
-      seenPhotoKeysRef.current.delete(getFileIdentity(currentCropFile));
-    }
     advanceCropQueue();
   };
 
   const removePhoto = (idx: number) => {
-    setForm(p => {
-      const removed = p.photos[idx];
-      if (removed && typeof removed !== 'string') {
-        seenPhotoKeysRef.current.delete(getFileIdentity(removed));
-      }
-      return {
-        ...p,
-        photos: p.photos.filter((_, i) => i !== idx)
-      };
-    });
+    setForm(p => ({
+      ...p,
+      photos: p.photos.filter((_, i) => i !== idx)
+    }));
   };
 
   const handleSubmit = async () => {
@@ -2627,46 +2654,44 @@ export default function SignupPage() {
                   <div className="grid grid-cols-3 gap-2.5">
                     {Array.from({ length: 6 }).map((_, i) => {
                       const item = form.photos[i];
-                      const url = item ? (typeof item === 'string' ? item : URL.createObjectURL(item)) : null;
+                      const url = getPhotoPreviewUrl(item);
                       const isMain = i === 0;
-                      return (
+                      return item && url ? (
                         <div
                           key={i}
-                          onClick={() => { if (!item) document.getElementById('photo-upload')?.click(); }}
-                          className={`aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 transition-all ${url
-                            ? isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'
-                            : 'border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2'
-                            }`}
+                          className={`aspect-[3/4] rounded-2xl overflow-hidden relative border-2 transition-all ${isMain ? 'border-[#1C1917] shadow-md' : 'border-black/15'}`}
                         >
-                          {url ? (
-                            <>
-                              <img src={url} alt="" className="w-full h-full object-cover" />
-                              <button
-                                type="button"
-                                onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center"
-                              >
-                                <X size={12} />
-                              </button>
-                              {isMain && (
-                                <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
-                                  COVER
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div className="flex flex-col items-center gap-1">
-                              <Camera size={18} className="text-[#1C1917]/40" />
-                              <span className="text-[10px] font-bold text-[#1C1917]/50">
-                                {isMain ? 'Cover' : 'Add'}
-                              </span>
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={12} />
+                          </button>
+                          {isMain && (
+                            <div className="absolute bottom-1.5 left-1.5 bg-[#1C1917] text-white text-[9px] font-black px-2 py-0.5 rounded-full">
+                              COVER
                             </div>
                           )}
                         </div>
+                      ) : (
+                        <label
+                          key={i}
+                          htmlFor="photo-upload"
+                          className="aspect-[3/4] rounded-2xl overflow-hidden relative cursor-pointer border-2 border-dashed border-black/20 bg-white/60 hover:bg-white hover:border-black/40 flex flex-col items-center justify-center text-center p-2 transition-all"
+                        >
+                          <div className="flex flex-col items-center gap-1">
+                            <Camera size={18} className="text-[#1C1917]/40" />
+                            <span className="text-[10px] font-bold text-[#1C1917]/50">
+                              {isMain ? 'Cover' : 'Add'}
+                            </span>
+                          </div>
+                        </label>
                       );
                     })}
                   </div>
-                  <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="hidden" />
+                  <input id="photo-upload" type="file" accept="image/*" multiple onChange={handlePhotoAdd} className="sr-only" />
                 </motion.div>
               </div>
             )}
@@ -2693,13 +2718,13 @@ export default function SignupPage() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-full max-h-[440px] sm:max-h-[500px] overflow-y-auto rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner scroll-smooth"
+                  className="w-full rounded-[28px] border border-black/10 bg-[#FAF7F2] p-2.5 flex flex-col gap-3 shadow-inner"
                 >
                   {/* 1. Main Cover Photo Card (Full bleed with overlay) */}
                   <div className="w-full aspect-[4/5] min-h-[340px] max-h-[380px] rounded-[24px] overflow-hidden relative shadow-sm border border-black/5 flex-shrink-0 bg-neutral-200">
                     {form.photos[0] ? (
                       <img
-                        src={typeof form.photos[0] === 'string' ? form.photos[0] : URL.createObjectURL(form.photos[0])}
+                        src={getPhotoPreviewUrl(form.photos[0]) || ''}
                         alt="Cover"
                         className="w-full h-full object-cover"
                       />
@@ -2796,7 +2821,7 @@ export default function SignupPage() {
                   {form.photos[1] && (
                     <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0">
                       <img
-                        src={typeof form.photos[1] === 'string' ? form.photos[1] : URL.createObjectURL(form.photos[1])}
+                        src={getPhotoPreviewUrl(form.photos[1]) || ''}
                         alt="Photo 2"
                         className="w-full h-full object-cover"
                       />
@@ -2831,7 +2856,7 @@ export default function SignupPage() {
                   {form.photos[2] && (
                     <div className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0 bg-[#EFE9E1]">
                       <SmoothImage
-                        src={typeof form.photos[2] === 'string' ? form.photos[2] : URL.createObjectURL(form.photos[2])}
+                        src={getPhotoPreviewUrl(form.photos[2]) || ''}
                         alt="Photo 3"
                         className="w-full h-full object-cover"
                       />
@@ -2854,7 +2879,7 @@ export default function SignupPage() {
                   {form.photos.slice(3).map((photo, idx) => (
                     <div key={idx} className="w-full aspect-[4/5] min-h-[300px] max-h-[360px] rounded-2xl overflow-hidden shadow-2xs border border-black/5 flex-shrink-0 bg-[#EFE9E1]">
                       <SmoothImage
-                        src={typeof photo === 'string' ? photo : URL.createObjectURL(photo)}
+                        src={getPhotoPreviewUrl(photo) || ''}
                         alt={`Photo ${idx + 4}`}
                         className="w-full h-full object-cover"
                       />
@@ -2934,11 +2959,11 @@ export default function SignupPage() {
 
       {cropImageSrc && currentCropFile && (
         <ImageCropper
-          key={getFileIdentity(currentCropFile)}
+          key={`${currentCropFile.name}_${currentCropFile.size}_${currentCropFile.lastModified}`}
           imageSrc={cropImageSrc}
           fileName={currentCropFile.name}
-          queuePosition={1}
-          queueTotal={cropQueue.length}
+          queuePosition={Math.max(1, (cropBatchTotal || cropQueue.length) - cropQueue.length + 1)}
+          queueTotal={cropBatchTotal || cropQueue.length}
           onCrop={handleCropComplete}
           onSkip={handleCropSkip}
           onCancel={handleCropCancel}
